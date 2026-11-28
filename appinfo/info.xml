@@ -1,0 +1,41 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+    <id>visitplan</id>
+    <name>VisitPlan</name>
+    <name lang="de">VisitPlan</name>
+    <summary>Plan office hours as weekly patterns and write them to the calendar</summary>
+    <summary lang="de">Sprechzeiten als Wochenmuster planen und in den Kalender schreiben</summary>
+    <description><![CDATA[Plan and change office hours for personal services such as medical practices, hairdressers or physiotherapy.
+
+- Draw a weekly pattern once and roll it out over a period
+- Public holidays and bridge days for Germany, Austria and Switzerland
+- Appointment types with short code, colour, duration and paid/free flag
+- Later vacations remove free slots and mark booked ones for cancellation
+- All slots are ordinary entries in the Nextcloud calendar]]></description>
+    <description lang="de"><![CDATA[Sprechzeiten für persönliche Dienstleistungen planen und ändern, zum Beispiel Arztpraxen, Friseure oder Physiotherapie.
+
+- Wochenmuster einmal anlegen und über einen Zeitraum ausrollen
+- Feiertage und Brückentage für Deutschland, Österreich und die Schweiz
+- Terminarten mit Kürzel, Farbe, Dauer und Kostenkennzeichen
+- Nachträglicher Urlaub entfernt freie Termine und markiert belegte zur Absage
+- Alle Termine sind normale Einträge im Nextcloud-Kalender]]></description>
+    <version>0.4.2</version>
+    <licence>AGPL-3.0-or-later</licence>
+    <author>VisitPlan contributors</author>
+    <namespace>VisitPlan</namespace>
+    <category>organization</category>
+    <website>https://github.com/QCG5OLF5ZU9L2W/visitplan</website>
+    <bugs>https://github.com/QCG5OLF5ZU9L2W/visitplan/issues</bugs>
+    <repository type="git">https://github.com/QCG5OLF5ZU9L2W/visitplan.git</repository>
+    <dependencies>
+        <nextcloud min-version="30" max-version="36"/>
+    </dependencies>
+    <navigations>
+        <navigation>
+            <name>VisitPlan</name>
+            <route>visitplan.page.index</route>
+            <icon>app.svg</icon>
+        </navigation>
+    </navigations>
+</info>

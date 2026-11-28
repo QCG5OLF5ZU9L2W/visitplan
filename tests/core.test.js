@@ -1,0 +1,120 @@
+// Run with: node tests/core.test.js
+require('../src/core.js');
+const C = globalThis.VisitPlan.core;
+const assert = require('assert');
+let n = 0; const ok = (name, fn) => { fn(); n++; console.log('ok', name); };
+
+const NW = { country: 'DE', region: 'NW', tz: 'Europe/Berlin', holidayOverrides: {}, closedDays: [] };
+ok('easter', () => { assert.equal(C.easter(2027), '2027-03-28'); assert.equal(C.easter(2026), '2026-04-05'); assert.equal(C.easter(2025), '2025-04-20'); assert.equal(C.easter(2038), '2038-04-25'); });
+ok('weekday', () => { assert.equal(C.weekday('2027-05-06'), 4); assert.equal(C.weekday('2026-11-28'), 6); assert.equal(C.weekday('2027-03-28'), 7); });
+ok('holidays NW 2027', () => {
+	const h = C.holidaysFor(2027, NW).filter(x => x.active).map(x => x.key + '@' + x.date);
+	assert.deepEqual(h, ['newyear@2027-01-01', 'goodfriday@2027-03-26', 'eastermonday@2027-03-29', 'labour@2027-05-01', 'ascension@2027-05-06', 'whitmonday@2027-05-17',
+		'corpuschristi@2027-05-27', 'germanunity@2027-10-03', 'allsaints@2027-11-01', 'christmas@2027-12-25', 'ststephen@2027-12-26']);
+});
+ok('holidays by region', () => {
+	const keys = (s) => C.holidaysFor(2027, Object.assign({}, NW, s)).filter(x => x.active).map(x => x.key);
+	assert.ok(keys({ region: 'SN' }).includes('repentance')); assert.ok(!keys({ region: 'SN' }).includes('corpuschristi'));
+	assert.equal(C.holidaysFor(2027, Object.assign({}, NW, { region: 'SN' })).find(x => x.key === 'repentance').date, '2027-11-17');
+	assert.ok(keys({ region: 'BE' }).includes('womensday')); assert.ok(keys({ region: 'HH' }).includes('reformation'));
+	assert.ok(keys({ country: 'AT', region: 'AT' }).includes('austrianational')); assert.ok(!keys({ country: 'AT', region: 'AT' }).includes('goodfriday'));
+	assert.ok(keys({ country: 'CH', region: 'ZH' }).includes('swissnational')); assert.ok(keys({ country: 'CH', region: 'ZH' }).includes('goodfriday'));
+	assert.ok(!keys({ country: 'CH', region: 'TI' }).includes('goodfriday'));
+	assert.ok(keys({ region: 'NW', holidayOverrides: { corpuschristi: false } }).indexOf('corpuschristi') < 0);
+});
+ok('bridge days NW 2027', () => { assert.deepEqual(C.bridgeDays(2027, NW).map(b => b.date), ['2027-05-07', '2027-05-28']); });
+ok('time zones', () => {
+	assert.equal(C.zonedToUtc('2027-06-14', 8 * 60 + 20, 'Europe/Berlin').toISOString(), '2027-06-14T06:20:00.000Z');
+	assert.equal(C.zonedToUtc('2027-01-14', 8 * 60 + 20, 'Europe/Berlin').toISOString(), '2027-01-14T07:20:00.000Z');
+	assert.equal(C.zonedToUtc('2027-03-28', 9 * 60, 'Europe/Berlin').toISOString(), '2027-03-28T07:00:00.000Z');
+	assert.deepEqual(C.utcToZoned(new Date('2027-06-14T06:20:00Z'), 'Europe/Berlin'), { date: '2027-06-14', min: 500 });
+	assert.deepEqual(C.utcToZoned(new Date('2027-12-31T23:30:00Z'), 'Europe/Vienna'), { date: '2028-01-01', min: 30 });
+});
+const cfg = { settings: Object.assign({}, NW, { closedDays: [{ date: '2027-05-07', label: 'Bridge' }, { date: '2027-05-28', label: 'Bridge' }] }),
+	types: [{ id: 'kg', code: 'KG', duration: 20 }, { id: 'mt', code: 'MT', duration: 30 }, { id: 'eb', code: 'EB', duration: 60 }],
+	vacations: [{ id: 'v1', practitionerId: 'p1', from: '2027-06-14', to: '2027-06-18' }] };
+const pattern = { id: 'pat', practitionerId: 'p1', blocks: [
+	{ weekday: 1, start: '08:00', end: '12:00', typeId: 'kg' }, { weekday: 1, start: '14:00', end: '17:00', typeId: 'mt' },
+	{ weekday: 2, start: '08:00', end: '12:00', typeId: 'kg' }, { weekday: 2, start: '13:00', end: '16:00', typeId: 'eb' },
+	{ weekday: 3, start: '08:00', end: '12:00', typeId: 'mt' },
+	{ weekday: 4, start: '08:00', end: '12:00', typeId: 'kg' }, { weekday: 4, start: '14:00', end: '18:00', typeId: 'kg' },
+	{ weekday: 5, start: '08:00', end: '12:00', typeId: 'kg' }] };
+ok('rollout matches the mockup example (834 slots)', () => {
+	const r = C.planRollout(cfg, pattern, '2027-04-01', '2027-06-30');
+	assert.equal(r.slots.length, 834);
+	assert.equal(r.skipped.filter(s => s.kind === 'holiday').length, 3);
+	assert.equal(r.skipped.filter(s => s.kind === 'closed').length, 2);
+	assert.equal(r.skipped.filter(s => s.kind === 'vacation').length, 5);
+	const other = C.planRollout(cfg, Object.assign({}, pattern, { practitionerId: 'p2' }), '2027-04-01', '2027-06-30');
+	assert.equal(other.slots.length, 834 + 77);
+});
+ok('ics roundtrip', () => {
+	const ev = { uid: 'vp-abc', kind: 'slot', state: 'booked', typeCode: 'KG', paid: true, colorHex: '#BFE3C6', practId: 'p1',
+		person: 'Muster; Dr., Jr.', firstName: 'Erika', email: 'erika@example.org', phone: '0221 5550101', sms: true, notes: 'Zeile 1\nZeile 2 mit sehr langem Text äöü '.repeat(4).trim(),
+		start: C.zonedToUtc('2027-06-14', 500, 'Europe/Berlin'), end: C.zonedToUtc('2027-06-14', 520, 'Europe/Berlin') };
+	const ics = C.buildIcs(ev, 'ABSAGEN', new Date('2026-11-28T12:00:00Z'));
+	assert.ok(ics.split('\r\n').every(l => Buffer.byteLength(l, 'utf8') <= 75), 'line length');
+	assert.ok(ics.includes('DTSTART:20270614T062000Z')); assert.ok(/\r\nCOLOR:[a-z]+\r\n/.test(ics));
+	const back = C.eventToObj(C.parseIcs(ics)[0], 'Europe/Berlin');
+	['uid', 'kind', 'state', 'typeCode', 'paid', 'colorHex', 'practId', 'person', 'firstName', 'email', 'phone', 'sms', 'notes'].forEach(k => assert.deepEqual(back[k], ev[k], k));
+	assert.equal(back.dirty, false); assert.ok(back.description.startsWith('Name: Muster; Dr., Jr.\nVorname: Erika\nE-Mail: erika@example.org\nTelefon: 0221 5550101\nSMS-Erinnerung: ja'));
+	assert.equal(back.date, '2027-06-14'); assert.equal(back.startMin, 500); assert.equal(back.endMin, 520);
+	assert.equal(back.label, 'KG \u00B7 Muster; Dr., Jr., Erika');
+	assert.equal(C.summaryFor(Object.assign({}, ev, { state: 'cancel' }), 'ABSAGEN'), 'ABSAGEN \u00B7 KG \u00B7 Muster; Dr., Jr., Erika');
+	assert.equal(C.summaryFor(Object.assign({}, ev, { state: 'free' }), 'ABSAGEN'), 'KG');
+});
+ok('ics all-day and TZID input', () => {
+	const ics = C.buildIcs({ uid: 'vp-vac', kind: 'vacation', label: 'Urlaub', practId: 'p1', ref: 'v1', date: '2027-06-14', endDate: '2027-06-18' }, 'X');
+	assert.ok(ics.includes('DTSTART;VALUE=DATE:20270614')); assert.ok(ics.includes('DTEND;VALUE=DATE:20270619'));
+	const b = C.eventToObj(C.parseIcs(ics)[0], 'Europe/Berlin'); assert.equal(b.date, '2027-06-14'); assert.equal(b.endDate, '2027-06-18'); assert.equal(b.ref, 'v1');
+	const tz = 'BEGIN:VEVENT\r\nUID:x\r\nDTSTART;TZID=Europe/Berlin:20270614T082000\r\nDTEND;TZID=Europe/Berlin:20270614T084000\r\nX-VISITPLAN-KIND:slot\r\nX-VISITPLAN-TYPE:KG\r\nEND:VEVENT';
+	const o = C.eventToObj(C.parseIcs(tz)[0], 'Europe/Berlin'); assert.equal(o.start.toISOString(), '2027-06-14T06:20:00.000Z'); assert.equal(o.state, 'free');
+	assert.equal(C.eventToObj(C.parseIcs('BEGIN:VEVENT\r\nUID:y\r\nDTSTART:20270614T062000Z\r\nSUMMARY:privat\r\nEND:VEVENT')[0], 'Europe/Berlin'), null);
+});
+ok('colours', () => { assert.equal(C.textColorFor('#BFE3C6'), '#1B1F24'); assert.equal(C.textColorFor('#1E6B41'), '#FFFFFF'); assert.equal(C.nearestColorName('#ff0101'), 'red'); assert.equal(C.PASTELS.length, 16); });
+ok('timed vacation', () => {
+	const c2 = Object.assign({}, cfg, { vacations: [{ id: 'v2', practitionerId: 'p1', from: '2027-04-12', to: '2027-04-13', allDay: false, fromMin: 12 * 60, toMin: 10 * 60 }] });
+	assert.deepEqual(C.vacWindow(c2.vacations[0], '2027-04-12'), [720, 1440]); assert.deepEqual(C.vacWindow(c2.vacations[0], '2027-04-13'), [0, 600]); assert.equal(C.vacWindow(c2.vacations[0], '2027-04-14'), null);
+	const r = C.planRollout(c2, pattern, '2027-04-12', '2027-04-13');
+	// Monday: KG 8-12 stays (12), MT 14-17 dropped (6). Tuesday: KG before 10:00 dropped (6), 6 stay, EB 13-16 stays (3).
+	assert.equal(r.slots.length, 12 + 6 + 3); assert.equal(r.partial, 12); assert.equal(r.skipped.length, 0);
+});
+ok('regroup', () => {
+	const rows = [0, 1, 2, 3, 4].map(i => ({ date: '2027-04-05', startMin: 480 + i * 20, endMin: 500 + i * 20 })).concat([{ date: '2027-04-05', startMin: 840, endMin: 870 }, { date: '2027-04-06', startMin: 480, endMin: 500 }]);
+	assert.deepEqual(C.regroup(rows, 30).map(x => x.date + '@' + x.startMin), ['2027-04-05@480', '2027-04-05@510', '2027-04-05@540', '2027-04-05@840']);
+	assert.equal(C.regroup(rows, 60).length, 1);
+});
+ok('foreign busy times', () => {
+	const ics = ['BEGIN:VEVENT', 'UID:a', 'DTSTART:20270705T060000Z', 'DTEND:20270705T070000Z', 'SUMMARY:Team', 'END:VEVENT',
+		'BEGIN:VEVENT', 'UID:b', 'DTSTART;VALUE=DATE:20270705', 'SUMMARY:Geburtstag', 'END:VEVENT',
+		'BEGIN:VEVENT', 'UID:c', 'DTSTART;TZID=Europe/Berlin:20270706T090000', 'DURATION:PT1H30M', 'END:VEVENT',
+		'BEGIN:VEVENT', 'UID:d', 'DTSTART:20270707T060000Z', 'DTEND:20270707T070000Z', 'TRANSP:TRANSPARENT', 'END:VEVENT',
+		'BEGIN:VEVENT', 'UID:e', 'DTSTART:20270707T060000Z', 'DTEND:20270707T070000Z', 'X-VISITPLAN-KIND:slot', 'END:VEVENT'].join('\r\n');
+	const b = C.foreignBusy(C.parseIcs(ics), 'Europe/Berlin'); assert.equal(b.length, 2); assert.equal(b[0].label, 'Team');
+	assert.equal(b[1].start.toISOString(), '2027-07-06T07:00:00.000Z'); assert.equal(b[1].end.toISOString(), '2027-07-06T08:30:00.000Z');
+});
+ok('timed non-slot entry and batch', () => {
+	const ics = C.buildIcs({ uid: 'vp-v', kind: 'vacation', label: 'Urlaub', practId: 'p1', ref: 'v2', batch: 'b1', start: new Date('2027-04-12T10:00:00Z'), end: new Date('2027-04-13T08:00:00Z') }, 'X');
+	assert.ok(ics.includes('DTSTART:20270412T100000Z')); assert.ok(!ics.includes('TRANSP'));
+	const o = C.eventToObj(C.parseIcs(ics)[0], 'Europe/Berlin'); assert.equal(o.batch, 'b1'); assert.equal(o.date, '2027-04-12'); assert.equal(o.endDate, '2027-04-13'); assert.equal(o.kind, 'vacation');
+});
+ok('person template in the description', () => {
+	const free = { uid: 'vp-f', kind: 'slot', state: 'free', typeCode: 'KV', colorHex: '#DDEFA9', practId: 'p1', start: new Date('2027-01-04T07:00:00Z'), end: new Date('2027-01-04T07:15:00Z') };
+	const ics = C.buildIcs(free, 'ABSAGEN');
+	assert.ok(ics.replace(/\r\n /g, '').includes('DESCRIPTION:Name: \\nVorname: \\nE-Mail: \\nTelefon: \\nSMS-Erinnerung: nein'), 'empty template on a free slot');
+	const a = C.eventToObj(C.parseIcs(ics)[0], 'Europe/Berlin', 'ABSAGEN'); assert.equal(a.state, 'free'); assert.equal(a.dirty, false);
+	// someone fills the template in the calendar app: hidden fields still say free
+	const edited = ics.replace(/\r\n /g, '').replace('Name: \\nVorname: \\nE-Mail: \\nTelefon: \\nSMS-Erinnerung: nein', 'Name: Probe\\nVorname: Jana\\nE-Mail: jana@example.org\\ntelefonnummer: 0151 5550103\\nSMS Reminder: Ja\\n\\nBringt Überweisung mit');
+	const b = C.eventToObj(C.parseIcs(edited)[0], 'Europe/Berlin', 'ABSAGEN');
+	assert.equal(b.state, 'booked'); assert.equal(b.dirty, true); assert.equal(b.person, 'Probe'); assert.equal(b.firstName, 'Jana'); assert.equal(b.phone, '0151 5550103'); assert.equal(b.sms, true); assert.equal(b.notes, 'Bringt Überweisung mit');
+	const synced = C.buildIcs(b, 'ABSAGEN').replace(/\r\n /g, ''); assert.ok(synced.includes('SUMMARY:KV \u00B7 Probe\\, Jana')); assert.ok(synced.includes('X-VISITPLAN-STATE:booked')); assert.ok(synced.includes('X-VISITPLAN-SMS:1'));
+	const c = C.eventToObj(C.parseIcs(synced)[0], 'Europe/Berlin', 'ABSAGEN'); assert.equal(c.dirty, false); assert.equal(c.notes, 'Bringt Überweisung mit');
+	// the name is cleared in the calendar app: the slot is free again
+	const cleared = synced.replace('Name: Probe\\nVorname: Jana', 'Name: \\nVorname: ');
+	const d = C.eventToObj(C.parseIcs(cleared)[0], 'Europe/Berlin', 'ABSAGEN'); assert.equal(d.state, 'free'); assert.equal(d.dirty, true); assert.equal(d.email, '');
+	// entries written before the template existed are completed on the next sync
+	const old = 'BEGIN:VEVENT\r\nUID:o\r\nDTSTART:20270104T070000Z\r\nDTEND:20270104T071500Z\r\nSUMMARY:KV \u00B7 Alt\r\nX-VISITPLAN-KIND:slot\r\nX-VISITPLAN-STATE:booked\r\nX-VISITPLAN-TYPE:KV\r\nX-VISITPLAN-PERSON:Alt\r\nEND:VEVENT';
+	const e = C.eventToObj(C.parseIcs(old)[0], 'Europe/Berlin', 'ABSAGEN'); assert.equal(e.state, 'booked'); assert.equal(e.person, 'Alt'); assert.equal(e.dirty, true);
+	assert.deepEqual(C.parseDescription('Hallo: Welt\nnur Text'), { found: false, fields: {}, notes: 'Hallo: Welt\nnur Text' });
+});
+console.log(n + ' tests passed');

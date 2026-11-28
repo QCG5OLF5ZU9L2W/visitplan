@@ -1,0 +1,79 @@
+# Benutzerhandbuch
+
+English: [user-guide.md](user-guide.md)
+
+VisitPlan hat sieben Reiter. Dieses Handbuch folgt der Reihenfolge, in der Sie sie beim ersten Mal brauchen.
+
+## Behandler
+
+Legen Sie alle an, deren Sprechzeiten Sie planen. Für jeden Behandler wählen Sie, wohin die Termine geschrieben werden:
+
+- **Neuer Kalender pro Jahr (automatisch):** VisitPlan legt einen Kalender wie „Sprechzeiten Dr. Müller 2027“ an, sobald Sie zum ersten Mal Termine für dieses Jahr planen. Ein abgeschlossenes Jahr lässt sich später als Ganzes archivieren oder löschen.
+- **Vorhandenen Kalender verwenden:** Wählen Sie einen der Kalender, in die Sie schreiben dürfen, auch für Sie freigegebene.
+
+Was Sie tun dürfen, ergibt sich allein aus Ihren Rechten in Nextcloud. Damit Kollegen einen
+Kalender planen können, geben Sie ihn in der Kalender-App mit Schreibrecht für sie frei.
+
+## Einstellungen
+
+- **Standort:** Land und Bundesland oder Kanton bestimmen, welche Feiertage gelten.
+- **Zeitzone:** die Zeitzone der Praxis. Termine werden in UTC gespeichert und über die Zeitumstellung hinweg richtig angezeigt.
+- **Titelzusatz für abzusagende Termine:** das Wort, das vor den Titel gesetzt wird, zum Beispiel ABSAGEN.
+- **Feiertage:** Angehakte Tage werden beim Ausrollen ausgespart. Einzelne Tage lassen sich zu- oder abschalten; die Auswahl gilt für jedes Jahr.
+- **Brückentage:** einzelne Werktage zwischen Feiertag und Wochenende. Haken Sie die an, an denen Sie schließen.
+- **Weitere Schließtage:** jeder andere Tag, an dem niemand arbeitet.
+
+## Terminarten
+
+Jede Terminart hat ein Kürzel, einen Namen, eine Farbe, eine Dauer in Minuten und ein
+Kostenkennzeichen. Kürzel und Farbe erscheinen an jedem Termin. Pastellfarben stehen zuerst zur
+Wahl, weil Kürzel und Namen darauf lesbar bleiben; Sie können auch jede eigene Farbe wählen.
+Änderungen gelten für Termine, die danach angelegt werden.
+
+## Wochenmuster
+
+Ein Muster beschreibt eine Woche für einen Behandler.
+
+- Wählen Sie neben „Aufziehen mit“ eine Terminart und ziehen Sie auf einem Tag einen Block auf.
+- Ziehen Sie einen Block, um ihn zu verschieben, auch auf einen anderen Tag. Ziehen Sie an seiner Unterkante, um die Länge zu ändern.
+- Die Zeiten rasten auf 15 Minuten ein. Die Tabelle unter der Woche zeigt dieselben Blöcke und erlaubt genaue Uhrzeiten.
+- Jeder Block wird in Termine der Dauer seiner Terminart geteilt.
+- **Im Voraus ausgerollt halten:** Mit einer Wochenzahl über 0 wird das Muster automatisch weitergerollt, sobald jemand mit Schreibrecht die App öffnet.
+
+## Ausrollen
+
+Wählen Sie einen Zeitraum und klicken Sie auf „Vorschau“. Die Vorschau zeigt:
+
+- wie viele Termine angelegt werden,
+- welche Feiertage, Schließtage und Urlaubstage ausgespart werden,
+- welche Termine sich mit anderen Einträgen im Kalender überschneiden,
+- welche Termine im Zeitraum schon belegt sind.
+
+Es ändert sich nichts, bis Sie auf „Jetzt ausrollen“ klicken. Denselben Zeitraum zweimal
+auszurollen legt nichts Neues an. Mit „Freie Termine ersetzen“ werden freie Termine im Zeitraum
+zuerst entfernt; belegte Termine und Termine in der Vergangenheit bleiben immer stehen.
+
+## Termine
+
+Lassen Sie die Termine eines Behandlers für einen Zeitraum anzeigen, dann können Sie:
+
+- **Belegen:** Name, Vorname, E-Mail, Telefon und den Wunsch nach einer SMS-Erinnerung eintragen.
+- Einzelne Termine **freigeben**, **zur Absage markieren** oder **löschen**.
+- **Die angezeigten freien Termine ändern oder löschen**, eingegrenzt nach Art, Zustand und Wochentag. Beim Wechsel auf eine Terminart anderer Dauer werden zusammenhängende freie Termine neu geschnitten.
+
+Termine lassen sich auch direkt in der Kalender-App ausfüllen, über die Vorlage in der
+Beschreibung. VisitPlan übernimmt solche Änderungen, sobald Sie die Termine das nächste Mal anzeigen.
+
+## Urlaub
+
+Tragen Sie ein, wer abwesend ist, von wann bis wann, ganztägig oder mit Uhrzeit. „Betroffene
+Termine prüfen“ listet auf, was betroffen ist. Beim Speichern werden freie Termine gelöscht und
+die belegten Termine, die Sie anhaken, zur Absage markiert. VisitPlan sagt selbst nichts ab; ein
+anderer Dienst liest die Markierung. Für einen kurzfristigen Ausfall, etwa bei Krankheit, tragen
+Sie heute als Beginn ein.
+
+## Protokoll
+
+Das Protokoll zeigt, wer wann was geändert hat. Die letzten zehn Massenaktionen (Ausrollen,
+Weiterrollen, Sammeländerung, Sammellöschen, Urlaub) lassen sich rückgängig machen. Termine,
+die inzwischen belegt wurden oder in der Vergangenheit liegen, bleiben unberührt.

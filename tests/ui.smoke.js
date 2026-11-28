@@ -1,0 +1,210 @@
+// End-to-end smoke test of the interface against an in-memory calendar: node tests/ui.smoke.js
+// Uses a minimal fake DOM, so it checks the logic and that nothing throws, not the look.
+const assert = require('assert');
+function Text(t) { this.nodeType = 3; this._t = t; }
+Object.defineProperty(Text.prototype, 'textContent', { get() { return this._t; } });
+function El(tag) { this.nodeType = 1; this.tagName = tag; this.attrs = {}; this.listeners = {}; this.children = []; this.style = { cssText: '' }; this.className = ''; this.value = ''; this.checked = false; this.disabled = false; }
+El.prototype = {
+	setAttribute(k, v) { this.attrs[k] = v; if (k === 'id') { this.id = v; } }, addEventListener(k, f) { (this.listeners[k] = this.listeners[k] || []).push(f); },
+	appendChild(c) { this.children.push(c); c.parentNode = this; return c; }, removeChild(c) { this.children = this.children.filter(x => x !== c); return c; }, focus() {}, getBoundingClientRect() { const d = +(this.attrs['data-day'] || 1); return { top: 100, left: (d - 1) * 100, right: d * 100 }; },
+	get classList() { const self = this; return { contains: (c) => self.className.split(/\s+/).includes(c) }; },
+	get firstElementChild() { return this.children.find(c => c.nodeType === 1) || null; },
+	get textContent() { return this.children.map(c => c.textContent).join(''); }, set textContent(v) { this.children = v ? [new Text(String(v))] : []; },
+};
+const rootEl = new El('div'); rootEl.id = 'visitplan-root';
+function walk(n, f) { if (n.nodeType !== 1) { return; } f(n); n.children.forEach(c => walk(c, f)); }
+function all(pred) { const out = []; walk(rootEl, n => { if (pred(n)) { out.push(n); } }); return out; }
+globalThis.document = { readyState: 'complete', documentElement: { lang: 'de' }, createElement: (t) => new El(t), createTextNode: (t) => new Text(t), getElementById: (id) => all(n => n.id === id)[0] || null, addEventListener() {} };
+globalThis.confirm = () => true;
+let stored = { rev: 0, payload: '' };
+globalThis.OC = { requestToken: 'tok', generateUrl: (u) => '/index.php' + u };
+let logEntries = [];
+globalThis.fetch = async (url, o) => {
+	if (url.includes('/api/log')) {
+		if (o.method === 'GET') { return { status: 200, json: async () => ({ entries: JSON.parse(JSON.stringify(logEntries)) }) }; }
+		const m = /\/api\/log\/([^/]+)\/undone$/.exec(url);
+		if (m) { const e = logEntries.find(x => x.id === m[1]); if (!e) { return { status: 404, json: async () => ({}) }; } e.undo = null; e.undone = true; return { status: 200, json: async () => ({ ok: true }) }; }
+		const d = JSON.parse(JSON.parse(o.body).entry); const item = { id: 'L' + (logEntries.length + 1), at: 1795870000 + logEntries.length, user: 'anna', action: d.action, info: d.info, undo: d.undo, undone: false };
+		logEntries.unshift(item); return { status: 200, json: async () => ({ id: item.id }) };
+	}
+	if (o.method === 'GET') { return { status: 200, json: async () => ({ rev: stored.rev, payload: stored.payload, uid: 'anna' }) }; }
+	const b = JSON.parse(o.body); if (b.rev !== stored.rev) { return { status: 409, json: async () => ({}) }; }
+	JSON.parse(b.payload); stored = { rev: stored.rev + 1, payload: b.payload }; return { status: 200, json: async () => ({ rev: stored.rev }) };
+};
+require('../src/core.js'); require('../src/dav.js');
+const VP = globalThis.VisitPlan, C = VP.core, D = VP.dav;
+// in-memory calendar server
+const cals = [{ href: '/dav/calendars/anna/personal/', uri: 'personal', displayname: 'Persönlich', color: '#0082c9', writable: true, owner: 'anna', shared: false, key: 'anna/personal' }];
+const events = {}; let etag = 0, writes = 0;
+D.init = () => {}; D.listCalendars = async () => cals.slice();
+D.makeCalendar = async (uri, name) => { cals.push({ href: '/dav/calendars/anna/' + uri + '/', uri, displayname: name, color: '#BCD6F5', writable: true, owner: 'anna', shared: false, key: 'anna/' + uri }); return true; };
+D.query = async (calHref, start, end) => Object.keys(events).filter(h => h.startsWith(calHref)).map(h => ({ href: h, etag: events[h].etag, ics: events[h].ics })).filter(r => {
+	const v = C.parseIcs(r.ics)[0], o = C.eventToObj(v, 'Europe/Berlin'); if (!o) { return true; }
+	const s = o.kind === 'slot' ? o.start : C.zonedToUtc(o.date, 0, 'Europe/Berlin'), e = o.kind === 'slot' ? o.end : C.zonedToUtc(C.addDays(o.endDate, 1), 0, 'Europe/Berlin');
+	return s < end && e > start;
+});
+D.createEvent = async (calHref, uid, ics) => { const h = calHref + uid + '.ics'; assert.ok(!events[h], 'duplicate uid'); events[h] = { ics, etag: '"' + (++etag) + '"' }; writes++; return true; };
+D.updateEvent = async (href, tag, ics) => { assert.ok(events[href], 'update of missing entry'); assert.equal(events[href].etag, tag, 'stale etag'); events[href] = { ics, etag: '"' + (++etag) + '"' }; writes++; return true; };
+D.deleteEvent = async (href, tag) => { assert.ok(events[href], 'delete of missing entry'); assert.equal(events[href].etag, tag, 'stale etag'); delete events[href]; writes++; return true; };
+require('../src/ui.js');
+
+const flush = async () => { for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 0)); } };
+const fire = (n, type) => (n.listeners[type] || []).forEach(f => f({ target: n }));
+const fire2 = (n, type, ev) => (n.listeners[type] || []).forEach(f => f(ev));
+const btn = (label, nth) => { const b = all(n => n.tagName === 'button' && n.textContent.trim() === label); assert.ok(b.length > (nth || 0), 'button not found: ' + label + ' in: ' + all(n => n.tagName === 'button').map(n => n.textContent).join(' | ')); return b[nth || 0]; };
+const click = async (label, nth) => { const b = btn(label, nth); assert.ok(!b.disabled, 'button disabled: ' + label); fire(b, 'click'); await flush(); };
+const inputsOf = (type) => all(n => n.tagName === 'input' && n.attrs.type === type);
+const setVal = async (n, v) => { if (n.attrs.type === 'checkbox') { n.checked = v; } else { n.value = v; } fire(n, 'change'); await flush(); };
+const noteText = () => { const n = document.getElementById('vp-note'); return n ? n.textContent : ''; };
+const noError = () => { const n = document.getElementById('vp-note'); assert.ok(!n || !/vp-note-error/.test(n.className), 'error shown: ' + noteText()); };
+const slotsIn = () => Object.values(events).map(e => C.eventToObj(C.parseIcs(e.ics)[0], 'Europe/Berlin')).filter(Boolean);
+const count = (f) => slotsIn().filter(f).length;
+
+(async () => {
+	await flush();
+	assert.ok(rootEl.textContent.includes('Add a practitioner first.'), 'start screen');
+	// practitioner
+	await click('Practitioners'); await click('Add practitioner');
+	await setVal(inputsOf('text')[0], 'Dr. Müller'); await click('Save'); noError();
+	// settings: NW, close both bridge days of 2027
+	await click('Settings'); await click('2027 ›');
+	assert.ok(rootEl.textContent.includes('Public holidays and closed days 2027'));
+	const cfg0 = JSON.parse(stored.payload); assert.equal(cfg0.practitioners[0].name, 'Dr. Müller');
+	const bridgeBoxes = all(n => n.tagName === 'input' && n.attrs.type === 'checkbox' && n.attrs['aria-label'] === 'Closed'); assert.equal(bridgeBoxes.length, 2);
+	await setVal(bridgeBoxes[0], true); await setVal(all(n => n.tagName === 'input' && n.attrs.type === 'checkbox' && n.attrs['aria-label'] === 'Closed')[1], true);
+	await click('Save'); noError(); assert.deepEqual(JSON.parse(stored.payload).settings.closedDays.map(c => c.date).sort(), ['2027-05-07', '2027-05-28']);
+	// weekly pattern as in the mockup
+	await click('Weekly pattern'); await click('New pattern');
+	const types = JSON.parse(stored.payload).types, tid = (c) => types.find(t => t.code === c).id;
+	const blocks = [[1, '08:00', '12:00', 'KG'], [1, '14:00', '17:00', 'MT'], [2, '08:00', '12:00', 'KG'], [2, '13:00', '16:00', 'EB'], [3, '08:00', '12:00', 'MT'], [4, '08:00', '12:00', 'KG'], [4, '14:00', '18:00', 'KG'], [5, '08:00', '12:00', 'KG']];
+	for (let i = 0; i < blocks.length; i++) {
+		await click('Add block');
+		const row = all(n => n.tagName === 'tr').filter(r => r.children.some(td => td.children.some(c => c.tagName === 'select')))[i];
+		const sel = []; walk(row, n => { if (n.tagName === 'select') { sel.push(n); } }); const tm = []; walk(row, n => { if (n.tagName === 'input') { tm.push(n); } });
+		sel[0].value = String(blocks[i][0]); fire(sel[0], 'change'); await flush();
+		const row2 = all(n => n.tagName === 'tr').filter(r => r.children.some(td => td.children.some(c => c.tagName === 'select')))[i]; const s2 = [], t2 = []; walk(row2, n => { if (n.tagName === 'select') { s2.push(n); } if (n.tagName === 'input') { t2.push(n); } });
+		t2[0].value = blocks[i][1]; fire(t2[0], 'change'); await flush();
+		const r3 = all(n => n.tagName === 'tr').filter(r => r.children.some(td => td.children.some(c => c.tagName === 'select')))[i]; const s3 = [], t3 = []; walk(r3, n => { if (n.tagName === 'select') { s3.push(n); } if (n.tagName === 'input') { t3.push(n); } });
+		t3[1].value = blocks[i][2]; fire(t3[1], 'change'); await flush();
+		const r4 = all(n => n.tagName === 'tr').filter(r => r.children.some(td => td.children.some(c => c.tagName === 'select')))[i]; const s4 = []; walk(r4, n => { if (n.tagName === 'select') { s4.push(n); } });
+		s4[1].value = tid(blocks[i][3]); fire(s4[1], 'change'); await flush();
+	}
+	await click('Save pattern'); noError(); assert.equal(JSON.parse(stored.payload).patterns[0].blocks.length, 8);
+	// vacation first (no slots yet), then roll out April to June 2027
+	await click('Vacation');
+	let sels = all(n => n.tagName === 'select'); sels[0].value = JSON.parse(stored.payload).practitioners[0].id; fire(sels[0], 'change'); await flush();
+	await setVal(inputsOf('date')[0], '2027-06-14'); await setVal(inputsOf('date')[1], '2027-06-18');
+	await click('Check affected slots'); noError(); await click('Save vacation'); noError();
+	assert.equal(count(e => e.kind === 'vacation'), 1); assert.equal(JSON.parse(stored.payload).vacations.length, 1);
+	await click('Weekly pattern');
+	await setVal(inputsOf('date')[0], '2027-04-01'); await setVal(inputsOf('date')[1], '2027-06-30');
+	await click('Preview'); noError();
+	assert.ok(rootEl.textContent.includes('834slots will be created'), 'preview shows 834: ' + noteText());
+	let sawBar = false; const origCreate = D.createEvent; D.createEvent = async (...a) => { const bar = all(n => n.attrs.role === 'progressbar')[0]; if (bar && bar.attrs['aria-valuenow'] != null && /Writing calendar entries \d+ \/ 839/.test(document.getElementById('vp-progress').textContent)) { sawBar = true; } return origCreate(...a); };
+	await click('Roll out now'); noError(); D.createEvent = origCreate; assert.ok(sawBar, 'progress bar with count shown while writing'); assert.ok(/vp-hidden/.test(document.getElementById('vp-progress').className), 'progress hidden afterwards');
+	assert.equal(count(e => e.kind === 'slot'), 834); assert.equal(count(e => e.kind === 'holiday'), 3); assert.equal(count(e => e.kind === 'closed'), 2);
+	assert.equal(cals.length, 2, 'one year calendar created'); assert.ok(cals[1].displayname.includes('Dr. Müller 2027'));
+	// rolling out again creates nothing new
+	await click('Preview'); assert.ok(rootEl.textContent.includes('0slots will be created')); assert.ok(btn('Roll out now').disabled);
+	// book two slots on Thu 2027-05-13, mark one via a later vacation
+	await click('Slots');
+	await setVal(inputsOf('date')[0], '2027-05-10'); await setVal(inputsOf('date')[1], '2027-05-14'); await click('Show slots'); noError();
+	assert.ok(rootEl.textContent.includes('77 slots shown, 77 of them free.'));
+	await click('Book', 0); await setVal(inputsOf('text')[0], 'Muster'); await setVal(inputsOf('text')[1], 'Erika'); await setVal(inputsOf('email')[0], 'erika@example.org');
+	await setVal(inputsOf('checkbox').pop(), true); await click('Save'); assert.ok(/phone number/.test(noteText()), 'SMS needs a phone number'); await setVal(inputsOf('tel')[0], '0151 5550101'); await click('Save'); noError();
+	assert.ok(Object.values(events).some(e => /DESCRIPTION:Name: Muster\\nVorname: Erika\\nE-Mail: erika@example.org\\nTelefon: 0151 5550101\\nSMS-Erinnerung: ja/.test(e.ics.replace(/\r\n /g, ''))), 'template filled in the entry');
+	await click('Book', 0); await setVal(inputsOf('text')[0], 'Beispiel'); await setVal(inputsOf('text')[1], 'Max'); await click('Save'); noError();
+	// a third slot is filled in directly in the calendar app, then cleared again: the list follows both times
+	const freeHref = Object.keys(events).find(h => /X-VISITPLAN-STATE:free/.test(events[h].ics) && /DTSTART:20270510T/.test(events[h].ics));
+	events[freeHref] = { etag: '"ext1"', ics: events[freeHref].ics.replace(/\r\n /g, '').replace('Name: \\nVorname: ', 'Name: Probe\\nVorname: Jana') };
+	await click('Show slots'); noError(); assert.equal(count(e => e.kind === 'slot' && e.state === 'booked'), 3); assert.ok(/SUMMARY:KG \u00B7 Probe\\, Jana/.test(events[freeHref].ics.replace(/\r\n /g, '')), 'title synced'); assert.ok(/X-VISITPLAN-STATE:booked/.test(events[freeHref].ics));
+	events[freeHref] = { etag: '"ext2"', ics: events[freeHref].ics.replace(/\r\n /g, '').replace('Name: Probe\\nVorname: Jana', 'Name: \\nVorname: ') };
+	await click('Show slots'); noError(); assert.ok(/X-VISITPLAN-STATE:free/.test(events[freeHref].ics)); assert.ok(/SUMMARY:KG\r\n/.test(events[freeHref].ics));
+	assert.equal(count(e => e.kind === 'slot' && e.state === 'booked'), 2); assert.ok(rootEl.textContent.includes('no contact details'));
+	// vacation over booked slots
+	await click('Vacation');
+	sels = all(n => n.tagName === 'select'); sels[0].value = JSON.parse(stored.payload).practitioners[0].id; fire(sels[0], 'change'); await flush();
+	await setVal(inputsOf('date')[0], '2027-05-10'); await setVal(inputsOf('date')[1], '2027-05-14'); await click('Check affected slots'); noError();
+	assert.ok(rootEl.textContent.includes('75free slots will be deleted')); assert.ok(rootEl.textContent.includes('2booked slots are affected'));
+	await click('Save vacation'); noError();
+	assert.equal(count(e => e.kind === 'slot'), 834 - 75); assert.equal(count(e => e.kind === 'slot' && e.state === 'cancel'), 2);
+	const cancelled = Object.values(events).find(e => /X-VISITPLAN-STATE:cancel/.test(e.ics)); assert.ok(/SUMMARY:ABSAGEN · KG · /.test(cancelled.ics.replace(/\r\n /g, '')));
+	// new rollout leaves the vacation week out and keeps the two marked slots
+	await click('Weekly pattern'); await click('Preview'); assert.ok(rootEl.textContent.includes('0slots will be created'), 'vacation week stays empty');
+	assert.ok(rootEl.textContent.includes('2booked slots in this period'), 'booked slots counted in the preview'); assert.ok(rootEl.textContent.includes('Booked slots in this period (2)')); assert.ok(rootEl.textContent.includes('Muster, Erika') && rootEl.textContent.includes('Beispiel, Max'), 'booked slots listed with names');
+	// delete the vacation, roll out again: free slots return around the two kept ones
+	await click('Vacation'); await click('Delete', 1); noError();
+	await click('Weekly pattern'); await click('Preview'); assert.ok(rootEl.textContent.includes('75slots will be created')); await click('Roll out now'); noError();
+	assert.equal(count(e => e.kind === 'slot'), 834);
+	// log and undo of the last rollout (75 slots re-created)
+	await click('Log'); assert.ok(rootEl.textContent.includes('Rolled out "Standard week" for Dr. Müller'), 'log lists rollouts');
+	assert.equal(logEntries[0].action, 'rollout'); assert.equal(logEntries[0].info.n, 75);
+	await click('Undo', 0); noError(); assert.equal(count(e => e.kind === 'slot'), 834 - 75); assert.equal(logEntries[0].action, 'undo'); assert.ok(logEntries[1].undone);
+	// change to a type of another length: week 5-9 April, MT (30 min) -> EB (60 min): Mon 6 -> 3, Wed 8 -> 4
+	await click('Slots'); await setVal(inputsOf('date')[0], '2027-04-05'); await setVal(inputsOf('date')[1], '2027-04-09'); await click('Show slots'); noError();
+	sels = all(n => n.tagName === 'select'); sels[1].value = 'MT'; fire(sels[1], 'change'); await flush();
+	sels = all(n => n.tagName === 'select'); sels[sels.length - 1].value = tid('EB'); fire(sels[sels.length - 1], 'change'); await flush();
+	const before = count(e => e.kind === 'slot');
+	fire(all(n => n.tagName === 'button' && /^Change \d+ free slots$/.test(n.textContent))[0], 'click'); await flush(); noError();
+	assert.equal(count(e => e.kind === 'slot'), before - 14 + 7); assert.equal(count(e => e.kind === 'slot' && e.typeCode === 'EB' && e.date === '2027-04-07'), 4);
+	await click('Log'); await click('Undo', 0); noError(); assert.equal(count(e => e.kind === 'slot'), before); assert.equal(count(e => e.typeCode === 'MT' && e.date === '2027-04-07'), 8);
+	// same-length change (KG -> a new 20 minute type is not available here), so test undo of a bulk delete instead
+	await click('Slots'); await click('Show slots'); sels = all(n => n.tagName === 'select'); sels[1].value = 'EB'; fire(sels[1], 'change'); await flush();
+	fire(all(n => n.tagName === 'button' && /^Delete \d+ free slots$/.test(n.textContent))[0], 'click'); await flush(); noError(); assert.equal(count(e => e.kind === 'slot'), before - 3);
+	await click('Log'); await click('Undo', 0); noError(); assert.equal(count(e => e.kind === 'slot'), before);
+	// only future entries may be removed: pretend it is Wed 7 April 2027, 12:00 local time
+	const realNow = Date.now; Date.now = () => Date.parse('2027-04-07T10:00:00Z');
+	await click('Slots'); await click('Show slots'); sels = all(n => n.tagName === 'select'); sels[1].value = ''; fire(sels[1], 'change'); await flush();
+	assert.ok(rootEl.textContent.includes('77 slots shown, 77 of them free.')); assert.ok(rootEl.textContent.includes('41 free slots lie in the past'), 'past slots reported');
+	assert.equal(all(n => n.tagName === 'button' && n.textContent === 'Delete').length, 36, 'no delete button on past slots');
+	fire(all(n => n.tagName === 'button' && /^Delete 36 free slots$/.test(n.textContent))[0], 'click'); await flush(); noError();
+	assert.equal(count(e => e.kind === 'slot'), before - 36); assert.equal(count(e => e.kind === 'slot' && e.date >= '2027-04-05' && e.date <= '2027-04-07'), 41, 'Monday to Wednesday noon untouched');
+	// replacing by rollout also leaves the past alone
+	await click('Weekly pattern'); await setVal(inputsOf('date')[0], '2027-04-05'); await setVal(inputsOf('date')[1], '2027-04-09'); await setVal(inputsOf('checkbox')[0], true); await click('Preview'); noError();
+	assert.ok(rootEl.textContent.includes('36slots will be created'), 'only the future part is created'); assert.ok(rootEl.textContent.includes('0free slots will be replaced')); assert.ok(rootEl.textContent.includes('41existing slots stay'));
+	await setVal(inputsOf('checkbox')[0], false);
+	// vacation over the same week only touches what is still ahead
+	await click('Vacation'); sels = all(n => n.tagName === 'select'); sels[0].value = JSON.parse(stored.payload).practitioners[0].id; fire(sels[0], 'change'); await flush();
+	await setVal(inputsOf('date')[0], '2027-04-05'); await setVal(inputsOf('date')[1], '2027-04-09'); await click('Check affected slots'); noError(); assert.ok(rootEl.textContent.includes('0free slots will be deleted')); await click('Discard');
+	await click('Log'); await click('Undo', 0); noError(); assert.equal(count(e => e.kind === 'slot'), before, 'bulk delete undone');
+	Date.now = realNow;
+	// vacation with clock times: Mon 12 April 12:00-18:00 removes the six MT slots of the afternoon only
+	await click('Vacation'); sels = all(n => n.tagName === 'select'); sels[0].value = JSON.parse(stored.payload).practitioners[0].id; fire(sels[0], 'change'); await flush();
+	await setVal(inputsOf('date')[0], '2027-04-12'); await setVal(inputsOf('date')[1], '2027-04-12'); await setVal(inputsOf('checkbox')[0], false);
+	assert.equal(inputsOf('time').length, 2); await click('Check affected slots'); noError(); assert.ok(rootEl.textContent.includes('6free slots will be deleted'));
+	await click('Save vacation'); noError(); assert.equal(count(e => e.kind === 'slot'), before - 6); assert.equal(count(e => e.kind === 'vacation' && e.start), 1);
+	await click('Log'); await click('Undo', 0); noError(); assert.equal(count(e => e.kind === 'slot'), before); assert.equal(count(e => e.kind === 'vacation' && e.start), 0);
+	assert.ok(!JSON.parse(stored.payload).vacations.some(v => v.allDay === false), 'timed vacation removed from the data');
+	// collision with a foreign entry: Mon 5 July 2027, 08:00-09:00 local
+	events['/dav/calendars/anna/' + cals[1].uri + '/foreign.ics'] = { etag: '"f"', ics: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:foreign\r\nDTSTART:20270705T060000Z\r\nDTEND:20270705T070000Z\r\nSUMMARY:Teamsitzung\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' };
+	await click('Weekly pattern'); await setVal(inputsOf('date')[0], '2027-07-05'); await setVal(inputsOf('date')[1], '2027-07-09'); await click('Preview'); noError();
+	assert.ok(rootEl.textContent.includes('74slots will be created'), 'three colliding slots left out'); assert.ok(rootEl.textContent.includes('3collisions with other entries')); assert.ok(rootEl.textContent.includes('Teamsitzung'));
+	await setVal(inputsOf('checkbox')[1], false); await click('Preview'); assert.ok(rootEl.textContent.includes('77slots will be created'));
+	// draw a block with the mouse: Saturday column, 09:00 to 11:00 (grid starts 06:00, 0.7 px per minute, column top at 100)
+	const sat = all(n => n.attrs['data-day'] === '6')[0]; const y = (min) => 100 + (min - 360) * 0.7;
+	fire2(sat, 'pointerdown', { target: sat, clientY: y(9 * 60), button: 0 }); fire2(sat, 'pointermove', { target: sat, clientY: y(10 * 60 + 4) }); fire2(sat, 'pointerup', { target: sat, clientY: y(11 * 60 + 3) }); await flush();
+	const drawn = all(n => n.tagName === 'tr').filter(r => r.children.some(td => td.children.some(c => c.tagName === 'select'))).length; assert.equal(drawn, 9, 'block drawn');
+	const lastRow = all(n => n.tagName === 'tr').filter(r => r.children.some(td => td.children.some(c => c.tagName === 'select')))[8]; const tms = []; walk(lastRow, n => { if (n.tagName === 'input') { tms.push(n.value); } }); assert.deepEqual(tms, ['09:00', '11:00']);
+	// move the drawn block: Saturday 09:00-11:00 -> Sunday 10:30-12:30, then lengthen it by 45 minutes
+	const rowsNow = () => all(n => n.tagName === 'tr').filter(r => r.children.some(td => td.children.some(c => c.tagName === 'select')));
+	const vals = (row) => { const o = []; walk(row, n => { if (n.tagName === 'select' || n.tagName === 'input') { o.push(n.value); } }); return o; };
+	let blk = all(n => /vp-block-move/.test(n.className)).pop();
+	fire2(blk, 'pointerdown', { target: blk, clientX: 550, clientY: 300, button: 0 }); fire2(blk, 'pointermove', { target: blk, clientX: 650, clientY: 300 + 90 * 0.7 + 2 }); fire2(blk, 'pointerup', {}); await flush();
+	assert.deepEqual(vals(rowsNow()[8]).slice(0, 3), ['7', '10:30', '12:30'], 'block moved to Sunday');
+	blk = all(n => /vp-block-move/.test(n.className)).pop(); const grip = all(n => /vp-block-resize/.test(n.className)).pop();
+	fire2(blk, 'pointerdown', { target: grip, clientX: 650, clientY: 400, button: 0 }); fire2(blk, 'pointermove', { target: grip, clientX: 650, clientY: 400 + 45 * 0.7 }); fire2(blk, 'pointerup', {}); await flush();
+	assert.deepEqual(vals(rowsNow()[8]).slice(0, 3), ['7', '10:30', '13:15'], 'block lengthened');
+	blk = all(n => /vp-block-move/.test(n.className)).pop(); fire2(blk, 'pointerdown', { target: blk, clientX: 650, clientY: 400, button: 0 }); fire2(blk, 'pointerup', {}); await flush();
+	assert.deepEqual(vals(rowsNow()[8]).slice(0, 3), ['7', '10:30', '13:15'], 'a plain click moves nothing');
+	fire(all(n => /vp-block-x/.test(n.className)).pop(), 'click'); await flush();
+	assert.equal(all(n => n.tagName === 'tr').filter(r => r.children.some(td => td.children.some(c => c.tagName === 'select'))).length, 8, 'drawn block removed again');
+	// automatic continuation: 2 weeks ahead from today
+	const nSlots = count(e => e.kind === 'slot'); await setVal(inputsOf('number')[0], '2'); await click('Save pattern'); noError();
+	const added = count(e => e.kind === 'slot') - nSlots; assert.ok(added > 100 && added <= 3 * 77, 'auto rollout created slots: ' + added);
+	assert.equal(logEntries[0].action, 'autoRoll'); await VP.ui.autoRoll(); await flush(); assert.equal(count(e => e.kind === 'slot') - nSlots, added, 'second run adds nothing');
+	// types tab renders with palette
+	await click('Appointment types'); fire(all(n => n.tagName === 'button' && /Choose colour/.test(n.textContent))[0], 'click'); await flush();
+	assert.equal(all(n => /vp-swatch( |$)/.test(n.className)).length, 16, 'palette shown'); fire(all(n => /vp-swatch( |$)/.test(n.className))[0], 'click'); await flush(); await click('Save'); noError();
+	assert.equal(JSON.parse(stored.payload).types[0].color, '#F8C8DC');
+	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
+})().catch(e => { console.error('FAILED:', e.message); process.exit(1); });

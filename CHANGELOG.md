@@ -1,0 +1,46 @@
+# Changelog
+
+## 0.4.2
+
+### Added
+- The rollout preview counts and lists the slots already booked in the period
+
+## 0.4.1
+
+### Changed
+- Only future entries can be removed or replaced: bulk delete, bulk change, rollout with replace, vacation and undo leave past slots untouched
+
+## 0.4.0
+
+### Added
+- Every slot carries a template in its description: name, first name, email, phone, SMS reminder
+- Slots filled in or cleared in the Calendar app are taken over when the slots are shown
+- First name and SMS reminder in the booking dialog
+
+## 0.3.0
+
+### Added
+- Blocks in the week view can be moved, also to another day, and changed in length with the mouse
+- Progress bar with count and per cent while calendar entries are written
+
+## 0.2.0
+
+### Added
+- Change log with undo for bulk actions
+- Collision check against other calendar entries when rolling out
+- Automatic continuation of weekly patterns when the app is opened
+- Changing free slots to a type of another length
+- Vacations with clock times
+- Drawing blocks with the mouse in the week view
+
+## 0.1.0
+
+### Added
+- Weekly patterns per practitioner, rolled out over a period into the Nextcloud calendar
+- Public holidays and bridge days for Germany, Austria and Switzerland
+- Appointment types with short code, pastel colour palette, colour picker, duration and paid flag
+- Booking, releasing and marking slots for cancellation
+- Bulk change and bulk delete of free slots
+- Vacations and closures: free slots are removed, booked slots can be marked for cancellation
+- One calendar per practitioner and year, or an existing calendar of your choice
+- English and German

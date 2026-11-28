@@ -1,0 +1,798 @@
+/**
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * VisitPlan user interface (no build step, no dependencies).
+ */
+(function (root) {
+	'use strict';
+	var VP = root.VisitPlan, C = VP.core, D = VP.dav, APP = 'visitplan';
+
+	// ---------- helpers ----------
+	function tr(s, vars) {
+		if (typeof root.t === 'function') { try { return root.t(APP, s, vars, undefined, { escape: false }); } catch (e) { /* fall through */ } }
+		return s.replace(/\{(\w+)\}/g, function (m, k) { return vars && k in vars ? vars[k] : m; });
+	}
+	function el(tag, attrs, kids) {
+		var e = document.createElement(tag), k;
+		for (k in (attrs || {})) {
+			var v = attrs[k];
+			if (k === 'class') { e.className = v; } else if (k === 'style') { e.style.cssText = v; } else if (k === 'value') { e.value = v == null ? '' : v; } else if (k === 'checked' || k === 'disabled' || k === 'selected') { e[k] = !!v; } else if (k.indexOf('on') === 0) { e.addEventListener(k.substr(2), v); } else if (v !== false && v != null) { e.setAttribute(k, v === true ? '' : v); }
+		}
+		(function add(c) { if (c == null || c === false) { return; } if (Array.isArray(c)) { c.forEach(add); } else { e.appendChild(c.nodeType ? c : document.createTextNode(String(c))); } })(kids);
+		return e;
+	}
+	function rnd(n) { var a = new Uint8Array(n); root.crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+	function lang() { return (document.documentElement.lang || 'de').replace('_', '-'); }
+	function fmtDate(s) { var p = C.parseYmd(s); try { return new Intl.DateTimeFormat(lang(), { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(p.y, p.m - 1, p.d))); } catch (e) { return s; } }
+	function weekdayName(n, style) { try { return new Intl.DateTimeFormat(lang(), { weekday: style || 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, n))); } catch (e) { return String(n); } }
+	function nowMs() { return Date.now(); }
+	function today() { var d = new Date(nowMs()); return C.ymd(d.getFullYear(), d.getMonth() + 1, d.getDate()); }
+	/** Only entries that lie in the future may be removed or replaced: slots that have not started yet, day entries from today on. */
+	function removable(e) { return e.kind === 'slot' ? e.start.getTime() > nowMs() : (e.endDate || e.date) >= today(); }
+	function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').substr(0, 24) || 'kalender'; }
+	function field(label, input, cls) { return el('label', { class: 'vp-field ' + (cls || '') }, [el('span', { class: 'vp-label' }, label), input]); }
+	function select(options, value, onchange, attrs) {
+		var s = el('select', Object.assign({ onchange: function () { onchange(s.value); } }, attrs || {}), options.map(function (o) { return el('option', { value: o[0] }, o[1]); }));
+		s.value = value == null ? '' : value; return s;
+	}
+	function input(type, value, onchange, attrs) {
+		var i = el('input', Object.assign({ type: type, value: value, onchange: function () { onchange(type === 'checkbox' ? i.checked : i.value); } }, attrs || {}));
+		if (type === 'checkbox') { i.checked = !!value; } return i;
+	}
+	function button(label, onclick, cls, attrs) { return el('button', Object.assign({ type: 'button', class: 'vp-btn ' + (cls || ''), onclick: onclick }, attrs || {}), label); }
+	function badge(code, hex) { return el('span', { class: 'vp-badge', style: 'background:' + (C.isHex(hex) ? hex : '#D9DEE4') + ';color:' + C.textColorFor(hex) }, code || '?'); }
+
+	// ---------- state ----------
+	var S = { cfg: null, rev: 0, uid: '', tab: 'plan', cals: [], msg: null, progress: '', colorRow: null, setYear: new Date().getFullYear(),
+		plan: { practId: '', patternId: '', from: '', to: '', replace: false, skipConflicts: true, drawType: '', preview: null }, log: null,
+		slots: { practId: '', from: today(), to: C.addDays(today(), 6), type: '', state: '', weekday: '', rows: null, bulkType: '' },
+		vac: { practId: '', from: '', to: '', label: '', allDay: true, fromTime: '12:00', toTime: '18:00', check: null }, modal: null };
+	var rootEl;
+
+	function defaultCfg() {
+		var tz = 'Europe/Berlin'; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch (e) { /* keep default */ }
+		return { settings: { country: 'DE', region: 'NW', tz: tz, cancelPrefix: 'ABSAGEN', holidayOverrides: {}, closedDays: [] },
+			types: [{ id: rnd(4), code: 'KG', name: 'Krankengymnastik', color: '#BFE3C6', duration: 20, paid: true },
+				{ id: rnd(4), code: 'MT', name: 'Manuelle Therapie', color: '#FAD7A8', duration: 30, paid: true },
+				{ id: rnd(4), code: 'EB', name: 'Erstberatung', color: '#BCD6F5', duration: 60, paid: false }],
+			practitioners: [], patterns: [], vacations: [] };
+	}
+	function normalize(c) {
+		var d = defaultCfg(); c = c && typeof c === 'object' ? c : d;
+		c.settings = Object.assign(d.settings, c.settings || {});
+		if (!c.settings.holidayOverrides || Array.isArray(c.settings.holidayOverrides)) { c.settings.holidayOverrides = {}; }
+		['types', 'practitioners', 'patterns', 'vacations'].forEach(function (k) { if (!Array.isArray(c[k])) { c[k] = k === 'types' ? d.types : []; } });
+		if (!Array.isArray(c.settings.closedDays)) { c.settings.closedDays = []; }
+		c.practitioners.forEach(function (p) { if (!p.calendars || Array.isArray(p.calendars)) { p.calendars = {}; } if (!p.calMode) { p.calMode = 'auto'; } });
+		c.patterns.forEach(function (p) { if (!Array.isArray(p.blocks)) { p.blocks = []; } });
+		return c;
+	}
+	function api(method, body) {
+		var OC = root.OC || {}, url = (typeof OC.generateUrl === 'function' ? OC.generateUrl('/apps/visitplan/api/config') : '/index.php/apps/visitplan/api/config');
+		return fetch(url, { method: method, credentials: 'same-origin', headers: { requesttoken: OC.requestToken || '', 'Content-Type': 'application/json', Accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+			.then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, json: j }; }); });
+	}
+	function loadCfg() {
+		return api('GET').then(function (r) {
+			if (r.status !== 200) { throw new Error(tr('The planning data could not be loaded.') + ' (HTTP ' + r.status + ')'); }
+			var data = null; try { data = r.json.payload ? JSON.parse(r.json.payload) : null; } catch (e) { data = null; }
+			S.cfg = normalize(data); S.rev = r.json.rev || 0; S.uid = r.json.uid || '';
+		});
+	}
+	function save(quiet) {
+		return api('PUT', { rev: S.rev, payload: JSON.stringify(S.cfg) }).then(function (r) {
+			if (r.status === 200) { S.rev = r.json.rev; if (!quiet) { note(tr('Saved.'), 'ok'); } return true; }
+			if (r.status === 409) { throw new Error(tr('Someone else saved changes in the meantime. Reload the page and repeat your change.')); }
+			throw new Error(tr('Saving failed.') + ' (HTTP ' + r.status + ')');
+		});
+	}
+	function note(text, kind) { S.msg = text ? { text: text, kind: kind || 'info' } : null; var n = document.getElementById('vp-note'); if (n) { n.className = 'vp-note' + (S.msg ? ' vp-note-' + S.msg.kind : ' vp-hidden'); n.textContent = S.msg ? S.msg.text : ''; } }
+	/** Progress panel: a label alone while reading, a bar with count and per cent while writing. */
+	function progress(text, done, total) {
+		S.progress = text ? { text: text, done: done || 0, total: total || 0 } : null;
+		var n = document.getElementById('vp-progress'); if (!n) { return; }
+		n.className = 'vp-progress' + (S.progress ? '' : ' vp-hidden'); n.textContent = ''; progressKids().forEach(function (k) { n.appendChild(k); });
+	}
+	function progressKids() {
+		var p = S.progress; if (!p) { return []; }
+		var pct = p.total ? Math.round(p.done / p.total * 100) : null;
+		return [el('div', { class: 'vp-progress-text' }, p.text + (p.total ? ' ' + p.done + ' / ' + p.total + ' (' + pct + ' %)' : '')),
+			el('div', { class: 'vp-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': pct == null ? null : String(pct), 'aria-label': p.text },
+				el('div', { class: 'vp-bar-fill' + (pct == null ? ' vp-bar-busy' : ''), style: 'width:' + (pct == null ? 100 : pct) + '%' }))];
+	}
+	function guard(promise) { return Promise.resolve(promise).catch(function (e) { progress(''); note(e && e.message ? e.message : String(e), 'error'); }); }
+	function tz() { return S.cfg.settings.tz || 'Europe/Berlin'; }
+	function pract(id) { return C.byId(S.cfg.practitioners, id); }
+	function typeByCode(code) { for (var i = 0; i < S.cfg.types.length; i++) { if (S.cfg.types[i].code === code) { return S.cfg.types[i]; } } return null; }
+
+	// ---------- calendars ----------
+	function calByKey(key) { for (var i = 0; i < S.cals.length; i++) { if (S.cals[i].key === key) { return S.cals[i]; } } return null; }
+	function calKey(p, year) { return p.calMode === 'fixed' ? (p.fixedCal || '') : ((p.calendars || {})[year] || ''); }
+	/** Calendar of a practitioner for one year; created on demand in automatic mode. */
+	function ensureCal(p, year, create) {
+		var key = calKey(p, year), cal = key ? calByKey(key) : null;
+		if (cal) {
+			if (!cal.writable) { return Promise.reject(new Error(tr('The calendar "{name}" is read-only for you.', { name: cal.displayname }))); }
+			return Promise.resolve(cal);
+		}
+		if (p.calMode === 'fixed' && !key) { return Promise.reject(new Error(tr('No calendar is selected for {name}.', { name: p.name }))); }
+		if (key) { return Promise.reject(new Error(tr('The calendar of {name} for {year} is not available to you. Ask its owner to share it with you.', { name: p.name, year: year }))); }
+		if (!create) { return Promise.resolve(null); }
+		var uri = 'visitplan-' + slug(p.name) + '-' + year + '-' + rnd(2);
+		return D.makeCalendar(uri, tr('Office hours') + ' ' + p.name + ' ' + year, '#BCD6F5').then(D.listCalendars).then(function (list) {
+			S.cals = list; var made = calByKey(S.uid + '/' + uri);
+			if (!made) { throw new Error(tr('The new calendar could not be found after creating it.')); }
+			p.calendars[year] = made.key; return save(true).then(function () { return made; });
+		});
+	}
+	/** All VisitPlan entries of a practitioner between two local dates (inclusive). */
+	function loadEvents(p, from, to, create) {
+		var y1 = C.parseYmd(from).y, y2 = C.parseYmd(to).y, out = [], seen = {}, chain = Promise.resolve();
+		function year(y) {
+			return ensureCal(p, y, create).then(function (cal) {
+				if (!cal) { return; }
+				var a = from > y + '-01-01' ? from : y + '-01-01', b = to < y + '-12-31' ? to : y + '-12-31';
+				return D.query(cal.href, C.zonedToUtc(a, 0, tz()), C.zonedToUtc(C.addDays(b, 1), 0, tz())).then(function (res) {
+					res.forEach(function (r) {
+						if (seen[r.href]) { return; } seen[r.href] = 1;
+						var v = C.parseIcs(r.ics)[0], o = v ? C.eventToObj(v, tz(), S.cfg.settings.cancelPrefix) : null;
+						if (o) { o.href = r.href; o.etag = r.etag; o.cal = cal; out.push(o); }
+					});
+				});
+			});
+		}
+		for (var y = y1; y <= y2; y++) { chain = chain.then(year.bind(null, y)); }
+		return chain.then(function () { return out; });
+	}
+	function mySlots(events, p) { return events.filter(function (e) { return e.kind === 'slot' && e.practId === p.id; }).sort(function (a, b) { return a.start - b.start; }); }
+	function putSlot(row, changes) { var o = Object.assign({}, row, changes); return D.updateEvent(row.href, row.etag, C.buildIcs(o, S.cfg.settings.cancelPrefix)); }
+	function runJobs(jobs, label) {
+		progress(label, 0, jobs.length);
+		return D.pool(jobs, 4, function (done, total) { progress(label, done, total); }).then(function (errors) {
+			progress(''); if (errors.length) { throw new Error(tr('{n} of {total} calendar changes failed. First error: {msg}', { n: errors.length, total: jobs.length, msg: errors[0].message })); }
+		});
+	}
+	/** Busy times of entries in the practitioner's calendars that VisitPlan did not create. */
+	function loadBusy(p, from, to) {
+		var y1 = C.parseYmd(from).y, y2 = C.parseYmd(to).y, out = [], seen = {}, chain = Promise.resolve();
+		function year(y) {
+			return ensureCal(p, y, false).then(function (cal) {
+				if (!cal || seen[cal.href + y]) { return; } seen[cal.href + y] = 1;
+				var a = from > y + '-01-01' ? from : y + '-01-01', b = to < y + '-12-31' ? to : y + '-12-31';
+				return D.query(cal.href, C.zonedToUtc(a, 0, tz()), C.zonedToUtc(C.addDays(b, 1), 0, tz()), true).then(function (res) {
+					res.forEach(function (r) { C.foreignBusy(C.parseIcs(r.ics), tz()).forEach(function (b) { out.push(b); }); });
+				});
+			});
+		}
+		for (var y = y1; y <= y2; y++) { chain = chain.then(year.bind(null, y)); }
+		return chain.then(function () { return out; });
+	}
+	/** Calendars for the years of the given dates, created where needed: { year: calendar }. */
+	function calsFor(p, dates) {
+		var years = {}, cals = {}, chain = Promise.resolve();
+		dates.forEach(function (d) { years[C.parseYmd(d).y] = 1; });
+		Object.keys(years).forEach(function (y) { chain = chain.then(function () { return ensureCal(p, +y, true).then(function (c) { cals[y] = c; }); }); });
+		return chain.then(function () { return cals; });
+	}
+	/** Short record of a slot, enough to create it again as a free slot. */
+	function compact(r) { return { d: r.date, s: r.startMin, e: r.endMin, c: r.typeCode, h: r.colorHex, f: r.paid ? 1 : 0 }; }
+	function createJob(p, cals, c, batch) {
+		return function () {
+			var uid = 'vp-' + rnd(10), ev = { uid: uid, kind: 'slot', state: 'free', typeCode: c.c, paid: !!c.f, colorHex: c.h, practId: p.id, batch: batch,
+				start: C.zonedToUtc(c.d, c.s, tz()), end: C.zonedToUtc(c.d, c.e, tz()) };
+			return D.createEvent(cals[C.parseYmd(c.d).y].href, uid, C.buildIcs(ev, S.cfg.settings.cancelPrefix));
+		};
+	}
+	function overlaps(slot, ev) { return ev.date === slot.date && ev.startMin < slot.endMin && ev.endMin > slot.startMin; }
+
+	// ---------- change log ----------
+	function logApi(method, path, body) {
+		var OC = root.OC || {}, base = '/apps/visitplan/api/log' + (path || ''), url = typeof OC.generateUrl === 'function' ? OC.generateUrl(base) : '/index.php' + base;
+		return fetch(url, { method: method, credentials: 'same-origin', headers: { requesttoken: OC.requestToken || '', 'Content-Type': 'application/json', Accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+			.then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, json: j }; }); });
+	}
+	/** Record an action. A failing log never blocks the action itself. */
+	function logAdd(action, info, undo) {
+		return logApi('POST', '', { entry: JSON.stringify({ action: action, info: info || {}, undo: undo || null }) }).then(function () { S.log = null; }, function () { /* ignore */ });
+	}
+	function slotInfo(r) { var p = pract(r.practId); return { code: r.typeCode, date: fmtDate(r.date), time: C.fromMin(r.startMin), name: p ? p.name : '' }; }
+	function logText(e) {
+		var i = e.info || {};
+		switch (e.action) {
+		case 'rollout': return tr('Rolled out "{pattern}" for {name}, {from} to {to}: {n} slots created, {r} replaced', i);
+		case 'autoRoll': return tr('Continued "{pattern}" for {name} automatically until {to}: {n} slots created', i);
+		case 'bulkChange': return tr('Changed {n} free slots of {name} to {code}', i);
+		case 'bulkDelete': return tr('Deleted {n} free slots of {name}', i);
+		case 'vacation': return tr('Vacation for {name}, {from} to {to}: {n} free slots removed, {m} marked for cancellation', i);
+		case 'vacationDelete': return tr('Deleted the vacation for {name}, {from} to {to}', i);
+		case 'book': return tr('Booked {code} on {date} at {time} ({name})', i);
+		case 'editBooking': return tr('Changed the booking of {code} on {date} at {time} ({name})', i);
+		case 'release': return tr('Released {code} on {date} at {time} ({name})', i);
+		case 'markCancel': return tr('Marked {code} on {date} at {time} for cancellation ({name})', i);
+		case 'unmarkCancel': return tr('Removed the cancellation mark from {code} on {date} at {time} ({name})', i);
+		case 'deleteSlot': return tr('Deleted the free slot {code} on {date} at {time} ({name})', i);
+		case 'undo': return tr('Undone: {text}', i);
+		default: return e.action;
+		}
+	}
+	function loadLog() { return logApi('GET').then(function (r) { if (r.status !== 200) { throw new Error(tr('The log could not be loaded.') + ' (HTTP ' + r.status + ')'); } S.log = r.json.entries || []; }); }
+	/** Take back one logged action as far as the calendar still allows it. */
+	function undoEntry(entry) {
+		var u = entry.undo, ids = u.practIds || [u.practId], chain = Promise.resolve(), stats = { removed: 0, restored: 0, kept: 0 }, batch = rnd(6);
+		ids.forEach(function (pid) {
+			var p = pract(pid); if (!p) { return; }
+			chain = chain.then(function () { return loadEvents(p, u.from, u.to, false); }).then(function (events) {
+				var del = [], upd = [], remaining = [];
+				events.forEach(function (e) {
+					var mine = u.batch && e.batch === u.batch;
+					if (mine && removable(e) && (e.kind !== 'slot' ? (e.kind !== 'vacation' || e.practId === p.id) : (e.practId === p.id && e.state === 'free'))) { del.push(e); return; }
+					if (mine && e.kind === 'slot' && e.practId === p.id) { stats.kept++; }
+					if (e.kind === 'slot' && e.practId === p.id) { remaining.push(e); }
+				});
+				(u.items || []).forEach(function (it) { var e = remaining.filter(function (x) { return x.uid === it.u; })[0]; if (e && e.state === 'free') { upd.push(function () { return putSlot(e, { typeCode: it.c, colorHex: it.h, paid: !!it.f }); }); } });
+				(u.marked || []).forEach(function (uid) { var e = remaining.filter(function (x) { return x.uid === uid; })[0]; if (e && e.state === 'cancel') { upd.push(function () { return putSlot(e, { state: 'booked' }); }); } });
+				var back = (u.removed || []).filter(function (c) { return (!c.p || c.p === p.id) && !remaining.some(function (e) { return overlaps({ date: c.d, startMin: c.s, endMin: c.e }, e); }); });
+				stats.removed += del.length; stats.restored += back.length;
+				return calsFor(p, back.map(function (c) { return c.d; })).then(function (cals) {
+					var jobs = del.map(function (e) { return function () { return D.deleteEvent(e.href, e.etag); }; }).concat(upd).concat(back.map(function (c) { return createJob(p, cals, c, batch); }));
+					return jobs.length ? runJobs(jobs, tr('Undoing')) : null;
+				});
+			});
+		});
+		return chain.then(function () {
+			if (u.vacId) { S.cfg.vacations = S.cfg.vacations.filter(function (v) { return v.id !== u.vacId; }); return save(true); }
+		}).then(function () { return logApi('POST', '/' + encodeURIComponent(entry.id) + '/undone'); })
+			.then(function () { return logAdd('undo', { text: logText(entry) }); }).then(loadLog).then(function () {
+				render(); note(tr('Undone: {a} entries removed, {b} slots restored.', { a: stats.removed, b: stats.restored }) + (stats.kept ? ' ' + tr('{n} slots were booked in the meantime or lie in the past and stay.', { n: stats.kept }) : ''), 'ok');
+			});
+	}
+	function tabLog() {
+		if (!S.log) { guard(loadLog().then(render)); return el('div', { class: 'vp-card' }, el('p', { class: 'vp-hint' }, tr('Loading …'))); }
+		var fmt; try { fmt = new Intl.DateTimeFormat(lang(), { dateStyle: 'short', timeStyle: 'short' }); } catch (e) { fmt = { format: function (d) { return d.toISOString(); } }; }
+		var rows = S.log.map(function (e) {
+			return el('tr', {}, [el('td', {}, fmt.format(new Date(e.at * 1000))), el('td', {}, e.user || ''), el('td', {}, logText(e)),
+				el('td', { class: 'vp-actions' }, e.undone ? el('span', { class: 'vp-hint' }, tr('undone')) : e.undo ? button(tr('Undo'), function () { if (root.confirm(tr('Undo this action? Slots that were booked in the meantime or lie in the past stay untouched.'))) { guard(undoEntry(e)); } }) : '')]);
+		});
+		return el('div', { class: 'vp-card' }, [el('p', { class: 'vp-hint' }, tr('The log shows who changed what and when. The latest bulk actions can be undone.')),
+			rows.length ? el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('When'), tr('Who'), tr('What'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, rows)]) : el('p', { class: 'vp-hint' }, tr('Nothing has been logged yet.'))]);
+	}
+
+	// ---------- tab: weekly pattern ----------
+	function patternsOf(pid) { return S.cfg.patterns.filter(function (x) { return x.practitionerId === pid; }); }
+	var GRID = { lo: 6 * 60, hi: 21 * 60, px: 0.7, snap: 15 };
+	/** Week view. Drag on a day to draw a block with the chosen appointment type. */
+	function weekGrid(pattern) {
+		var P = S.plan, blocks = pattern.blocks.filter(function (b) { return b.start && b.end && C.toMin(b.end) > C.toMin(b.start); });
+		var lo = GRID.lo, hi = GRID.hi, px = GRID.px; blocks.forEach(function (b) { lo = Math.min(lo, Math.floor(C.toMin(b.start) / 60) * 60); hi = Math.max(hi, Math.ceil(C.toMin(b.end) / 60) * 60); });
+		var days = [], hours = [], cols = {};
+		/** Drag a block to move it (also to another day); drag its lower edge to change its length. */
+		function attachMove(blk, b, timeEl) {
+			var mv = null;
+			blk.addEventListener('pointerdown', function (e) {
+				var cls = String((e.target && e.target.className) || '');
+				if (e.button || /vp-block-x/.test(cls)) { return; }
+				var s = C.toMin(b.start), en = C.toMin(b.end);
+				mv = { y: e.clientY, s: s, e: en, day: +b.weekday, resize: /vp-block-resize/.test(cls), ns: s, ne: en, nd: +b.weekday, moved: false };
+				if (blk.setPointerCapture && e.pointerId != null) { try { blk.setPointerCapture(e.pointerId); } catch (x) { /* not supported */ } }
+				if (e.preventDefault) { e.preventDefault(); }
+			});
+			blk.addEventListener('pointermove', function (e) {
+				if (!mv) { return; }
+				var dm = Math.round((e.clientY - mv.y) / px / GRID.snap) * GRID.snap, len = mv.e - mv.s;
+				if (mv.resize) { mv.ne = Math.max(mv.s + GRID.snap, Math.min(hi, mv.e + dm)); } else {
+					mv.ns = Math.max(lo, Math.min(hi - len, mv.s + dm)); mv.ne = mv.ns + len;
+					for (var d = 1; d <= 7; d++) { var r = cols[d].getBoundingClientRect(); if (e.clientX >= r.left && e.clientX < r.right) { if (d !== mv.nd) { mv.nd = d; cols[d].appendChild(blk); } break; } }
+				}
+				mv.moved = mv.moved || mv.ns !== mv.s || mv.ne !== mv.e || mv.nd !== mv.day;
+				blk.style.top = ((mv.ns - lo) * px) + 'px'; blk.style.height = ((mv.ne - mv.ns) * px - 2) + 'px';
+				timeEl.textContent = C.fromMin(mv.ns) + '\u2013' + C.fromMin(mv.ne);
+			});
+			blk.addEventListener('pointerup', function () {
+				var m = mv; mv = null; if (!m || !m.moved) { return; }
+				b.weekday = m.nd; b.start = C.fromMin(m.ns); b.end = C.fromMin(m.ne); P.preview = null; render();
+			});
+			blk.addEventListener('pointercancel', function () { if (mv) { mv = null; render(); } });
+		}
+		for (var h = lo; h <= hi; h += 120) { hours.push(el('span', { style: 'top:' + ((h - lo) * px - 8) + 'px' }, C.fromMin(h))); }
+		function dayCol(d) {
+			var col = el('div', { class: 'vp-daycol', style: 'height:' + ((hi - lo) * px) + 'px', 'data-day': String(d) }), drag = null;
+			function minAt(e) { var r = col.getBoundingClientRect(), m = lo + (e.clientY - r.top) / px; m = Math.round(m / GRID.snap) * GRID.snap; return Math.max(lo, Math.min(hi, m)); }
+			function paint() { var a = Math.min(drag.a, drag.b), b = Math.max(drag.a, drag.b); drag.ghost.style.cssText = 'top:' + ((a - lo) * px) + 'px;height:' + Math.max(2, (b - a) * px) + 'px'; drag.ghost.textContent = C.fromMin(a) + '–' + C.fromMin(b); }
+			function stop() { if (drag && drag.ghost.parentNode) { drag.ghost.parentNode.removeChild(drag.ghost); } drag = null; }
+			col.addEventListener('pointerdown', function (e) {
+				if (e.button || (e.target !== col)) { return; }
+				if (!C.byId(S.cfg.types, P.drawType)) { note(tr('Add an appointment type first.'), 'error'); return; }
+				drag = { a: minAt(e), b: minAt(e), ghost: el('div', { class: 'vp-block vp-ghost' }) }; col.appendChild(drag.ghost); paint();
+				if (col.setPointerCapture && e.pointerId != null) { try { col.setPointerCapture(e.pointerId); } catch (x) { /* not supported */ } }
+				if (e.preventDefault) { e.preventDefault(); }
+			});
+			col.addEventListener('pointermove', function (e) { if (drag) { drag.b = minAt(e); paint(); } });
+			col.addEventListener('pointercancel', stop);
+			col.addEventListener('pointerup', function (e) {
+				if (!drag) { return; } drag.b = minAt(e);
+				var a = Math.min(drag.a, drag.b), b = Math.max(drag.a, drag.b); stop();
+				if (b - a < GRID.snap) { return; }
+				pattern.blocks.push({ id: rnd(4), weekday: d, start: C.fromMin(a), end: C.fromMin(b), typeId: P.drawType }); P.preview = null; render();
+			});
+			blocks.filter(function (b) { return +b.weekday === d; }).forEach(function (b) {
+				var t = C.byId(S.cfg.types, b.typeId), n = t && t.duration > 0 ? Math.floor((C.toMin(b.end) - C.toMin(b.start)) / t.duration) : 0, hex = t && C.isHex(t.color) ? t.color : '#D9DEE4';
+				var timeEl = el('span', { class: 'vp-block-time' }, b.start + '\u2013' + b.end);
+				var blk = el('div', { class: 'vp-block vp-block-move', style: 'top:' + ((C.toMin(b.start) - lo) * px) + 'px;height:' + ((C.toMin(b.end) - C.toMin(b.start)) * px - 2) + 'px;background:' + hex + ';color:' + C.textColorFor(hex) },
+					[el('strong', {}, t ? t.code : '?'), ' \u00B7 ' + n, el('br'), timeEl,
+						el('button', { type: 'button', class: 'vp-block-x', 'aria-label': tr('Remove block {day} {from}', { day: weekdayName(d), from: b.start }), onclick: function () { pattern.blocks = pattern.blocks.filter(function (x) { return x !== b; }); P.preview = null; render(); } }, '\u00D7'),
+						el('div', { class: 'vp-block-resize', 'aria-hidden': 'true' })]);
+				attachMove(blk, b, timeEl); col.appendChild(blk);
+			});
+			cols[d] = col;
+			return col;
+		}
+		for (var d = 1; d <= 7; d++) { days.push(el('div', { class: 'vp-day' }, [el('div', { class: 'vp-dayhead' }, weekdayName(d, 'short')), dayCol(d)])); }
+		return el('div', { class: 'vp-week' }, [el('div', { class: 'vp-hours', style: 'height:' + ((hi - lo) * px) + 'px' }, hours), days]);
+	}
+	function tabPlan() {
+		var P = S.plan, ps = S.cfg.practitioners;
+		if (!ps.length) { return el('div', { class: 'vp-card' }, [el('p', {}, tr('Add a practitioner first.')), button(tr('Go to practitioners'), function () { S.tab = 'practitioners'; render(); }, 'primary')]); }
+		if (!pract(P.practId)) { P.practId = ps[0].id; }
+		var pats = patternsOf(P.practId); if (!C.byId(pats, P.patternId)) { P.patternId = pats.length ? pats[0].id : ''; }
+		if (!C.byId(S.cfg.types, P.drawType)) { P.drawType = S.cfg.types.length ? S.cfg.types[0].id : ''; }
+		var pat = C.byId(pats, P.patternId), kids = [];
+		kids.push(el('div', { class: 'vp-row' }, [
+			field(tr('Practitioner'), select(ps.map(function (x) { return [x.id, x.name]; }), P.practId, function (v) { P.practId = v; P.patternId = ''; P.preview = null; render(); })),
+			pats.length ? field(tr('Weekly pattern'), select(pats.map(function (x) { return [x.id, x.name]; }), P.patternId, function (v) { P.patternId = v; P.preview = null; render(); })) : null,
+			button(tr('New pattern'), function () { var n = { id: rnd(4), practitionerId: P.practId, name: tr('Standard week'), blocks: [], autoWeeks: 0 }; S.cfg.patterns.push(n); P.patternId = n.id; P.preview = null; render(); })]));
+		if (!pat) { kids.push(el('p', { class: 'vp-hint' }, tr('No weekly pattern yet. Create one to start planning.'))); return el('div', { class: 'vp-card' }, kids); }
+		var typeOpts = S.cfg.types.map(function (t) { return [t.id, t.code + ' – ' + t.name + ' (' + t.duration + ' min)']; });
+		var dayOpts = [1, 2, 3, 4, 5, 6, 7].map(function (d) { return [String(d), weekdayName(d)]; });
+		kids.push(field(tr('Name of the pattern'), input('text', pat.name, function (v) { pat.name = v; }), 'vp-wide'));
+		kids.push(el('div', { class: 'vp-row' }, [el('span', { class: 'vp-label' }, tr('Draw with:')),
+			S.cfg.types.map(function (t) { return el('button', { type: 'button', class: 'vp-typepick' + (P.drawType === t.id ? ' vp-typepick-sel' : ''), 'aria-pressed': String(P.drawType === t.id), onclick: function () { P.drawType = t.id; render(); } }, [badge(t.code, t.color), ' ' + t.name]); })]));
+		kids.push(el('p', { class: 'vp-hint' }, tr('Drag on a day to draw a block. Drag a block to move it, also to another day, or drag its lower edge to change its length. Times snap to 15 minutes. You can also enter blocks in the table below.')));
+		kids.push(weekGrid(pat));
+		var rows = pat.blocks.map(function (b, i) {
+			return el('tr', {}, [
+				el('td', {}, select(dayOpts, String(b.weekday), function (v) { b.weekday = +v; P.preview = null; render(); }, { 'aria-label': tr('Weekday') })),
+				el('td', {}, input('time', b.start, function (v) { b.start = v; P.preview = null; render(); }, { 'aria-label': tr('From') })),
+				el('td', {}, input('time', b.end, function (v) { b.end = v; P.preview = null; render(); }, { 'aria-label': tr('To') })),
+				el('td', {}, select(typeOpts, b.typeId, function (v) { b.typeId = v; P.preview = null; render(); }, { 'aria-label': tr('Appointment type') })),
+				el('td', {}, button(tr('Remove'), function () { pat.blocks.splice(i, 1); P.preview = null; render(); }))]);
+		});
+		kids.push(el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Weekday'), tr('From'), tr('To'), tr('Appointment type'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, rows)]));
+		kids.push(el('div', { class: 'vp-row' }, [
+			button(tr('Add block'), function () { pat.blocks.push({ id: rnd(4), weekday: 1, start: '08:00', end: '12:00', typeId: P.drawType }); P.preview = null; render(); }),
+			field(tr('Keep rolled out ahead (weeks, 0 = off)'), input('number', pat.autoWeeks || 0, function (v) { pat.autoWeeks = Math.max(0, Math.min(104, parseInt(v, 10) || 0)); render(); }, { min: '0', max: '104', step: '1' })),
+			button(tr('Save pattern'), function () { guard(save().then(autoRoll)); }, 'primary'),
+			button(tr('Delete pattern'), function () { if (root.confirm(tr('Delete this weekly pattern? Slots already rolled out stay in the calendar.'))) { S.cfg.patterns = S.cfg.patterns.filter(function (x) { return x.id !== pat.id; }); P.patternId = ''; guard(save().then(render)); } })]));
+		if (pat.autoWeeks > 0) { kids.push(el('p', { class: 'vp-hint' }, tr('Whenever someone who may write to the calendar opens this app, the pattern is continued up to {n} weeks ahead.', { n: pat.autoWeeks }) + (pat.rolledUntil ? ' ' + tr('Continued automatically until {date}.', { date: fmtDate(pat.rolledUntil) }) : ''))); }
+		var out = [el('div', { class: 'vp-card' }, kids)], pv = P.preview, box = [el('h3', {}, tr('Roll out'))];
+		box.push(el('div', { class: 'vp-row' }, [
+			field(tr('From'), input('date', P.from, function (v) { P.from = v; P.preview = null; render(); })),
+			field(tr('To'), input('date', P.to, function (v) { P.to = v; P.preview = null; render(); })),
+			el('label', { class: 'vp-check' }, [input('checkbox', P.replace, function (v) { P.replace = v; P.preview = null; render(); }), tr('Replace free slots that already exist in this period')]),
+			el('label', { class: 'vp-check' }, [input('checkbox', P.skipConflicts, function (v) { P.skipConflicts = v; P.preview = null; render(); }), tr('Leave out slots that collide with other calendar entries')]),
+			button(tr('Preview'), function () { guard(previewRollout(pat)); })]));
+		if (pv) {
+			var hol = pv.plan.skipped.filter(function (s) { return s.kind === 'holiday'; }), clo = pv.plan.skipped.filter(function (s) { return s.kind === 'closed'; }), vac = pv.plan.skipped.filter(function (s) { return s.kind === 'vacation'; });
+			box.push(el('div', { class: 'vp-stats' }, [
+				stat(pv.create.length, tr('slots will be created')), stat(pv.remove.length, tr('free slots will be replaced')), stat(pv.kept, tr('existing slots stay')),
+				stat(hol.length, tr('public holidays left out')), stat(clo.length, tr('closed days left out')), stat(vac.length, tr('vacation days left out')),
+				stat(pv.conflicts.length, tr('collisions with other entries')), stat(pv.booked.length, tr('booked slots in this period'))]));
+			if (pv.plan.partial) { box.push(el('p', { class: 'vp-hint' }, tr('{n} slots fall into a vacation with clock times and are left out.', { n: pv.plan.partial }))); }
+			if (hol.length || clo.length) { box.push(el('p', { class: 'vp-hint' }, hol.concat(clo).map(function (s) { return fmtDate(s.date) + ' ' + (s.kind === 'holiday' ? tr(s.label) : (s.label || tr('Closed'))); }).join(' · '))); }
+			if (pv.conflicts.length) {
+				box.push(el('p', { class: 'vp-warn' }, P.skipConflicts ? tr('These slots collide with other entries and are left out:') : tr('These slots collide with other entries and are created anyway:')));
+				box.push(el('p', { class: 'vp-hint' }, pv.conflicts.slice(0, 12).map(function (s) { return fmtDate(s.date) + ' ' + C.fromMin(s.startMin) + (s.with ? ' (' + s.with + ')' : ''); }).join(' · ') + (pv.conflicts.length > 12 ? ' …' : '')));
+			}
+			if (pv.booked.length) {
+				box.push(el('details', { class: 'vp-details', open: pv.booked.length <= 15 }, [el('summary', {}, tr('Booked slots in this period ({n}). They stay as they are.', { n: pv.booked.length })),
+					el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Slot'), tr('Type'), tr('State'), tr('Person'), tr('Contact')].map(function (h) { return el('th', {}, h); }))),
+						el('tbody', {}, pv.booked.slice(0, 300).map(function (r) {
+							var contact = [r.email, r.phone].filter(Boolean).join(' \u00B7 ');
+							return el('tr', { class: 'vp-state-' + r.state }, [el('td', {}, fmtDate(r.date) + ' ' + C.fromMin(r.startMin) + '\u2013' + C.fromMin(r.endMin)), el('td', {}, badge(r.typeCode, r.colorHex)), el('td', {}, stateLabel(r.state)),
+								el('td', {}, [C.fullName(r), r.sms ? [' ', el('span', { class: 'vp-sms' }, tr('SMS'))] : null]), el('td', {}, contact || el('span', { class: 'vp-warn' }, tr('no contact details')))]);
+						}))]),
+					pv.booked.length > 300 ? el('p', { class: 'vp-hint' }, tr('Only the first 300 are listed. The tab "Slots" shows all of them.')) : null]));
+			}
+			box.push(button(tr('Roll out now'), function () { guard(doRollout(pat)); }, 'primary', { disabled: !pv.create.length && !pv.remove.length && !pv.days.length }));
+		}
+		out.push(el('div', { class: 'vp-card' }, box));
+		return out;
+	}
+	function stat(n, label) { return el('div', { class: 'vp-stat' }, [el('div', { class: 'vp-stat-n' }, String(n)), el('div', {}, label)]); }
+	function checkRange(from, to) {
+		if (!C.isDate(from) || !C.isDate(to)) { throw new Error(tr('Please enter a start and an end date.')); }
+		if (to < from) { throw new Error(tr('The end date is before the start date.')); }
+		if (C.toJd(to) - C.toJd(from) > 800) { throw new Error(tr('Please choose a period of at most two years.')); }
+	}
+	/** Work out what a rollout would do, without changing anything. */
+	function computeRollout(pat, from, to, replace, skipConflicts) {
+		var p = pract(pat.practitionerId), events;
+		return loadEvents(p, from, to, false).then(function (ev) { events = ev; return loadBusy(p, from, to); }).then(function (busy) {
+			var plan = C.planRollout(S.cfg, pat, from, to), slots = mySlots(events, p);
+			var remove = replace ? slots.filter(function (e) { return e.state === 'free' && removable(e); }) : [], keep = slots.filter(function (e) { return remove.indexOf(e) < 0; });
+			var byDate = {}; keep.forEach(function (e) { (byDate[e.date] = byDate[e.date] || []).push(e); });
+			var create = plan.slots.filter(function (s) { return !(byDate[s.date] || []).some(function (e) { return overlaps(s, e); }); }), conflicts = [];
+			if (busy.length) {
+				create.forEach(function (s) {
+					var a = C.zonedToUtc(s.date, s.startMin, tz()), b = C.zonedToUtc(s.date, s.endMin, tz());
+					for (var i = 0; i < busy.length; i++) { if (busy[i].start < b && busy[i].end > a) { s.with = busy[i].label; conflicts.push(s); break; } }
+				});
+				if (skipConflicts) { create = create.filter(function (s) { return conflicts.indexOf(s) < 0; }); }
+			}
+			var have = {}; events.forEach(function (e) { if (e.kind === 'holiday' || e.kind === 'closed') { have[e.date] = 1; } });
+			var days = plan.skipped.filter(function (s) { return s.kind !== 'vacation' && !have[s.date]; });
+			return { plan: plan, create: create, remove: remove, kept: keep.length, days: days, conflicts: conflicts, from: from, to: to, booked: slots.filter(function (e) { return e.state !== 'free'; }) };
+		});
+	}
+	function previewRollout(pat) {
+		var P = S.plan; note('');
+		return Promise.resolve().then(function () {
+			checkRange(P.from, P.to);
+			pat.blocks.forEach(function (b) { if (!b.start || !b.end || C.toMin(b.end) <= C.toMin(b.start)) { throw new Error(tr('A block ends before it starts. Please correct the times.')); } });
+			progress(tr('Reading the calendar …'));
+			return computeRollout(pat, P.from, P.to, P.replace, P.skipConflicts);
+		}).then(function (pv) { progress(''); P.preview = pv; render(); });
+	}
+	/** Carry out a computed rollout and log it so that it can be undone. */
+	function executeRollout(pat, pv, action) {
+		var p = pract(pat.practitionerId), batch = rnd(6), prefix = S.cfg.settings.cancelPrefix;
+		return calsFor(p, pv.create.map(function (s) { return s.date; }).concat(pv.days.map(function (s) { return s.date; }))).then(function (cals) {
+			var jobs = pv.remove.map(function (e) { return function () { return D.deleteEvent(e.href, e.etag); }; });
+			return (jobs.length ? runJobs(jobs, tr('Removing free slots')) : Promise.resolve()).then(function () {
+				var make = pv.create.map(function (s) { var t = C.byId(S.cfg.types, s.typeId); return createJob(p, cals, { d: s.date, s: s.startMin, e: s.endMin, c: t.code, h: t.color, f: t.paid ? 1 : 0 }, batch); });
+				pv.days.forEach(function (d) {
+					make.push(function () {
+						var uid = 'vp-day-' + rnd(8), ev = { uid: uid, kind: d.kind, label: d.kind === 'holiday' ? tr(d.label) : (d.label || tr('Closed')), date: d.date, endDate: d.date, batch: batch };
+						return D.createEvent(cals[C.parseYmd(d.date).y].href, uid, C.buildIcs(ev, prefix));
+					});
+				});
+				return make.length ? runJobs(make, tr('Writing calendar entries')) : null;
+			});
+		}).then(function () {
+			if (action !== 'autoRoll') { return null; }
+			pat.rolledUntil = pv.to; return save(true);
+		}).then(function () {
+			return logAdd(action, { pattern: pat.name, name: p.name, from: fmtDate(pv.from), to: fmtDate(pv.to), n: pv.create.length, r: pv.remove.length },
+				{ practId: p.id, from: pv.from, to: pv.to, batch: batch, removed: pv.remove.map(compact) });
+		});
+	}
+	function doRollout(pat) {
+		var P = S.plan, pv = P.preview, n = pv.create.length;
+		return executeRollout(pat, pv, 'rollout').then(function () { P.preview = null; render(); note(tr('{n} slots were written to the calendar.', { n: n }), 'ok'); });
+	}
+	/** Continue every pattern that asks for it up to its number of weeks ahead. Runs when the app is opened. */
+	function autoRoll() {
+		var chain = Promise.resolve(), total = 0, t0 = today();
+		S.cfg.patterns.forEach(function (pat) {
+			var weeks = +pat.autoWeeks || 0, p = pract(pat.practitionerId); if (!weeks || !p || !pat.blocks.length) { return; }
+			var target = C.addDays(t0, weeks * 7), from = pat.rolledUntil && pat.rolledUntil >= t0 ? C.addDays(pat.rolledUntil, 1) : t0;
+			if (from > target) { return; }
+			chain = chain.then(function () { return computeRollout(pat, from, target, false, true); }).then(function (pv) {
+				if (!pv.create.length && !pv.days.length) { pat.rolledUntil = target; return save(true); }
+				total += pv.create.length; return executeRollout(pat, pv, 'autoRoll');
+			}).catch(function (e) { if (root.console) { root.console.warn('VisitPlan: automatic rollout skipped for "' + pat.name + '": ' + (e && e.message)); } });
+		});
+		return chain.then(function () { progress(''); render(); if (total) { note(tr('Weekly patterns were continued automatically: {n} new slots.', { n: total }), 'ok'); } });
+	}
+
+	// ---------- tab: slots ----------
+	function visibleRows() {
+		var F = S.slots; return (F.rows || []).filter(function (r) { return (!F.type || r.typeCode === F.type) && (!F.state || r.state === F.state) && (!F.weekday || String(C.weekday(r.date)) === F.weekday); });
+	}
+	function loadSlots() {
+		var F = S.slots, p = pract(F.practId); note('');
+		return Promise.resolve().then(function () { checkRange(F.from, F.to); progress(tr('Reading the calendar \u2026')); return loadEvents(p, F.from, F.to, false); })
+			.then(function (events) {
+				progress(''); F.rows = mySlots(events, p);
+				var dirty = F.rows.filter(function (r) { return r.dirty; });
+				if (!dirty.length || F.syncing) { F.syncing = false; render(); return null; }
+				// Entries filled in or cleared in the calendar app: write title, state and template back in full, then read again.
+				F.syncing = true;
+				return runJobs(dirty.map(function (r) { return function () { return putSlot(r, {}); }; }), tr('Taking over changes from the calendar')).then(loadSlots, function (e) { F.syncing = false; render(); throw e; });
+			});
+	}
+	var FREE = { state: 'free', person: '', firstName: '', email: '', phone: '', sms: false };
+	function stateLabel(s) { return s === 'booked' ? tr('booked') : s === 'cancel' ? tr('to be cancelled') : tr('free'); }
+	/** One change to one slot, logged. */
+	function act(promise, action, r) { return guard(promise.then(function () { return logAdd(action, slotInfo(r)); }).then(loadSlots)); }
+	function tabSlots() {
+		var F = S.slots, ps = S.cfg.practitioners;
+		if (!ps.length) { return el('div', { class: 'vp-card' }, el('p', {}, tr('Add a practitioner first.'))); }
+		if (!pract(F.practId)) { F.practId = ps[0].id; }
+		var typeOpts = [['', tr('All types')]].concat(S.cfg.types.map(function (t) { return [t.code, t.code + ' \u2013 ' + t.name]; }));
+		var kids = [el('div', { class: 'vp-row' }, [
+			field(tr('Practitioner'), select(ps.map(function (x) { return [x.id, x.name]; }), F.practId, function (v) { F.practId = v; F.rows = null; render(); })),
+			field(tr('From'), input('date', F.from, function (v) { F.from = v; })), field(tr('To'), input('date', F.to, function (v) { F.to = v; })),
+			button(tr('Show slots'), function () { guard(loadSlots()); }, 'primary')])];
+		if (!F.rows) { kids.push(el('p', { class: 'vp-hint' }, tr('Choose a period and show the slots. You can then book, release or change them.'))); return el('div', { class: 'vp-card' }, kids); }
+		kids.push(el('div', { class: 'vp-row' }, [
+			field(tr('Type'), select(typeOpts, F.type, function (v) { F.type = v; render(); })),
+			field(tr('State'), select([['', tr('All states')], ['free', tr('free')], ['booked', tr('booked')], ['cancel', tr('to be cancelled')]], F.state, function (v) { F.state = v; render(); })),
+			field(tr('Weekday'), select([['', tr('All weekdays')]].concat([1, 2, 3, 4, 5, 6, 7].map(function (d) { return [String(d), weekdayName(d)]; })), F.weekday, function (v) { F.weekday = v; render(); }))]));
+		var rows = visibleRows(), allFree = rows.filter(function (r) { return r.state === 'free'; }), free = allFree.filter(removable), next = free[0];
+		kids.push(el('p', { class: 'vp-hint' }, tr('{n} slots shown, {free} of them free.', { n: rows.length, free: allFree.length }) + (next ? ' ' + tr('Next free slot: {date}, {time}.', { date: fmtDate(next.date), time: C.fromMin(next.startMin) }) : '')
+			+ (allFree.length !== free.length ? ' ' + tr('{n} free slots lie in the past. Past slots are never changed in bulk or removed.', { n: allFree.length - free.length }) : '')));
+		if (free.length) {
+			if (!C.byId(S.cfg.types, F.bulkType)) { F.bulkType = S.cfg.types.length ? S.cfg.types[0].id : ''; }
+			kids.push(el('div', { class: 'vp-row vp-bulk' }, [
+				field(tr('Change the free slots shown to'), select(S.cfg.types.map(function (t) { return [t.id, t.code + ' \u2013 ' + t.name + ' (' + t.duration + ' min)']; }), F.bulkType, function (v) { F.bulkType = v; })),
+				button(tr('Change {n} free slots', { n: free.length }), function () { guard(bulkChange(free)); }),
+				button(tr('Delete {n} free slots', { n: free.length }), function () { if (root.confirm(tr('Delete {n} free slots from the calendar?', { n: free.length }))) { guard(bulkDelete(free)); } })]));
+		}
+		var lastDate = '', body = [];
+		rows.forEach(function (r) {
+			if (r.date !== lastDate) { lastDate = r.date; body.push(el('tr', { class: 'vp-dayrow' }, el('td', { colspan: '5' }, fmtDate(r.date)))); }
+			var acts = [];
+			if (r.state === 'free') { acts.push(button(tr('Book'), function () { openBooking(r); }, 'primary')); if (removable(r)) { acts.push(button(tr('Delete'), function () { act(D.deleteEvent(r.href, r.etag), 'deleteSlot', r); })); } } else {
+				acts.push(button(tr('Edit'), function () { openBooking(r); }));
+				acts.push(button(tr('Release'), function () { if (root.confirm(tr('Remove {name} from this slot?', { name: C.fullName(r) }))) { act(putSlot(r, FREE), 'release', r); } }));
+				if (r.state === 'booked') { acts.push(button(tr('Mark for cancellation'), function () { act(putSlot(r, { state: 'cancel' }), 'markCancel', r); })); } else { acts.push(button(tr('Undo cancellation mark'), function () { act(putSlot(r, { state: 'booked' }), 'unmarkCancel', r); })); }
+			}
+			var t = typeByCode(r.typeCode), contact = [r.email, r.phone].filter(Boolean).join(' \u00B7 ');
+			body.push(el('tr', { class: 'vp-state-' + r.state }, [el('td', {}, C.fromMin(r.startMin) + '\u2013' + C.fromMin(r.endMin)), el('td', {}, badge(r.typeCode, r.colorHex || (t && t.color))),
+				el('td', {}, stateLabel(r.state)), el('td', {}, r.state === 'free' ? '' : [C.fullName(r), r.sms ? [' ', el('span', { class: 'vp-sms' }, tr('SMS'))] : null, contact ? el('div', { class: 'vp-hint' }, contact) : el('div', { class: 'vp-warn' }, tr('no contact details'))]), el('td', { class: 'vp-actions' }, acts)]));
+		});
+		kids.push(el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Time'), tr('Type'), tr('State'), tr('Person'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, body)]));
+		return el('div', { class: 'vp-card' }, kids);
+	}
+	/** Change free slots to another type. Slots of another length are cut anew within each run of adjoining slots. */
+	function bulkChange(free) {
+		var F = S.slots, p = pract(F.practId), t = C.byId(S.cfg.types, F.bulkType); if (!t) { return Promise.resolve(); }
+		var dur = +t.duration, same = free.filter(function (r) { return r.endMin - r.startMin === dur && r.typeCode !== t.code; }), diff = free.filter(function (r) { return r.endMin - r.startMin !== dur; });
+		if (!same.length && !diff.length) { note(tr('Nothing to change.'), 'info'); return Promise.resolve(); }
+		var fresh = C.regroup(diff, dur), msg = tr('Change {n} free slots to {code}?', { n: same.length + diff.length, code: t.code });
+		if (diff.length) { msg += ' ' + tr('{d} slots of another length become {m} slots of {min} minutes. Time that does not fill a whole slot stays empty.', { d: diff.length, m: fresh.length, min: dur }); }
+		if (!root.confirm(msg)) { return Promise.resolve(); }
+		var batch = rnd(6), calOf = {}; diff.forEach(function (r) { calOf[C.parseYmd(r.date).y] = r.cal; });
+		var jobs = same.map(function (r) { return function () { return putSlot(r, { typeCode: t.code, colorHex: t.color, paid: !!t.paid }); }; })
+			.concat(diff.map(function (r) { return function () { return D.deleteEvent(r.href, r.etag); }; }));
+		return runJobs(jobs, tr('Changing')).then(function () {
+			var make = fresh.map(function (s) { return createJob(p, calOf, { d: s.date, s: s.startMin, e: s.endMin, c: t.code, h: t.color, f: t.paid ? 1 : 0 }, batch); });
+			return make.length ? runJobs(make, tr('Writing calendar entries')) : null;
+		}).then(function () {
+			return logAdd('bulkChange', { n: same.length + diff.length, name: p.name, code: t.code },
+				{ practId: p.id, from: F.from, to: F.to, batch: batch, removed: diff.map(compact), items: same.map(function (r) { return { u: r.uid, c: r.typeCode, h: r.colorHex, f: r.paid ? 1 : 0 }; }) });
+		}).then(loadSlots);
+	}
+	function bulkDelete(free) {
+		var F = S.slots, p = pract(F.practId);
+		return runJobs(free.map(function (r) { return function () { return D.deleteEvent(r.href, r.etag); }; }), tr('Deleting'))
+			.then(function () { return logAdd('bulkDelete', { n: free.length, name: p.name }, { practId: p.id, from: F.from, to: F.to, removed: free.map(compact) }); }).then(loadSlots);
+	}
+	function openBooking(r) { S.modal = { row: r, person: r.person || '', firstName: r.firstName || '', email: r.email || '', phone: r.phone || '', sms: !!r.sms }; render(); }
+	function modal() {
+		var M = S.modal; if (!M) { return null; }
+		function close() { S.modal = null; render(); }
+		return el('div', { class: 'vp-overlay', onclick: function (e) { if (e.target.classList.contains('vp-overlay')) { close(); } } }, el('div', { class: 'vp-dialog', role: 'dialog', 'aria-modal': 'true' }, [
+			el('h3', {}, tr('Book slot')), el('p', { class: 'vp-hint' }, fmtDate(M.row.date) + ', ' + C.fromMin(M.row.startMin) + '\u2013' + C.fromMin(M.row.endMin) + ' \u00B7 ' + M.row.typeCode),
+			field(tr('Name'), input('text', M.person, function (v) { M.person = v; }, { id: 'vp-person', autocomplete: 'off' }), 'vp-wide'),
+			field(tr('First name'), input('text', M.firstName, function (v) { M.firstName = v; }, { autocomplete: 'off' }), 'vp-wide'),
+			field(tr('Email (optional)'), input('email', M.email, function (v) { M.email = v; }, { autocomplete: 'off' }), 'vp-wide'),
+			field(tr('Phone (optional)'), input('tel', M.phone, function (v) { M.phone = v; }, { autocomplete: 'off' }), 'vp-wide'),
+			el('label', { class: 'vp-check' }, [input('checkbox', M.sms, function (v) { M.sms = v; }), tr('SMS reminder')]),
+			el('div', { class: 'vp-row vp-end' }, [button(tr('Cancel'), close), button(tr('Save'), function () {
+				if (!M.person.trim()) { note(tr('Please enter a name.'), 'error'); return; }
+				var keep = M.row.state === 'cancel' ? 'cancel' : 'booked', action = M.row.state === 'free' ? 'book' : 'editBooking';
+				if (M.sms && !M.phone.trim()) { note(tr('An SMS reminder needs a phone number.'), 'error'); return; }
+				guard(putSlot(M.row, { state: keep, person: M.person.trim(), firstName: M.firstName.trim(), email: M.email.trim(), phone: M.phone.trim(), sms: !!M.sms }).then(function () { S.modal = null; return logAdd(action, slotInfo(M.row)); }).then(loadSlots));
+			}, 'primary')])]));
+	}
+
+	// ---------- tab: vacation ----------
+	function vacTargets(pid) { return pid ? [pract(pid)].filter(Boolean) : S.cfg.practitioners.slice(); }
+	/** The vacation the form describes, validated. */
+	function vacFromForm() {
+		var V = S.vac; checkRange(V.from, V.to);
+		var v = { practitionerId: V.practId, from: V.from, to: V.to, allDay: !!V.allDay };
+		if (!v.allDay) {
+			if (!/^\d\d:\d\d$/.test(V.fromTime) || !/^\d\d:\d\d$/.test(V.toTime)) { throw new Error(tr('Please enter a start and an end time.')); }
+			v.fromMin = C.toMin(V.fromTime); v.toMin = C.toMin(V.toTime);
+			if (v.from === v.to && v.toMin <= v.fromMin) { throw new Error(tr('The end time is before the start time.')); }
+		}
+		return v;
+	}
+	function vacTimes(v) { return fmtDate(v.from) + (v.allDay === false ? ' ' + C.fromMin(v.fromMin) : '') + ' \u2013 ' + fmtDate(v.to) + (v.allDay === false ? ' ' + C.fromMin(v.toMin) : ''); }
+	function checkVacation() {
+		var V = S.vac, targets = vacTargets(V.practId), free = [], booked = [], chain = Promise.resolve(), v; note('');
+		return Promise.resolve().then(function () {
+			v = vacFromForm(); if (!targets.length) { throw new Error(tr('Add a practitioner first.')); }
+			progress(tr('Reading the calendar \u2026'));
+			targets.forEach(function (p) {
+				chain = chain.then(function () {
+					return loadEvents(p, V.from, V.to, false).then(function (ev) {
+						mySlots(ev, p).forEach(function (s) {
+							var w = C.vacWindow(v, s.date); if (!w || !(s.startMin < w[1] && s.endMin > w[0]) || !removable(s)) { return; }
+							s.practName = p.name; if (s.state === 'free') { free.push(s); } else { s.mark = s.state === 'booked'; booked.push(s); }
+						});
+					});
+				});
+			});
+			return chain;
+		}).then(function () { progress(''); V.check = { free: free, booked: booked, vac: v }; render(); });
+	}
+	function saveVacation() {
+		var V = S.vac, ck = V.check, v = ck.vac, id = rnd(5), batch = rnd(6), label = V.label.trim() || (V.practId ? tr('Vacation') : tr('Closed')), prefix = S.cfg.settings.cancelPrefix;
+		var jobs = ck.free.map(function (s) { return function () { return D.deleteEvent(s.href, s.etag); }; }), marked = [];
+		ck.booked.forEach(function (s) { if (s.mark && s.state === 'booked') { marked.push(s.uid); jobs.push(function () { return putSlot(s, { state: 'cancel' }); }); } });
+		var chain = Promise.resolve(), y1 = C.parseYmd(v.from).y, y2 = C.parseYmd(v.to).y, targets = vacTargets(V.practId);
+		targets.forEach(function (p) {
+			if (!v.allDay) {
+				chain = chain.then(function () { return ensureCal(p, y1, true); }).then(function (cal) {
+					var uid = 'vp-vac-' + rnd(8);
+					jobs.push(function () { return D.createEvent(cal.href, uid, C.buildIcs({ uid: uid, kind: 'vacation', label: label + ' \u00B7 ' + p.name, practId: p.id, ref: id, batch: batch, start: C.zonedToUtc(v.from, v.fromMin, tz()), end: C.zonedToUtc(v.to, v.toMin, tz()) }, prefix)); });
+				});
+				return;
+			}
+			for (var y = y1; y <= y2; y++) {
+				(function (y) {
+					chain = chain.then(function () { return ensureCal(p, y, true); }).then(function (cal) {
+						var a = v.from > y + '-01-01' ? v.from : y + '-01-01', b = v.to < y + '-12-31' ? v.to : y + '-12-31', uid = 'vp-vac-' + rnd(8);
+						jobs.push(function () { return D.createEvent(cal.href, uid, C.buildIcs({ uid: uid, kind: 'vacation', label: label + ' \u00B7 ' + p.name, practId: p.id, ref: id, batch: batch, date: a, endDate: b }, prefix)); });
+					});
+				})(y);
+			}
+		});
+		var saved = Object.assign({ id: id, label: label }, v);
+		return chain.then(function () { return runJobs(jobs, tr('Writing calendar entries')); }).then(function () { S.cfg.vacations.push(saved); return save(true); }).then(function () {
+			return logAdd('vacation', { name: V.practId ? pract(V.practId).name : tr('Everyone (closure)'), from: fmtDate(v.from), to: fmtDate(v.to), n: ck.free.length, m: marked.length },
+				{ practIds: targets.map(function (p) { return p.id; }), from: v.from, to: v.to, batch: batch, vacId: id, marked: marked, removed: ck.free.map(function (s) { return Object.assign(compact(s), { p: s.practId }); }) });
+		}).then(function () { var n = ck.free.length; V.check = null; V.from = ''; V.to = ''; V.label = ''; render(); note(tr('Vacation saved. {n} free slots were removed.', { n: n }), 'ok'); });
+	}
+	function deleteVacation(v) {
+		var chain = Promise.resolve(), jobs = [], p0 = pract(v.practitionerId);
+		vacTargets(v.practitionerId).forEach(function (p) { chain = chain.then(function () { return loadEvents(p, v.from, v.to, false).then(function (ev) { ev.forEach(function (e) { if (e.kind === 'vacation' && e.ref === v.id && removable(e)) { jobs.push(function () { return D.deleteEvent(e.href, e.etag); }); } }); }); }); });
+		return chain.then(function () { return jobs.length ? runJobs(jobs, tr('Deleting')) : null; }).then(function () { S.cfg.vacations = S.cfg.vacations.filter(function (x) { return x.id !== v.id; }); return save(true); })
+			.then(function () { return logAdd('vacationDelete', { name: v.practitionerId ? (p0 ? p0.name : '?') : tr('Everyone (closure)'), from: fmtDate(v.from), to: fmtDate(v.to) }); })
+			.then(function () { render(); note(tr('Vacation deleted. Roll out the weekly pattern again to create slots for this period.'), 'ok'); });
+	}
+	function tabVacation() {
+		var V = S.vac, ps = S.cfg.practitioners, ck = V.check;
+		function reset(f) { return function (v) { f(v); V.check = null; render(); }; }
+		var kids = [el('h3', {}, tr('Enter vacation')), el('p', { class: 'vp-hint' }, tr('For a short-notice absence such as illness, enter today as the start. The slots of today are listed first.')), el('div', { class: 'vp-row' }, [
+			field(tr('Who'), select([['', tr('Everyone (closure)')]].concat(ps.map(function (x) { return [x.id, x.name]; })), V.practId, reset(function (v) { V.practId = v; }))),
+			field(tr('From'), input('date', V.from, reset(function (v) { V.from = v; }))),
+			V.allDay ? null : field(tr('Start time'), input('time', V.fromTime, reset(function (v) { V.fromTime = v; }))),
+			field(tr('To'), input('date', V.to, reset(function (v) { V.to = v; }))),
+			V.allDay ? null : field(tr('End time'), input('time', V.toTime, reset(function (v) { V.toTime = v; }))),
+			el('label', { class: 'vp-check' }, [input('checkbox', V.allDay, reset(function (v) { V.allDay = v; })), tr('All day')]),
+			field(tr('Label (optional)'), input('text', V.label, function (v) { V.label = v; })), button(tr('Check affected slots'), function () { guard(checkVacation()); }, 'primary')])];
+		if (ck) {
+			kids.push(el('div', { class: 'vp-stats' }, [stat(ck.free.length, tr('free slots will be deleted')), stat(ck.booked.length, tr('booked slots are affected'))]));
+			if (ck.booked.length) {
+				kids.push(el('p', {}, tr('Mark booked slots for cancellation? Another service does the cancelling itself. Slots you do not mark stay as they are.')));
+				kids.push(el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Cancel appointment'), tr('Slot'), tr('Type'), tr('Person'), tr('Contact')].map(function (h) { return el('th', {}, h); }))),
+					el('tbody', {}, ck.booked.map(function (s) {
+						var contact = [s.email, s.phone].filter(Boolean).join(' \u00B7 ');
+						return el('tr', {}, [el('td', {}, s.state === 'cancel' ? tr('already marked') : input('checkbox', s.mark, function (v) { s.mark = v; }, { 'aria-label': tr('Cancel appointment') })),
+							el('td', {}, fmtDate(s.date) + ' ' + C.fromMin(s.startMin)), el('td', {}, badge(s.typeCode, s.colorHex)), el('td', {}, C.fullName(s) + (V.practId ? '' : ' (' + s.practName + ')')),
+							el('td', {}, contact || el('span', { class: 'vp-warn' }, tr('no contact details')))]);
+					}))]));
+			}
+			kids.push(el('div', { class: 'vp-row vp-end' }, [button(tr('Discard'), function () { V.check = null; render(); }), button(tr('Save vacation'), function () { guard(saveVacation()); }, 'primary')]));
+		}
+		var list = S.cfg.vacations.slice().sort(function (a, b) { return a.from < b.from ? 1 : -1; });
+		var card2 = [el('h3', {}, tr('Saved vacations'))];
+		if (!list.length) { card2.push(el('p', { class: 'vp-hint' }, tr('No vacations saved yet.'))); } else {
+			card2.push(el('table', { class: 'vp-table' }, el('tbody', {}, list.map(function (v) {
+				var p = pract(v.practitionerId);
+				return el('tr', {}, [el('td', {}, vacTimes(v)), el('td', {}, v.practitionerId ? (p ? p.name : '?') : tr('Everyone (closure)')), el('td', {}, v.label || ''),
+					el('td', { class: 'vp-actions' }, v.to >= today() ? button(tr('Delete'), function () { if (root.confirm(tr('Delete this vacation?'))) { guard(deleteVacation(v)); } }) : el('span', { class: 'vp-hint' }, tr('past')))]);
+			}))));
+		}
+		return [el('div', { class: 'vp-card' }, kids), el('div', { class: 'vp-card' }, card2)];
+	}
+
+	// ---------- tab: appointment types ----------
+	function tabTypes() {
+		var used = {}; S.cfg.types.forEach(function (t) { used[String(t.color).toUpperCase()] = (used[String(t.color).toUpperCase()] || []).concat(t.code); });
+		var rows = [];
+		S.cfg.types.forEach(function (t, i) {
+			rows.push(el('tr', {}, [
+				el('td', {}, input('text', t.code, function (v) { t.code = v.trim().toUpperCase().substr(0, 6); render(); }, { maxlength: '6', size: '6', 'aria-label': tr('Short code') })),
+				el('td', {}, input('text', t.name, function (v) { t.name = v; }, { 'aria-label': tr('Name') })),
+				el('td', {}, button([badge(t.code, t.color), ' ', tr('Choose colour')], function () { S.colorRow = S.colorRow === t.id ? null : t.id; render(); }, '', { 'aria-expanded': String(S.colorRow === t.id) })),
+				el('td', {}, input('number', t.duration, function (v) { t.duration = Math.max(5, Math.min(480, parseInt(v, 10) || 20)); render(); }, { min: '5', max: '480', step: '5', 'aria-label': tr('Duration in minutes') })),
+				el('td', {}, el('label', { class: 'vp-check' }, [input('checkbox', t.paid, function (v) { t.paid = v; }), tr('paid')])),
+				el('td', {}, button(tr('Remove'), function () {
+					if (S.cfg.patterns.some(function (p) { return p.blocks.some(function (b) { return b.typeId === t.id; }); })) { note(tr('This type is used in a weekly pattern. Remove it there first.'), 'error'); return; }
+					S.cfg.types.splice(i, 1); render();
+				}))]));
+			if (S.colorRow === t.id) {
+				rows.push(el('tr', { class: 'vp-palrow' }, el('td', { colspan: '6' }, [
+					el('div', { class: 'vp-palette' }, C.PASTELS.map(function (c) {
+						var sel = String(t.color).toUpperCase() === c[1], others = (used[c[1]] || []).filter(function (x) { return x !== t.code; });
+						return el('div', { class: 'vp-swatchbox' }, [el('button', { type: 'button', class: 'vp-swatch' + (sel ? ' vp-swatch-sel' : ''), style: 'background:' + c[1], 'aria-label': tr(c[0]), 'aria-pressed': String(sel), onclick: function () { t.color = c[1]; render(); } }),
+							el('span', {}, tr(c[0])), el('span', { class: 'vp-hint' }, others.length ? tr('used by {codes}', { codes: others.join(', ') }) : '')]);
+					})),
+					el('div', { class: 'vp-row' }, [field(tr('Own colour'), input('color', C.isHex(t.color) ? t.color : '#BFE3C6', function (v) { t.color = v.toUpperCase(); render(); })), el('span', { class: 'vp-hint' }, tr('Pastel colours are the first choice so that codes and names stay readable. The text colour adapts automatically.'))])])));
+			}
+		});
+		return el('div', { class: 'vp-card' }, [el('p', { class: 'vp-hint' }, tr('Short code and colour appear on every slot in the calendar. Changes apply to slots created from now on.')),
+			el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Short code'), tr('Name'), tr('Colour'), tr('Minutes'), tr('Cost'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, rows)]),
+			el('div', { class: 'vp-row' }, [button(tr('Add type'), function () { S.cfg.types.push({ id: rnd(4), code: 'NEU', name: '', color: C.PASTELS[S.cfg.types.length % 16][1], duration: 20, paid: true }); render(); }),
+				button(tr('Save'), function () { guard(Promise.resolve().then(validateTypes).then(function () { return save(); })); }, 'primary')])]);
+	}
+	function validateTypes() {
+		var seen = {}; S.cfg.types.forEach(function (t) {
+			if (!t.code) { throw new Error(tr('Every appointment type needs a short code.')); }
+			if (seen[t.code]) { throw new Error(tr('The short code {code} is used twice.', { code: t.code })); } seen[t.code] = 1;
+		});
+	}
+
+	// ---------- tab: practitioners ----------
+	function tabPractitioners() {
+		var writable = S.cals.filter(function (c) { return c.writable; });
+		var rows = S.cfg.practitioners.map(function (p, i) {
+			var years = Object.keys(p.calendars || {}).sort().map(function (y) { var c = calByKey(p.calendars[y]); return y + ': ' + (c ? c.displayname : tr('not available to you')); });
+			var calCell = [select([['auto', tr('New calendar per year (automatic)')], ['fixed', tr('Use an existing calendar')]], p.calMode, function (v) { p.calMode = v; render(); }, { 'aria-label': tr('Calendar') })];
+			if (p.calMode === 'fixed') {
+				var opts = [['', tr('Please choose …')]].concat(writable.map(function (c) { return [c.key, c.displayname + (c.shared ? ' (' + tr('shared by {owner}', { owner: c.owner }) + ')' : '')]; }));
+				if (p.fixedCal && !calByKey(p.fixedCal)) { opts.push([p.fixedCal, tr('not available to you')]); }
+				calCell.push(select(opts, p.fixedCal || '', function (v) { p.fixedCal = v; }, { 'aria-label': tr('Existing calendar') }));
+			} else { calCell.push(el('div', { class: 'vp-hint' }, years.length ? years.join(' · ') : tr('The calendar is created when slots are first planned for a year.'))); }
+			return el('tr', {}, [el('td', {}, input('text', p.name, function (v) { p.name = v; }, { 'aria-label': tr('Name') })), el('td', {}, calCell),
+				el('td', {}, button(tr('Remove'), function () { if (root.confirm(tr('Remove {name}? Calendars and slots stay untouched.', { name: p.name }))) { S.cfg.practitioners.splice(i, 1); S.cfg.patterns = S.cfg.patterns.filter(function (x) { return x.practitionerId !== p.id; }); render(); } }))]);
+		});
+		return el('div', { class: 'vp-card' }, [el('p', { class: 'vp-hint' }, tr('What you may do here follows from your rights in Nextcloud alone. To let colleagues plan a calendar, share it with them in the Calendar app with write access.')),
+			el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Name'), tr('Calendar'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, rows)]),
+			el('div', { class: 'vp-row' }, [button(tr('Add practitioner'), function () { S.cfg.practitioners.push({ id: rnd(4), name: '', calMode: 'auto', calendars: {}, fixedCal: '' }); render(); }),
+				button(tr('Save'), function () { guard(Promise.resolve().then(function () { S.cfg.practitioners.forEach(function (p) { if (!String(p.name).trim()) { throw new Error(tr('Every practitioner needs a name.')); } }); return save(); })); }, 'primary')])]);
+	}
+
+	// ---------- tab: settings ----------
+	function tabSettings() {
+		var s = S.cfg.settings, regions = C.REGIONS[s.country] || [];
+		if (!regions.some(function (r) { return r[0] === s.region; })) { s.region = regions.length ? regions[0][0] : ''; }
+		var hs = C.holidaysFor(S.setYear, s), bridges = C.bridgeDays(S.setYear, s), closed = {}; s.closedDays.forEach(function (c) { closed[c.date] = c; });
+		var card1 = el('div', { class: 'vp-card' }, [el('h3', {}, tr('Location')), el('div', { class: 'vp-row' }, [
+			field(tr('Country'), select([['DE', 'Deutschland'], ['AT', 'Österreich'], ['CH', 'Schweiz']], s.country, function (v) { s.country = v; s.holidayOverrides = {}; render(); })),
+			regions.length > 1 ? field(s.country === 'CH' ? tr('Canton') : tr('Federal state'), select(regions, s.region, function (v) { s.region = v; s.holidayOverrides = {}; render(); })) : null,
+			field(tr('Time zone'), input('text', s.tz, function (v) { try { C.tzOffsetMin(v, new Date()); s.tz = v; } catch (e) { note(tr('Unknown time zone.'), 'error'); render(); } })),
+			field(tr('Title prefix for slots to be cancelled'), input('text', s.cancelPrefix, function (v) { s.cancelPrefix = v.trim() || 'ABSAGEN'; }))]),
+			s.country === 'CH' ? el('p', { class: 'vp-warn' }, tr('Swiss holidays differ by canton and partly by municipality. Please check the list below for your canton and switch days on or off.')) : null,
+			button(tr('Save'), function () { guard(save()); }, 'primary')]);
+		var hrows = hs.map(function (h) {
+			return el('tr', {}, [el('td', {}, input('checkbox', h.active, function (v) { if (v === h.byDefault) { delete s.holidayOverrides[h.key]; } else { s.holidayOverrides[h.key] = v; } render(); }, { 'aria-label': tr(h.name) })),
+				el('td', {}, fmtDate(h.date)), el('td', {}, tr(h.name) + (h.byDefault ? '' : ' (' + tr('not everywhere in this region') + ')'))]);
+		});
+		var brows = bridges.map(function (b) {
+			return el('tr', {}, [el('td', {}, input('checkbox', !!closed[b.date], function (v) { s.closedDays = s.closedDays.filter(function (c) { return c.date !== b.date; }); if (v) { s.closedDays.push({ date: b.date, label: tr('Bridge day') }); } render(); }, { 'aria-label': tr('Closed') })),
+				el('td', {}, fmtDate(b.date)), el('td', {}, tr('Bridge day next to {holiday}', { holiday: tr(b.holiday) }))]);
+		});
+		var bridgeDates = {}; bridges.forEach(function (b) { bridgeDates[b.date] = 1; });
+		var extra = s.closedDays.filter(function (c) { return !bridgeDates[c.date] && C.parseYmd(c.date).y === S.setYear; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+		var nd = { date: '', label: '' };
+		var card2 = el('div', { class: 'vp-card' }, [el('div', { class: 'vp-row' }, [el('h3', {}, tr('Public holidays and closed days {year}', { year: S.setYear })),
+			button('‹ ' + (S.setYear - 1), function () { S.setYear--; render(); }), button((S.setYear + 1) + ' ›', function () { S.setYear++; render(); })]),
+			el('p', { class: 'vp-hint' }, tr('Ticked days are left out when rolling out. The choice of holidays applies to every year.')),
+			el('table', { class: 'vp-table' }, el('tbody', {}, hrows)),
+			el('h3', {}, tr('Bridge days')), bridges.length ? el('table', { class: 'vp-table' }, el('tbody', {}, brows)) : el('p', { class: 'vp-hint' }, tr('No bridge days in this year.')),
+			el('h3', {}, tr('Other closed days')),
+			extra.length ? el('table', { class: 'vp-table' }, el('tbody', {}, extra.map(function (c) { return el('tr', {}, [el('td', {}, fmtDate(c.date)), el('td', {}, c.label || ''), el('td', { class: 'vp-actions' }, button(tr('Remove'), function () { s.closedDays = s.closedDays.filter(function (x) { return x !== c; }); render(); }))]); }))) : null,
+			el('div', { class: 'vp-row' }, [field(tr('Date'), input('date', '', function (v) { nd.date = v; })), field(tr('Label (optional)'), input('text', '', function (v) { nd.label = v; })),
+				button(tr('Add closed day'), function () { if (!C.isDate(nd.date)) { note(tr('Please enter a date.'), 'error'); return; } s.closedDays = s.closedDays.filter(function (c) { return c.date !== nd.date; }); s.closedDays.push({ date: nd.date, label: nd.label.trim() || tr('Closed') }); S.setYear = C.parseYmd(nd.date).y; render(); })]),
+			button(tr('Save'), function () { guard(save()); }, 'primary')]);
+		return [card1, card2];
+	}
+
+	// ---------- frame ----------
+	var TABS = [['plan', 'Weekly pattern'], ['slots', 'Slots'], ['vacation', 'Vacation'], ['types', 'Appointment types'], ['practitioners', 'Practitioners'], ['settings', 'Settings'], ['log', 'Log']];
+	function render() {
+		if (!rootEl) { return; }
+		var content = S.tab === 'plan' ? tabPlan() : S.tab === 'slots' ? tabSlots() : S.tab === 'vacation' ? tabVacation() : S.tab === 'types' ? tabTypes() : S.tab === 'practitioners' ? tabPractitioners() : S.tab === 'log' ? tabLog() : tabSettings();
+		var nav = el('nav', { class: 'vp-tabs', 'aria-label': 'VisitPlan' }, TABS.map(function (t) { return el('button', { type: 'button', class: 'vp-tab' + (S.tab === t[0] ? ' vp-tab-active' : ''), 'aria-current': S.tab === t[0] ? 'page' : null, onclick: function () { S.tab = t[0]; if (t[0] === 'log') { S.log = null; } note(''); render(); } }, tr(t[1])); }));
+		rootEl.textContent = '';
+		rootEl.appendChild(el('div', { class: 'vp-app' }, [nav,
+			el('div', { id: 'vp-note', class: 'vp-note' + (S.msg ? ' vp-note-' + S.msg.kind : ' vp-hidden'), role: 'status' }, S.msg ? S.msg.text : ''),
+			el('div', { id: 'vp-progress', class: 'vp-progress' + (S.progress ? '' : ' vp-hidden') }, progressKids()), content, modal()]));
+		if (S.modal) { var f = document.getElementById('vp-person'); if (f) { f.focus(); } }
+	}
+	function start() {
+		rootEl = document.getElementById('visitplan-root'); if (!rootEl) { return; }
+		rootEl.textContent = tr('Loading \u2026');
+		return loadCfg().then(function () { D.init(S.uid); return D.listCalendars().then(function (l) { S.cals = l; }, function (e) { S.msg = { text: tr('The calendars could not be read: {msg}', { msg: e.message }), kind: 'error' }; }); })
+			.then(function () { render(); return autoRoll(); }, function (e) { rootEl.textContent = e.message; });
+	}
+	if (typeof document !== 'undefined') {
+		if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); } else { start(); }
+	}
+	VP.ui = { TABS: TABS, autoRoll: autoRoll };
+})(typeof window !== 'undefined' ? window : globalThis);

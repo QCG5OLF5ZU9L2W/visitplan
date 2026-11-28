@@ -1,0 +1,7 @@
+# local tooling
+node_modules/
+*.log
+.DS_Store
+# release archives are built from the repository, not kept in it
+*.zip
+*.tar.gz

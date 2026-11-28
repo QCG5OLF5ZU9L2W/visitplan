@@ -1,0 +1,380 @@
+/**
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * VisitPlan core: dates, holidays (DE/AT/CH), time zones, slot planning, iCalendar.
+ * Pure logic without DOM access, so it can be tested with Node.
+ */
+(function (root) {
+	'use strict';
+	var VP = root.VisitPlan = root.VisitPlan || {};
+
+	// ---------- dates (local calendar dates as 'YYYY-MM-DD') ----------
+	function pad(n) { return (n < 10 ? '0' : '') + n; }
+	function ymd(y, m, d) { return y + '-' + pad(m) + '-' + pad(d); }
+	function parseYmd(s) { var p = String(s).split('-'); return { y: +p[0], m: +p[1], d: +p[2] }; }
+	function toJd(s) { var p = parseYmd(s); return Math.round(Date.UTC(p.y, p.m - 1, p.d) / 86400000); }
+	function fromJd(n) { var dt = new Date(n * 86400000); return ymd(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate()); }
+	function addDays(s, n) { return fromJd(toJd(s) + n); }
+	/** 1 = Monday ... 7 = Sunday */
+	function weekday(s) { var d = new Date(toJd(s) * 86400000).getUTCDay(); return d === 0 ? 7 : d; }
+	function isDate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s)) && fromJd(toJd(s)) === s; }
+	function toMin(hhmm) { var p = String(hhmm).split(':'); return (+p[0]) * 60 + (+p[1]); }
+	function fromMin(m) { return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+
+	// ---------- holidays ----------
+	function easter(y) {
+		var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+		var f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+		var i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+		var mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+		return ymd(y, mo, da);
+	}
+	function fixed(m, d) { return function (y) { return ymd(y, m, d); }; }
+	function easterOff(n) { return function (y) { return addDays(easter(y), n); }; }
+	function repentance(y) { var s = ymd(y, 11, 22); while (weekday(s) !== 3) { s = addDays(s, -1); } return s; }
+
+	var REGIONS = {
+		DE: [['BW', 'Baden-Württemberg'], ['BY', 'Bayern'], ['BE', 'Berlin'], ['BB', 'Brandenburg'], ['HB', 'Bremen'], ['HH', 'Hamburg'],
+			['HE', 'Hessen'], ['MV', 'Mecklenburg-Vorpommern'], ['NI', 'Niedersachsen'], ['NW', 'Nordrhein-Westfalen'], ['RP', 'Rheinland-Pfalz'],
+			['SL', 'Saarland'], ['SN', 'Sachsen'], ['ST', 'Sachsen-Anhalt'], ['SH', 'Schleswig-Holstein'], ['TH', 'Thüringen']],
+		AT: [['AT', 'Österreich']],
+		CH: [['AG', 'Aargau'], ['AI', 'Appenzell Innerrhoden'], ['AR', 'Appenzell Ausserrhoden'], ['BE', 'Bern'], ['BL', 'Basel-Landschaft'],
+			['BS', 'Basel-Stadt'], ['FR', 'Freiburg'], ['GE', 'Genf'], ['GL', 'Glarus'], ['GR', 'Graubünden'], ['JU', 'Jura'], ['LU', 'Luzern'],
+			['NE', 'Neuenburg'], ['NW', 'Nidwalden'], ['OW', 'Obwalden'], ['SG', 'St. Gallen'], ['SH', 'Schaffhausen'], ['SO', 'Solothurn'],
+			['SZ', 'Schwyz'], ['TG', 'Thurgau'], ['TI', 'Tessin'], ['UR', 'Uri'], ['VD', 'Waadt'], ['VS', 'Wallis'], ['ZG', 'Zug'], ['ZH', 'Zürich']]
+	};
+	var CH_NOT_GOODFRIDAY = ['TI', 'VS'];
+	/**
+	 * on:    regions where the holiday is active by default ('*' = whole country)
+	 * offer: regions where it is listed but switched off by default (municipal or cantonal differences)
+	 */
+	var HOLIDAYS = [
+		{ key: 'newyear', name: "New Year's Day", f: fixed(1, 1), on: { DE: '*', AT: '*', CH: '*' } },
+		{ key: 'berchtold', name: "Berchtold's Day", f: fixed(1, 2), on: {}, offer: { CH: '*' } },
+		{ key: 'epiphany', name: 'Epiphany', f: fixed(1, 6), on: { DE: ['BW', 'BY', 'ST'], AT: '*' }, offer: { CH: '*' } },
+		{ key: 'womensday', name: "International Women's Day", f: fixed(3, 8), on: { DE: ['BE', 'MV'] } },
+		{ key: 'goodfriday', name: 'Good Friday', f: easterOff(-2), on: { DE: '*', CH: 'notTIVS' }, offer: { AT: '*', CH: '*' } },
+		{ key: 'eastermonday', name: 'Easter Monday', f: easterOff(1), on: { DE: '*', AT: '*', CH: '*' } },
+		{ key: 'labour', name: 'Labour Day', f: fixed(5, 1), on: { DE: '*', AT: '*' }, offer: { CH: '*' } },
+		{ key: 'ascension', name: 'Ascension Day', f: easterOff(39), on: { DE: '*', AT: '*', CH: '*' } },
+		{ key: 'whitmonday', name: 'Whit Monday', f: easterOff(50), on: { DE: '*', AT: '*', CH: '*' } },
+		{ key: 'corpuschristi', name: 'Corpus Christi', f: easterOff(60), on: { DE: ['BW', 'BY', 'HE', 'NW', 'RP', 'SL'], AT: '*' }, offer: { DE: ['SN', 'TH'], CH: '*' } },
+		{ key: 'swissnational', name: 'Swiss National Day', f: fixed(8, 1), on: { CH: '*' } },
+		{ key: 'assumption', name: 'Assumption Day', f: fixed(8, 15), on: { DE: ['SL', 'BY'], AT: '*' }, offer: { CH: '*' } },
+		{ key: 'childrensday', name: "World Children's Day", f: fixed(9, 20), on: { DE: ['TH'] } },
+		{ key: 'germanunity', name: 'German Unity Day', f: fixed(10, 3), on: { DE: '*' } },
+		{ key: 'austrianational', name: 'Austrian National Day', f: fixed(10, 26), on: { AT: '*' } },
+		{ key: 'reformation', name: 'Reformation Day', f: fixed(10, 31), on: { DE: ['BB', 'MV', 'SN', 'ST', 'TH', 'HB', 'HH', 'NI', 'SH'] } },
+		{ key: 'allsaints', name: "All Saints' Day", f: fixed(11, 1), on: { DE: ['BW', 'BY', 'NW', 'RP', 'SL'], AT: '*' }, offer: { CH: '*' } },
+		{ key: 'repentance', name: 'Day of Repentance and Prayer', f: repentance, on: { DE: ['SN'] } },
+		{ key: 'immaculate', name: 'Immaculate Conception', f: fixed(12, 8), on: { AT: '*' }, offer: { CH: '*' } },
+		{ key: 'christmas', name: 'Christmas Day', f: fixed(12, 25), on: { DE: '*', AT: '*', CH: '*' } },
+		{ key: 'ststephen', name: "St. Stephen's Day", f: fixed(12, 26), on: { DE: '*', AT: '*', CH: '*' } }
+	];
+	function matches(rule, country, region) {
+		if (!rule) { return false; }
+		var r = rule[country];
+		if (!r) { return false; }
+		if (r === '*') { return true; }
+		if (r === 'notTIVS') { return CH_NOT_GOODFRIDAY.indexOf(region) < 0; }
+		return r.indexOf(region) >= 0;
+	}
+	/** All holidays offered for the location in one year, each with its date and whether it is active. */
+	function holidaysFor(year, settings) {
+		var country = settings.country, region = settings.region, ov = settings.holidayOverrides || {};
+		var out = [];
+		HOLIDAYS.forEach(function (h) {
+			var def = matches(h.on, country, region), offered = def || matches(h.offer, country, region);
+			if (!offered) { return; }
+			var active = Object.prototype.hasOwnProperty.call(ov, h.key) ? !!ov[h.key] : def;
+			out.push({ key: h.key, name: h.name, date: h.f(year), active: active, byDefault: def });
+		});
+		out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+		return out;
+	}
+	/** Single working days between an active holiday and the weekend. */
+	function bridgeDays(year, settings) {
+		var hs = holidaysFor(year, settings).filter(function (h) { return h.active; });
+		var dates = {}; hs.forEach(function (h) { dates[h.date] = true; });
+		var out = [];
+		hs.forEach(function (h) {
+			var wd = weekday(h.date), b = wd === 2 ? addDays(h.date, -1) : wd === 4 ? addDays(h.date, 1) : null;
+			if (b && !dates[b] && parseYmd(b).y === year) { out.push({ date: b, holiday: h.name }); }
+		});
+		return out;
+	}
+
+	// ---------- time zones ----------
+	function tzOffsetMin(tz, date) {
+		var f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+		var p = {}; f.formatToParts(date).forEach(function (x) { p[x.type] = x.value; });
+		var asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, (+p.hour) % 24, +p.minute, +p.second);
+		return Math.round((asUtc - date.getTime()) / 60000);
+	}
+	/** Wall-clock time (date + minutes after midnight) in a time zone -> Date (UTC instant). */
+	function zonedToUtc(date, minutes, tz) {
+		var p = parseYmd(date), guess = Date.UTC(p.y, p.m - 1, p.d, 0, minutes);
+		var off = tzOffsetMin(tz, new Date(guess)), t = guess - off * 60000;
+		var off2 = tzOffsetMin(tz, new Date(t));
+		if (off2 !== off) { t = guess - off2 * 60000; }
+		return new Date(t);
+	}
+	/** Date (UTC instant) -> { date, min } in a time zone. */
+	function utcToZoned(dt, tz) {
+		var off = tzOffsetMin(tz, dt), l = new Date(dt.getTime() + off * 60000);
+		return { date: ymd(l.getUTCFullYear(), l.getUTCMonth() + 1, l.getUTCDate()), min: l.getUTCHours() * 60 + l.getUTCMinutes() };
+	}
+
+	// ---------- planning ----------
+	function byId(list, id) { for (var i = 0; i < (list || []).length; i++) { if (list[i].id === id) { return list[i]; } } return null; }
+	/** Map date -> reason for every day in [from, to] on which no slots may be created. */
+	function blockedDays(cfg, practitionerId, from, to) {
+		var out = {}, s = cfg.settings, y1 = parseYmd(from).y, y2 = parseYmd(to).y, y;
+		for (y = y1; y <= y2; y++) {
+			holidaysFor(y, s).forEach(function (h) { if (h.active && h.date >= from && h.date <= to) { out[h.date] = { kind: 'holiday', label: h.name }; } });
+		}
+		(s.closedDays || []).forEach(function (c) { if (c.date >= from && c.date <= to && !out[c.date]) { out[c.date] = { kind: 'closed', label: c.label || '' }; } });
+		(cfg.vacations || []).forEach(function (v) {
+			if (v.practitionerId && v.practitionerId !== practitionerId) { return; }
+			var a = v.from > from ? v.from : from, b = v.to < to ? v.to : to;
+			for (var j = toJd(a); j <= toJd(b); j++) { var d = fromJd(j), w = vacWindow(v, d); if (w && w[0] <= 0 && w[1] >= 1440 && !out[d]) { out[d] = { kind: 'vacation', label: v.label || '' }; } }
+		});
+		return out;
+	}
+	/** Minutes [from, to) of one day that a vacation covers, or null. Timed vacations start and end at a clock time. */
+	function vacWindow(v, date) {
+		if (date < v.from || date > v.to) { return null; }
+		var timed = v.allDay === false;
+		return [timed && date === v.from ? (+v.fromMin || 0) : 0, timed && date === v.to ? (+v.toMin || 1440) : 1440];
+	}
+	function vacWindows(cfg, practitionerId, date) {
+		var out = []; (cfg.vacations || []).forEach(function (v) { if (v.practitionerId && v.practitionerId !== practitionerId) { return; } var w = vacWindow(v, date); if (w) { out.push(w); } });
+		return out;
+	}
+	/** Turn adjoining slots into slots of another length; time left over at the end of a run stays empty. */
+	function regroup(rows, duration) {
+		var runs = [], cur = null, out = [];
+		rows.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.startMin - b.startMin; }).forEach(function (r) {
+			if (cur && cur.date === r.date && cur.end === r.startMin) { cur.end = r.endMin; } else { cur = { date: r.date, start: r.startMin, end: r.endMin }; runs.push(cur); }
+		});
+		runs.forEach(function (run) { for (var t = run.start; t + duration <= run.end; t += duration) { out.push({ date: run.date, startMin: t, endMin: t + duration }); } });
+		return out;
+	}
+	/** Slots a weekly pattern produces in [from, to], leaving out blocked days. */
+	function planRollout(cfg, pattern, from, to) {
+		var blocked = blockedDays(cfg, pattern.practitionerId, from, to), slots = [], skipped = [], seen = {}, partial = 0;
+		for (var j = toJd(from); j <= toJd(to); j++) {
+			var d = fromJd(j), wd = weekday(d);
+			var blocks = (pattern.blocks || []).filter(function (b) { return +b.weekday === wd; });
+			if (!blocks.length) { continue; }
+			if (blocked[d]) { if (!seen[d]) { seen[d] = 1; skipped.push({ date: d, kind: blocked[d].kind, label: blocked[d].label }); } continue; }
+			var wins = vacWindows(cfg, pattern.practitionerId, d);
+			blocks.forEach(function (b) {
+				var type = byId(cfg.types, b.typeId); if (!type) { return; }
+				var dur = +type.duration, s = toMin(b.start), e = toMin(b.end);
+				if (!(dur > 0)) { return; }
+				for (var t = s; t + dur <= e; t += dur) {
+					var t2 = t + dur, hit = false;
+					for (var w = 0; w < wins.length; w++) { if (t < wins[w][1] && t2 > wins[w][0]) { hit = true; } }
+					if (hit) { partial++; } else { slots.push({ date: d, startMin: t, endMin: t2, typeId: type.id }); }
+				}
+			});
+		}
+		return { slots: slots, skipped: skipped, partial: partial };
+	}
+
+	// ---------- colours ----------
+	var CSS3 = 'aliceblue:f0f8ff,antiquewhite:faebd7,aquamarine:7fffd4,azure:f0ffff,beige:f5f5dc,bisque:ffe4c4,blanchedalmond:ffebcd,burlywood:deb887,cornsilk:fff8dc,gainsboro:dcdcdc,honeydew:f0fff0,khaki:f0e68c,lavender:e6e6fa,lavenderblush:fff0f5,lemonchiffon:fffacd,lightblue:add8e6,lightcyan:e0ffff,lightgoldenrodyellow:fafad2,lightgray:d3d3d3,lightgreen:90ee90,lightpink:ffb6c1,lightsalmon:ffa07a,lightskyblue:87cefa,lightsteelblue:b0c4de,lightyellow:ffffe0,linen:faf0e6,mintcream:f5fffa,mistyrose:ffe4e1,moccasin:ffe4b5,navajowhite:ffdead,oldlace:fdf5e6,palegoldenrod:eee8aa,palegreen:98fb98,paleturquoise:afeeee,palevioletred:db7093,papayawhip:ffefd5,peachpuff:ffdab9,pink:ffc0cb,plum:dda0dd,powderblue:b0e0e6,seashell:fff5ee,silver:c0c0c0,skyblue:87ceeb,thistle:d8bfd8,wheat:f5deb3,whitesmoke:f5f5f5,red:ff0000,green:008000,blue:0000ff,yellow:ffff00,orange:ffa500,purple:800080,teal:008080,navy:000080,maroon:800000,olive:808000,gray:808080,black:000000,brown:a52a2a,crimson:dc143c,coral:ff7f50,tomato:ff6347,gold:ffd700,orchid:da70d6,violet:ee82ee,indigo:4b0082,turquoise:40e0d0,salmon:fa8072,sienna:a0522d,steelblue:4682b4,royalblue:4169e1,seagreen:2e8b57,forestgreen:228b22,darkgreen:006400,darkblue:00008b,darkred:8b0000,darkorange:ff8c00,slategray:708090,dimgray:696969,firebrick:b22222,chocolate:d2691e,peru:cd853f,tan:d2b48c,goldenrod:daa520,limegreen:32cd32,mediumseagreen:3cb371,cadetblue:5f9ea0,dodgerblue:1e90ff,cornflowerblue:6495ed,mediumpurple:9370db,slateblue:6a5acd,hotpink:ff69b4,deeppink:ff1493,darkviolet:9400d3,darkcyan:008b8b,darkkhaki:bdb76b,rosybrown:bc8f8f,sandybrown:f4a460,yellowgreen:9acd32,mediumaquamarine:66cdaa,darkseagreen:8fbc8f,mediumturquoise:48d1cc,darkslategray:2f4f4f,midnightblue:191970'
+		.split(',').map(function (x) { var p = x.split(':'); return { name: p[0], rgb: hexToRgb('#' + p[1]) }; });
+	function hexToRgb(hex) { var h = String(hex).replace('#', ''); return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)]; }
+	function isHex(s) { return /^#[0-9a-fA-F]{6}$/.test(String(s)); }
+	/** Nearest CSS3 colour name: the iCalendar COLOR property (RFC 7986) only takes names. */
+	function nearestColorName(hex) {
+		if (!isHex(hex)) { return 'lightblue'; }
+		var c = hexToRgb(hex), best = null, bd = Infinity;
+		CSS3.forEach(function (n) { var d = Math.pow(c[0] - n.rgb[0], 2) + Math.pow(c[1] - n.rgb[1], 2) + Math.pow(c[2] - n.rgb[2], 2); if (d < bd) { bd = d; best = n.name; } });
+		return best;
+	}
+	/** Dark or light text for a background colour. */
+	function textColorFor(hex) {
+		if (!isHex(hex)) { return '#1B1F24'; }
+		var c = hexToRgb(hex); return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255 > 0.6 ? '#1B1F24' : '#FFFFFF';
+	}
+	var PASTELS = [['Rose', '#F8C8DC'], ['Coral', '#F9C6B8'], ['Peach', '#FAD7A8'], ['Sand', '#F3E3B3'], ['Lemon', '#F7EFA6'], ['Lime', '#DDEFA9'],
+		['Mint', '#BFE3C6'], ['Sage', '#C9DCC0'], ['Turquoise', '#B5E3DD'], ['Aqua', '#B8E2F2'], ['Sky', '#BCD6F5'], ['Lavender', '#CFCBF2'],
+		['Lilac', '#E0C8F0'], ['Mallow', '#EFC6E6'], ['Mist', '#D9DEE4'], ['Stone', '#E3D9CF']];
+
+	// ---------- iCalendar ----------
+	function esc(s) { return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+	function unesc(s) { return String(s).replace(/\\([\;,nN])/g, function (_, c) { return c === 'n' || c === 'N' ? '\n' : c; }); }
+	function fold(line) {
+		var out = '', len = 0;
+		for (var i = 0; i < line.length; i++) {
+			var code = line.charCodeAt(i), ch = line[i], b = code < 0x80 ? 1 : code < 0x800 ? 2 : 3;
+			if (code >= 0xD800 && code <= 0xDBFF && i + 1 < line.length) { ch += line[++i]; b = 4; }
+			if (len + b > 73) { out += '\r\n '; len = 1; }
+			out += ch; len += b;
+		}
+		return out;
+	}
+	function utcStamp(dt) {
+		return dt.getUTCFullYear() + pad(dt.getUTCMonth() + 1) + pad(dt.getUTCDate()) + 'T' + pad(dt.getUTCHours()) + pad(dt.getUTCMinutes()) + pad(dt.getUTCSeconds()) + 'Z';
+	}
+	// ---------- person template in the description ----------
+	var FIELD_LABELS = { person: 'Name', firstName: 'Vorname', email: 'E-Mail', phone: 'Telefon', sms: 'SMS-Erinnerung' };
+	var FIELD_ALIASES = { person: ['name', 'nachname', 'last name', 'surname'], firstName: ['vorname', 'first name', 'given name'], email: ['e-mail', 'email', 'mail'],
+		phone: ['telefon', 'telefonnummer', 'phone', 'tel', 'mobil'], sms: ['sms-erinnerung', 'sms erinnerung', 'sms-reminder', 'sms reminder', 'sms'] };
+	var YES = /^(ja|j|yes|y|x|1|true|oui|si|s\u00ED|tak)$/i;
+	function fullName(ev) { return [ev.person, ev.firstName].filter(Boolean).join(', '); }
+	/** The template every slot carries in its description, so that it can be filled in right in the calendar. */
+	function describe(ev) {
+		var L = FIELD_LABELS, lines = [L.person + ': ' + (ev.person || ''), L.firstName + ': ' + (ev.firstName || ''), L.email + ': ' + (ev.email || ''), L.phone + ': ' + (ev.phone || ''), L.sms + ': ' + (ev.sms ? 'ja' : 'nein')];
+		if (ev.notes) { lines.push('', ev.notes); }
+		return lines.join('\n');
+	}
+	/** Read the template back: { found, fields, notes }. Lines that are not template fields are kept as notes. */
+	function parseDescription(text) {
+		var fields = {}, notes = [], found = false;
+		String(text || '').split(/\r?\n/).forEach(function (line) {
+			var m = /^\s*([^:]{1,40}):\s*(.*)$/.exec(line), key = null;
+			if (m) { var label = m[1].trim().toLowerCase(); Object.keys(FIELD_ALIASES).forEach(function (k) { if (!key && (label === FIELD_LABELS[k].toLowerCase() || FIELD_ALIASES[k].indexOf(label) >= 0)) { key = k; } }); }
+			if (key && !(key in fields)) { fields[key] = m[2].trim(); found = true; } else { notes.push(line); }
+		});
+		if (found) { fields.sms = YES.test(fields.sms || ''); }
+		return { found: found, fields: fields, notes: notes.join('\n').trim() };
+	}
+	function summaryFor(ev, cancelPrefix) {
+		if (ev.kind !== 'slot') { return ev.label || ''; }
+		var parts = [], name = fullName(ev);
+		if (ev.state === 'cancel') { parts.push(cancelPrefix || 'ABSAGEN'); }
+		parts.push(ev.typeCode || '');
+		if (ev.state !== 'free' && name) { parts.push(name); }
+		return parts.join(' \u00B7 ');
+	}
+	/**
+	 * Build the calendar entry. Slots carry UTC start/end (ev.start, ev.end as Date);
+	 * all-day entries (holiday, closed, vacation) carry ev.date and ev.endDate (inclusive).
+	 */
+	function buildIcs(ev, cancelPrefix, now) {
+		now = now || new Date();
+		var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'CALSCALE:GREGORIAN', 'PRODID:-//VisitPlan//VisitPlan//EN', 'BEGIN:VEVENT'];
+		L.push('UID:' + esc(ev.uid));
+		L.push('DTSTAMP:' + utcStamp(now));
+		L.push('LAST-MODIFIED:' + utcStamp(now));
+		if (ev.kind === 'slot' || (ev.start && ev.end)) {
+			L.push('DTSTART:' + utcStamp(ev.start)); L.push('DTEND:' + utcStamp(ev.end));
+		} else {
+			L.push('DTSTART;VALUE=DATE:' + ev.date.replace(/-/g, ''));
+			L.push('DTEND;VALUE=DATE:' + addDays(ev.endDate || ev.date, 1).replace(/-/g, ''));
+			L.push('TRANSP:TRANSPARENT');
+		}
+		L.push('SUMMARY:' + esc(summaryFor(ev, cancelPrefix)));
+		L.push('STATUS:CONFIRMED');
+		if (ev.kind === 'slot') { L.push('DESCRIPTION:' + esc(describe(ev.state === 'free' ? { notes: ev.notes } : ev))); } else if (ev.description) { L.push('DESCRIPTION:' + esc(ev.description)); }
+		if (ev.location) { L.push('LOCATION:' + esc(ev.location)); }
+		L.push('X-VISITPLAN-KIND:' + esc(ev.kind));
+		if (ev.practId) { L.push('X-VISITPLAN-PRACTITIONER:' + esc(ev.practId)); }
+		if (ev.ref) { L.push('X-VISITPLAN-REF:' + esc(ev.ref)); }
+		if (ev.batch) { L.push('X-VISITPLAN-BATCH:' + esc(ev.batch)); }
+		if (ev.kind === 'slot') {
+			L.push('CATEGORIES:' + esc(ev.typeCode || ''));
+			if (isHex(ev.colorHex)) { L.push('COLOR:' + nearestColorName(ev.colorHex)); L.push('X-VISITPLAN-COLOR:' + ev.colorHex.toUpperCase()); }
+			L.push('X-VISITPLAN-STATE:' + esc(ev.state || 'free'));
+			L.push('X-VISITPLAN-TYPE:' + esc(ev.typeCode || ''));
+			L.push('X-VISITPLAN-PAID:' + (ev.paid ? '1' : '0'));
+			if (ev.state !== 'free') {
+				if (ev.person) { L.push('X-VISITPLAN-PERSON:' + esc(ev.person)); }
+				if (ev.firstName) { L.push('X-VISITPLAN-FIRSTNAME:' + esc(ev.firstName)); }
+				L.push('X-VISITPLAN-SMS:' + (ev.sms ? '1' : '0'));
+				if (ev.email) { L.push('X-VISITPLAN-EMAIL:' + esc(ev.email)); }
+				if (ev.phone) { L.push('X-VISITPLAN-PHONE:' + esc(ev.phone)); }
+			}
+		}
+		L.push('END:VEVENT', 'END:VCALENDAR');
+		return L.map(fold).join('\r\n') + '\r\n';
+	}
+	/** Parse VEVENTs into { NAME: { value, params } } maps. */
+	function parseIcs(text) {
+		var lines = String(text).replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '').split(/\r?\n/), evs = [], cur = null;
+		lines.forEach(function (line) {
+			if (line === 'BEGIN:VEVENT') { cur = {}; return; }
+			if (line === 'END:VEVENT') { if (cur) { evs.push(cur); } cur = null; return; }
+			if (!cur) { return; }
+			var i = line.indexOf(':'); if (i < 0) { return; }
+			var head = line.substr(0, i).split(';'), name = head[0].toUpperCase(), params = {};
+			head.slice(1).forEach(function (p) { var k = p.indexOf('='); if (k > 0) { params[p.substr(0, k).toUpperCase()] = p.substr(k + 1).replace(/^"|"$/g, ''); } });
+			if (!cur[name]) { cur[name] = { value: line.substr(i + 1), params: params }; }
+		});
+		return evs;
+	}
+	function parseDt(prop, tz) {
+		if (!prop) { return null; }
+		var v = prop.value, m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(v);
+		if (!m) { return null; }
+		var date = m[1] + '-' + m[2] + '-' + m[3];
+		if (m[4] === undefined) { return { allDay: true, date: date }; }
+		var min = (+m[4]) * 60 + (+m[5]);
+		if (m[7]) { return { allDay: false, utc: new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0))) }; }
+		var zone = prop.params.TZID || tz, dt;
+		try { dt = zonedToUtc(date, min, zone); } catch (e) { dt = zonedToUtc(date, min, tz); }
+		return { allDay: false, utc: dt };
+	}
+	/** VisitPlan entry from a parsed VEVENT, or null when it is not one of ours. */
+	function eventToObj(v, tz, cancelPrefix) {
+		if (!v['X-VISITPLAN-KIND']) { return null; }
+		function g(n) { return v[n] ? unesc(v[n].value) : ''; }
+		var s = parseDt(v.DTSTART, tz), e = parseDt(v.DTEND, tz);
+		if (!s) { return null; }
+		var o = { uid: g('UID'), kind: g('X-VISITPLAN-KIND'), practId: g('X-VISITPLAN-PRACTITIONER'), ref: g('X-VISITPLAN-REF'), batch: g('X-VISITPLAN-BATCH'),
+			label: g('SUMMARY'), description: g('DESCRIPTION'), location: g('LOCATION') };
+		if (o.kind === 'slot') {
+			if (s.allDay) { return null; }
+			o.start = s.utc; o.end = e && !e.allDay ? e.utc : new Date(s.utc.getTime() + 20 * 60000);
+			o.state = g('X-VISITPLAN-STATE') || 'free'; o.typeCode = g('X-VISITPLAN-TYPE') || g('CATEGORIES');
+			o.paid = g('X-VISITPLAN-PAID') === '1'; o.colorHex = g('X-VISITPLAN-COLOR');
+			o.person = g('X-VISITPLAN-PERSON'); o.firstName = g('X-VISITPLAN-FIRSTNAME'); o.email = g('X-VISITPLAN-EMAIL'); o.phone = g('X-VISITPLAN-PHONE'); o.sms = g('X-VISITPLAN-SMS') === '1';
+			// The description is what people edit in the calendar app, so it wins over the hidden fields.
+			var pd = parseDescription(o.description), changed = false, st = o.state;
+			o.notes = pd.found ? pd.notes : o.description;
+			if (pd.found) {
+				['person', 'firstName', 'email', 'phone'].forEach(function (k) { var val = pd.fields[k] || ''; if (st !== 'free' || val) { if (val !== o[k]) { changed = true; } o[k] = val; } });
+				if (pd.fields.sms !== o.sms && (st !== 'free' || pd.fields.sms)) { changed = true; o.sms = pd.fields.sms; }
+			}
+			var has = !!(o.person || o.firstName);
+			if (st === 'free' && has) { st = 'booked'; } else if (st !== 'free' && !has) { st = 'free'; }
+			if (st === 'free') { o.person = ''; o.firstName = ''; o.email = ''; o.phone = ''; o.sms = false; }
+			/** dirty: the entry was changed outside VisitPlan (or predates the template) and should be written back in full. */
+			o.dirty = st !== o.state || changed || !pd.found; o.state = st;
+			if (cancelPrefix !== undefined && o.label !== summaryFor(o, cancelPrefix)) { o.dirty = true; }
+			var z = utcToZoned(o.start, tz), z2 = utcToZoned(o.end, tz);
+			o.date = z.date; o.startMin = z.min; o.endMin = z2.min;
+		} else if (s.allDay) {
+			o.date = s.date; o.endDate = e && e.allDay ? addDays(e.date, -1) : o.date;
+		} else {
+			o.start = s.utc; o.end = e && !e.allDay ? e.utc : s.utc;
+			o.date = utcToZoned(o.start, tz).date; o.endDate = utcToZoned(new Date(Math.max(o.start.getTime(), o.end.getTime() - 1000)), tz).date;
+		}
+		return o;
+	}
+	function parseDuration(s) {
+		var m = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(s || '');
+		return m ? (((+m[1] || 0) * 7 + (+m[2] || 0)) * 86400 + (+m[3] || 0) * 3600 + (+m[4] || 0) * 60 + (+m[5] || 0)) * 1000 : 0;
+	}
+	/** Busy times of entries that are not VisitPlan's own: timed, not cancelled, not marked as free time. */
+	function foreignBusy(vevents, tz) {
+		var out = [];
+		vevents.forEach(function (v) {
+			if (v['X-VISITPLAN-KIND']) { return; }
+			if (v.STATUS && v.STATUS.value.toUpperCase() === 'CANCELLED') { return; }
+			if (v.TRANSP && v.TRANSP.value.toUpperCase() === 'TRANSPARENT') { return; }
+			var s = parseDt(v.DTSTART, tz); if (!s || s.allDay) { return; }
+			var e = parseDt(v.DTEND, tz), end = e && !e.allDay ? e.utc : new Date(s.utc.getTime() + parseDuration(v.DURATION && v.DURATION.value));
+			if (end > s.utc) { out.push({ start: s.utc, end: end, label: v.SUMMARY ? unesc(v.SUMMARY.value) : '' }); }
+		});
+		return out;
+	}
+
+	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
+		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
+		byId: byId, blockedDays: blockedDays, planRollout: planRollout, vacWindow: vacWindow, regroup: regroup, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
+		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp };
+})(typeof window !== 'undefined' ? window : globalThis);
