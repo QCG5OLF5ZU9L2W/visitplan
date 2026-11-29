@@ -61,6 +61,11 @@ Diese Punkte hat der Auftraggeber entschieden. Sie sehen im Code wie Absicht aus
   „Abgleich beim Speichern“.
 - **Planen dürfen alle, ausrollen nur mit TOTP-Code** (entschieden am 29.11.2026, noch nicht
   gebaut). Siehe „Ausrollen mit TOTP“.
+- **Löschen nach Jahrgängen ist das Datenschutzkonzept.** Termine mit Personendaten liegen in
+  Jahreskalendern („Neuer Kalender je Jahr“). Ein abgelaufener Jahrgang wird als Ganzes
+  gelöscht. Deshalb löscht VisitPlan keine Personendaten aus einzelnen vergangenen Terminen.
+  Das gilt nicht für Behandler mit „Vorhandenen Kalender verwenden“, und nicht für alte
+  Kalender, aus denen importiert wurde; die bleiben unverändert.
 - **Manuelle Einträge werden nicht abgelehnt.** Einzelne Einträge, die in der Kalender-App von
   Hand angelegt oder kopiert werden, nimmt VisitPlan hin, auch mit kopierten Bot-Feldern.
 - **Versionen bleiben vorerst bei 0.5.x.**
@@ -148,6 +153,59 @@ Einträge hinzunehmen, und ist deshalb nicht geplant.
 - Was gilt, solange kein Geheimnis angelegt ist (Vorschlag: Ausrollen wie bisher, mit Hinweis
   in den Einstellungen).
 
+## Wer hat gebucht (entschieden am 29.11.2026, noch nicht gebaut)
+
+Am Termin soll erkennbar sein, wer ihn belegt, freigegeben oder abgesagt hat: der Empfang,
+John oder johm. Das gilt für VisitPlan und für beide Dienste.
+
+- Vorschlag: ein neues Feld, etwa `X-VISITPLAN-BY` mit Nextcloud-Nutzer oder Dienstname und
+  Zeitpunkt. Ob zusätzlich eine Zeile in der Vorlage, ist offen.
+- Für Buchungen in der Kalender-App kann das geplante Plugin (siehe „Abgleich beim
+  Speichern“) den angemeldeten Nutzer eintragen. John und johm tragen sich selbst ein.
+- Ein Verlauf über mehrere Änderungen ist damit nicht abgedeckt, nur die letzte.
+- Der Kalendereintrag ist eine Schnittstelle: `docs/kalendereintrag.md` und
+  `docs/calendar-entry.md` erst mit dem Bau anpassen, John und johm gleichzeitig.
+
+## Warteliste (Idee, zu beschreiben, Stand 29.11.2026)
+
+Noch nicht entschieden und nicht gebaut. Vom Auftraggeber als gute Idee angenommen; erst
+beschreiben.
+
+**Zweck.** Wird ein Termin frei, rückt jemand nach, der auf einen früheren Termin wartet.
+
+**Vorschlag zum Besprechen.**
+- Ein Wartelisten-Eintrag ist ein ganztägiger Eintrag im Jahreskalender des Behandlers mit
+  `X-VISITPLAN-KIND:wait`. Er liegt damit dort, wo das Löschen nach Jahrgängen greift, und nicht
+  in den Planungsdaten, die alle Dienste lesen und die keine Personendaten enthalten.
+- Inhalt: dieselbe Vorlage wie beim Termin (Name, Vorname, E-Mail, Telefon, Anmerkung), dazu
+  Terminart, frühestes und spätestes gewünschtes Datum, eingetragen am.
+- Wird ein passender Termin frei (Freigabe oder Absage), zeigt VisitPlan die Wartenden in der
+  Reihenfolge des Eintrags. John kann über johm anbieten und den Termin dafür mit
+  „Reserviert bis …“ festhalten. Nach der Buchung wird der Wartelisten-Eintrag erledigt.
+
+**Offen.**
+- Bietet John von sich aus an, oder nur der Empfang?
+- Reihenfolge nur nach Datum, oder mit Dringlichkeit?
+- Wie lange gilt ein Angebot, und wer rückt danach nach?
+- Erledigt: löschen oder als erledigt stehen lassen?
+- Warteliste je Behandler oder je Terminart über alle Behandler?
+
+## Erschienen (Idee, zu beschreiben, Stand 29.11.2026)
+
+Noch nicht entschieden und nicht gebaut.
+
+Nichterscheinen fällt nicht von selbst auf, das Erscheinen in der Praxis schon. Deshalb wird das
+Erscheinen positiv quittiert. Ein vergangener belegter Termin ohne Quittung gilt als nicht
+erschienen.
+
+- Vorschlag: der Empfang quittiert in der Kalenderwoche mit einem Klick; im Eintrag als Zeile
+  `Erschienen: ja` in der Vorlage und als Feld `X-VISITPLAN-ATTENDED`.
+- **Konflikt:** Die Vergangenheit bleibt sonst unberührt. Die Quittung braucht eine Ausnahme:
+  nur dieses Feld, nur an belegten Terminen, auch nach Terminende. Zu entscheiden.
+- Offen: Bis wann darf quittiert werden (zum Beispiel bis Ende der Woche)? Wer sieht die
+  Zahl der Nichterscheinen, und dürfen John oder johm sie lesen? Ein Merkmal „erscheint oft
+  nicht“ an einer Person wäre eine Bewertung von Patienten und braucht eine eigene Entscheidung.
+
 ## Dokumentation für den Alltag
 
 `docs/wiki/de/` enthält eine kurze Anleitung in einfacher Sprache für die Menschen am Tresen,
@@ -228,7 +286,13 @@ Nach Dringlichkeit, das Wichtigste zuerst.
     verloren gehen. Der häufige Fall, ein veralteter Stand, wird schon mit 409 abgewiesen. Abhilfe:
     eine Sperre über Prüfen und Schreiben (Nextclouds Locking). Kein Kalenderzugriff, kein
     Konflikt mit Regel 3. Niedrige Dringlichkeit; vom Auftraggeber am 29.11.2026 angenommen.
-12. **Kleinere Fragen ohne Antwort:** überlappende Blöcke im Wochenplan sperren oder warnen;
+12. **Wer hat gebucht** festhalten, für VisitPlan, John und johm. Siehe „Wer hat gebucht“.
+13. **Warteliste und Erschienen** fertig beschreiben, dann entscheiden. Siehe die beiden
+    Abschnitte.
+14. **Anbindung an die Praxisverwaltung (PVS).** Patienten stehen als freier Text im Termin;
+    Doppelungen und Tippfehler sind möglich, John erkennt Bestandspatienten nicht. Vom
+    Auftraggeber als richtig, aber komplex eingestuft. Noch kein Plan.
+15. **Kleinere Fragen ohne Antwort:** überlappende Blöcke im Wochenplan sperren oder warnen;
    sollen vergangene Termine auch für das Belegen gesperrt sein.
 
 ## Bekannte Schwächen
