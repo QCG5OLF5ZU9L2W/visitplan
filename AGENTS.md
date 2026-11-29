@@ -65,7 +65,8 @@ Run the build and all three test files before every commit. All of them must pas
    description; `X-VISITPLAN-…` fields follow from it, not the other way round.
 7. **Bulk actions are logged with undo data.** Rollout, bulk change, bulk delete, vacation and
    reduced staffing call `logAdd(action, info, undo)`. `undoEntry()` has to be able to take a new
-   bulk action back.
+   bulk action back. The one exception is deleting cancelled slots in bulk: they carry a person,
+   and personal data is not copied into the log, so that action is logged without undo data.
 8. **No dependencies, no build tooling beyond `tools/build.js`,** unless the user asks for it.
 9. **No real personal data and no credentials** in code, tests, documentation or commit messages.
    Tests use invented names such as "Erika Muster".

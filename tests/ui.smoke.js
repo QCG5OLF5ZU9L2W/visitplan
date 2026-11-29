@@ -395,5 +395,21 @@ const count = (f) => slotsIn().filter(f).length;
 	await click('Calendar week'); await setVal(byId('vp-week-date'), '2027-01-04'); await flush(); assert.ok(rootEl.textContent.includes('No slots in this week.'));
 	const firstDate = Object.keys(events).map(objOf).filter(o => o && o.kind === 'slot' && o.practId === p1id && o.date >= '2027-01-04').map(o => o.date).sort()[0];
 	await click('Go to the next week with slots'); noError(); await flush(); assert.equal(VP.ui.state().plan.weekStart, C.mondayOf(firstDate)); assert.ok(!rootEl.textContent.includes('No slots in this week.'));
+	// ----- 0.5.11: clean up dropped and cancelled slots in bulk -----
+	const offN = () => count(e => e.kind === 'slot' && e.state === 'off'), offDate = Object.keys(events).map(objOf).filter(o => o && o.kind === 'slot' && o.state === 'off' && o.practId === p1id)[0].date;
+	await click('Slots'); sels = all(n => n.tagName === 'select'); sels[0].value = p1id; fire(sels[0], 'change'); await flush();
+	await setVal(inputsOf('date')[0], offDate); await setVal(inputsOf('date')[1], offDate); await click('Show slots'); noError(); assert.ok(byId('vp-cleanup'));
+	const offDay = offN(), slotsAll = count(e => e.kind === 'slot'); assert.ok(offDay > 1);
+	fire(all(n => n.tagName === 'button' && /^Make \d+ dropped slots free again$/.test(n.textContent))[0], 'click'); await flush(); noError();
+	assert.equal(offN(), 0, 'all dropped slots of the day are free again'); assert.equal(count(e => e.kind === 'slot'), slotsAll); assert.equal(logEntries[0].action, 'bulkRestore');
+	await click('Log'); await click('Undo', 0); noError(); assert.equal(offN(), offDay, 'back to dropped'); assert.ok(Object.values(events).some(e => /X-VISITPLAN-STATE:off/.test(e.ics) && /Grund: /.test(e.ics.replace(/\r\n /g, ''))), 'with the reason');
+	await click('Slots'); await click('Show slots'); fire(all(n => n.tagName === 'button' && /^Delete \d+ dropped slots$/.test(n.textContent))[0], 'click'); await flush(); noError();
+	assert.equal(offN(), 0); assert.equal(count(e => e.kind === 'slot'), slotsAll - offDay, 'dropped slots are gone from the calendar'); assert.equal(logEntries[0].action, 'purgeDropped');
+	await click('Log'); await click('Undo', 0); noError(); assert.equal(offN(), offDay, 'purge undone: the slots are back as dropped'); assert.equal(count(e => e.kind === 'slot'), slotsAll);
+	// cancelled slots: removed with their names, logged without undo data
+	const doneN = () => count(e => e.kind === 'slot' && e.state === 'cancelled'); assert.ok(doneN() >= 2);
+	await click('Slots'); await setVal(inputsOf('date')[0], '2027-06-07'); await setVal(inputsOf('date')[1], '2027-06-07'); await click('Show slots'); noError();
+	fire(all(n => n.tagName === 'button' && /^Delete \d+ cancelled slots$/.test(n.textContent))[0], 'click'); await flush(); noError();
+	assert.equal(doneN(), 0); assert.equal(logEntries[0].action, 'purgeCancelled'); assert.ok(!logEntries[0].undo, 'no personal data in the log');
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message); process.exit(1); });

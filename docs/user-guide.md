@@ -75,6 +75,7 @@ Show the slots of a practitioner for a period, then:
 - **Book:** enter name, first name, email, phone, whether an SMS reminder is wanted, and a remark. The title of a booked slot reads "code: first name name".
 - **Booking in the Calendar app:** Fill in the template in the description. Writing the name into the title instead ("SELF: Erika Muster") books the slot as well; the app then writes name and first name into the template.
 - **Reservations by services:** A service can hold a slot for a while. The remark then reads "Reserviert bis DD.MM.YYYY HH:MM". When that moment has passed and the slot is still booked, "reservation expired" is shown next to it. The app does not release the slot on its own. Whatever a service has added to the entry is kept when the slot is changed.
+- **Clean up:** When the slots shown include dropped or cancelled ones, a row "Clean up" appears. There you make all dropped slots shown free again, delete them from the calendar, or delete the cancelled ones. Choose the period and, if you like, the state "dropped" first to narrow it down. Freeing and deleting dropped slots can be undone in the log. Deleting cancelled slots removes the names with them and cannot be undone. Past slots are left alone.
 - **Release**, **mark for cancellation** or **delete** single slots.
 - **Change or delete the free slots shown**, narrowed down by type, state and weekday. Changing to a type of another length cuts adjoining free slots anew.
 

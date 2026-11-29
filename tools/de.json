@@ -374,5 +374,16 @@
 "Nothing is written to the calendar until you press “Roll out changes”.": "Im Kalender ändert sich nichts, bevor Sie „Änderungen ausrollen“ drücken.",
 "Drop the type on a day in the week.": "Lassen Sie die Terminart auf einem Tag der Woche los.",
 "Drag a type from the row above onto a slot and let go: the slot gets this type. On an empty spot you get a new slot.": "Eine Terminart aus der Zeile oben auf einen Termin ziehen und loslassen: Der Termin bekommt diese Terminart. Auf einer leeren Stelle entsteht ein neuer Termin.",
-"Click to choose, or drag onto a slot to change its type": "Klicken zum Auswählen oder auf einen Termin ziehen, um seine Terminart zu ändern"
+"Click to choose, or drag onto a slot to change its type": "Klicken zum Auswählen oder auf einen Termin ziehen, um seine Terminart zu ändern",
+"Made {n} dropped slots of {name} free again": "{n} entfallene Termine von {name} wieder freigegeben",
+"Removed {n} dropped slots of {name} from the calendar": "{n} entfallene Termine von {name} aus dem Kalender gelöscht",
+"Removed {n} cancelled slots of {name} from the calendar, {from} to {to}": "{n} abgesagte Termine von {name} aus dem Kalender gelöscht, {from} bis {to}",
+"Clean up:": "Aufräumen:",
+"Make {n} dropped slots free again": "{n} entfallene Termine wieder freigeben",
+"Make {n} dropped slots free again? They can be booked again.": "{n} entfallene Termine wieder freigeben? Sie können dann wieder belegt werden.",
+"Delete {n} dropped slots": "{n} entfallene Termine löschen",
+"Delete {n} dropped slots from the calendar? You can undo this in the log.": "{n} entfallene Termine aus dem Kalender löschen? Im Protokoll lässt sich das rückgängig machen.",
+"Delete {n} cancelled slots": "{n} abgesagte Termine löschen",
+"Delete {n} cancelled slots with their names from the calendar? This cannot be undone.": "{n} abgesagte Termine mit ihren Namen aus dem Kalender löschen? Das lässt sich nicht rückgängig machen.",
+"This applies to the slots shown. Choose the period and the state above to narrow it down.": "Das gilt für die angezeigten Termine. Mit Zeitraum und Zustand oben grenzen Sie ein."
 }

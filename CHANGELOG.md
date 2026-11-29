@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.11
+
+### Added
+- Clean up in the slot list: make all dropped slots shown free again, delete them, or delete the cancelled ones, in one step
+
 ## 0.5.10
 
 ### Changed

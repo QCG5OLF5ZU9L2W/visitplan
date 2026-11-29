@@ -184,7 +184,7 @@
 	function compact(r) { return { d: r.date, s: r.startMin, e: r.endMin, c: r.typeCode, h: r.colorHex, f: r.paid ? 1 : 0 }; }
 	function createJob(p, cals, c, batch) {
 		return function () {
-			var uid = 'vp-' + rnd(10), ev = { uid: uid, kind: 'slot', state: 'free', typeCode: c.c, paid: !!c.f, colorHex: c.h, practId: p.id, batch: batch,
+			var uid = 'vp-' + rnd(10), ev = { uid: uid, kind: 'slot', state: c.st || 'free', reason: c.rs || '', offRef: c.or || '', typeCode: c.c, paid: !!c.f, colorHex: c.h, practId: p.id, batch: batch,
 				start: C.zonedToUtc(c.d, c.s, tz()), end: C.zonedToUtc(c.d, c.e, tz()) };
 			return D.createEvent(cals[C.parseYmd(c.d).y].href, uid, C.buildIcs(ev, S.cfg.settings.cancelPrefix));
 		};
@@ -208,6 +208,9 @@
 		case 'rollout': return tr('Rolled out "{pattern}" for {name}, {from} to {to}: {n} slots created, {r} replaced', i);
 		case 'autoRoll': return tr('Continued "{pattern}" for {name} automatically until {to}: {n} slots created', i);
 		case 'bulkChange': return tr('Changed {n} free slots of {name} to {code}', i);
+		case 'bulkRestore': return tr('Made {n} dropped slots of {name} free again', i);
+		case 'purgeDropped': return tr('Removed {n} dropped slots of {name} from the calendar', i);
+		case 'purgeCancelled': return tr('Removed {n} cancelled slots of {name} from the calendar, {from} to {to}', i);
 		case 'bulkDelete': return tr('Deleted {n} free slots of {name}', i);
 		case 'vacation': return tr('Vacation for {name}, {from} to {to}: {n} free slots dropped, {m} marked for cancellation', i);
 		case 'vacationDelete': return tr('Deleted the vacation for {name}, {from} to {to}', i);
@@ -251,6 +254,8 @@
 					upd.push(function () { return putSlot(e, ch); });
 				});
 				(u.marked || []).forEach(function (uid) { var e = remaining.filter(function (x) { return x.uid === uid; })[0]; if (e && e.state === 'cancel') { upd.push(function () { return putSlot(e, { state: 'booked' }); }); } });
+				// slots that were made free again in bulk go back to dropped, with the reason they had
+				(u.reoff || []).forEach(function (it) { var e = remaining.filter(function (x) { return x.uid === it.u; })[0]; if (e && e.state === 'free') { upd.push(function () { return putSlot(e, { state: 'off', reason: it.rs || '', offRef: it.or || '' }); }); } });
 				(u.offed || []).forEach(function (uid) { var e = remaining.filter(function (x) { return x.uid === uid; })[0]; if (e && e.state === 'off') { stats.restored++; upd.push(function () { return putSlot(e, { state: 'free' }); }); } });
 				var back = (u.removed || []).filter(function (c) { return (!c.p || c.p === p.id) && !remaining.some(function (e) { return overlaps({ date: c.d, startMin: c.s, endMin: c.e }, e); }); });
 				stats.removed += del.length; stats.restored += back.length;
@@ -943,6 +948,15 @@
 				button(tr('Change {n} free slots', { n: free.length }), function () { guard(bulkChange(free)); }),
 				button(tr('Delete {n} free slots', { n: free.length }), function () { if (root.confirm(tr('Delete {n} free slots from the calendar?', { n: free.length }))) { guard(bulkDelete(free)); } })]));
 		}
+		// clean up: slots that do not take place, handled in bulk; future slots only
+		var offRows = rows.filter(function (r) { return r.state === 'off' && removable(r); }), doneRows = rows.filter(function (r) { return r.state === 'cancelled' && removable(r); });
+		if (offRows.length || doneRows.length) {
+			kids.push(el('div', { class: 'vp-row vp-bulk vp-cleanup', id: 'vp-cleanup' }, [el('strong', {}, tr('Clean up:')),
+				offRows.length ? button(tr('Make {n} dropped slots free again', { n: offRows.length }), function () { if (root.confirm(tr('Make {n} dropped slots free again? They can be booked again.', { n: offRows.length }))) { guard(bulkRestore(offRows)); } }) : null,
+				offRows.length ? button(tr('Delete {n} dropped slots', { n: offRows.length }), function () { if (root.confirm(tr('Delete {n} dropped slots from the calendar? You can undo this in the log.', { n: offRows.length }))) { guard(bulkPurge(offRows)); } }) : null,
+				doneRows.length ? button(tr('Delete {n} cancelled slots', { n: doneRows.length }), function () { if (root.confirm(tr('Delete {n} cancelled slots with their names from the calendar? This cannot be undone.', { n: doneRows.length }))) { guard(bulkPurgeDone(doneRows)); } }) : null,
+				el('span', { class: 'vp-hint' }, tr('This applies to the slots shown. Choose the period and the state above to narrow it down.'))]));
+		}
 		var lastDate = '', body = [];
 		rows.forEach(function (r) {
 			if (r.date !== lastDate) { lastDate = r.date; body.push(el('tr', { class: 'vp-dayrow' }, el('td', { colspan: '5' }, fmtDate(r.date)))); }
@@ -985,6 +999,27 @@
 		var F = S.slots, p = pract(F.practId);
 		return runJobs(free.map(function (r) { return function () { return D.deleteEvent(r.href, r.etag); }; }), tr('Deleting'))
 			.then(function () { return logAdd('bulkDelete', { n: free.length, name: p.name }, { practId: p.id, from: F.from, to: F.to, removed: free.map(compact) }); }).then(loadSlots);
+	}
+	/** Clean up: dropped slots of the period become free again, in one logged step that can be undone. */
+	function bulkRestore(rows) {
+		var F = S.slots, p = pract(F.practId);
+		return runJobs(rows.map(function (r) { return function () { return putSlot(r, FREE); }; }), tr('Writing calendar entries'))
+			.then(function () { return logAdd('bulkRestore', { n: rows.length, name: p.name }, { practId: p.id, from: F.from, to: F.to, reoff: rows.map(function (r) { return { u: r.uid, rs: r.reason || '', or: r.offRef || '' }; }) }); }).then(loadSlots);
+	}
+	/** Clean up: remove dropped slots of the period from the calendar for good. Undo puts them back as dropped. */
+	function bulkPurge(rows) {
+		var F = S.slots, p = pract(F.practId);
+		return runJobs(rows.map(function (r) { return function () { return D.deleteEvent(r.href, r.etag); }; }), tr('Deleting'))
+			.then(function () { return logAdd('purgeDropped', { n: rows.length, name: p.name }, { practId: p.id, from: F.from, to: F.to, removed: rows.map(function (r) { return Object.assign(compact(r), { st: 'off', rs: r.reason || '', or: r.offRef || '' }); }) }); }).then(loadSlots);
+	}
+	/**
+	 * Clean up: remove slots whose cancellation is done. They carry a person, and personal data is not copied into the log,
+	 * so this is logged without undo data.
+	 */
+	function bulkPurgeDone(rows) {
+		var F = S.slots, p = pract(F.practId);
+		return runJobs(rows.map(function (r) { return function () { return D.deleteEvent(r.href, r.etag); }; }), tr('Deleting'))
+			.then(function () { return logAdd('purgeCancelled', { n: rows.length, name: p.name, from: fmtDate(F.from), to: fmtDate(F.to) }); }).then(loadSlots);
 	}
 	/** Open the slot dialog. full: also offer type, times and removal (used by the calendar week view). after: what to reload. */
 	function openBooking(r, full, after) {
