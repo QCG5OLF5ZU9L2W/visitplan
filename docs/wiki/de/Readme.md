@@ -23,7 +23,7 @@ VisitPlan legt sie dort an und ändert sie.
 1. **Der Kalender zählt.** Was im Kalender steht, gilt.
 2. **Nichts verschwindet einfach.** Fällt ein Termin aus, bleibt er sichtbar. Er wird grau und heißt „ENTFÄLLT“.
 3. **Vergangene Termine bleiben, wie sie sind.** VisitPlan ändert nur Termine in der Zukunft.
-4. **VisitPlan sagt niemandem ab.** Es markiert nur, wer abgesagt werden muss. Das Absagen macht ein Mensch oder der Dienst johm.
+4. **VisitPlan sagt niemandem ab.** Es markiert nur, wer abgesagt werden muss. Das Absagen macht ein Mensch oder ein Dienst.
 
 ## So öffnen Sie VisitPlan
 

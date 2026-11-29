@@ -20,7 +20,7 @@ a Markdown file, and reads just as well in any other Markdown viewer.
 
 The pages name buttons with the German texts from `tools/de.json`. When a text in the interface
 changes, change it here too. The pages describe the practice of the first user (appointment
-types such as GYN, the service "johm"); adapt the examples for another practice.
+types such as GYN, the services John and johm); adapt the examples for another practice.
 
 Not checked in a real Nextcloud: how Collectives renders the tables and whether it follows the
 relative links between the pages.
