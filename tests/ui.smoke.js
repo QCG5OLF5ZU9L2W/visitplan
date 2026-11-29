@@ -447,5 +447,15 @@ const count = (f) => slotsIn().filter(f).length;
 	// the note counts as imported; the unticked entry is offered again
 	await click('Show preview'); noError(); assert.ok(rootEl.textContent.includes('5were imported before')); assert.ok(rootEl.textContent.includes('1entries will be imported'));
 	await click('Log'); await click('Undo', 0); noError(); assert.equal(day28().length, 0); assert.equal(Object.values(events).filter(e => /X-VISITPLAN-KIND:note/.test(e.ics)).length, 0, 'undo removes the note too');
+	// ----- 0.5.17: a new colour of a type reaches the slots that exist, booked ones too -----
+	const t0 = JSON.parse(stored.payload).types[0], ofT0 = () => Object.keys(events).map(objOf).filter(o => o && o.kind === 'slot' && o.typeCode === t0.code && o.practId === p2id && o.start.getTime() > Date.now());
+	fillName(Object.keys(events).find(h => { const o = objOf(h); return o && o.kind === 'slot' && o.typeCode === t0.code && o.practId === p2id && o.state === 'free' && o.start.getTime() > Date.now(); }), 'Farbe', 'Frieda');
+	const colBefore = ofT0().map(o => o.colorHex); assert.ok(colBefore.length >= 2); assert.ok(colBefore.every(c => c !== '#F0E68C'));
+	await click('Appointment types'); const pickBtn = () => all(n => n.tagName === 'button' && /Choose colour/.test(n.textContent))[0], sw = () => all(n => /vp-swatch( |$)/.test(n.className));
+	fire(pickBtn(), 'click'); await flush(); if (!sw().length) { fire(pickBtn(), 'click'); await flush(); } fire(sw()[3], 'click'); await flush();
+	fire(all(n => n.attrs['data-recolor'] === t0.id)[0], 'click'); await flush(); await flush(); noError();
+	assert.equal(JSON.parse(stored.payload).types[0].color, '#F0E68C', 'the colour is saved first'); assert.ok(ofT0().every(o => o.colorHex === '#F0E68C'), 'all future slots of the type, the booked one too'); assert.ok(ofT0().some(o => o.state === 'booked' && o.person === 'Farbe'), 'the booking is untouched');
+	assert.ok(Object.values(events).some(e => /COLOR:khaki\r\n/.test(e.ics))); assert.equal(logEntries[0].action, 'recolor');
+	await click('Log'); await click('Undo', 0); noError(); assert.deepEqual(ofT0().map(o => o.colorHex), colBefore, 'recolouring undone, the booked slot included');
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message); process.exit(1); });

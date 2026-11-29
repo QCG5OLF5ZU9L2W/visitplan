@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.17
+
+### Added
+- Appointment types: "Use colour for existing slots" gives the future slots of a type the colour chosen now, booked ones included; logged and undoable
+
 ## 0.5.16
 
 ### Fixed

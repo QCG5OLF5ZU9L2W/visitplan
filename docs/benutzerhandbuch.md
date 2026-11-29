@@ -34,6 +34,8 @@ Kalender-App genau so anzeigt. Eine eigene Farbe erscheint dort als die nächstl
 Farbe; die App warnt, wenn zwei Terminarten im Kalender gleich aussähen.
 Änderungen gelten für Termine, die danach angelegt werden.
 
+Ein Termin trägt seine Farbe selbst. Eine neue Farbe einer Terminart gilt deshalb nur für Termine, die danach angelegt werden. „Farbe für bestehende Termine übernehmen“ in der Zeile der Terminart gibt allen künftigen Terminen dieser Terminart die jetzt gewählte Farbe, auch den belegten und bei jedem Behandler; hat ein Behandler eine eigene Farbe für die Terminart, gilt diese. Der Schritt fragt vorher nach und lässt sich im Protokoll rückgängig machen.
+
 ## Wochenmuster
 
 Ein Muster beschreibt eine Woche für einen Behandler.

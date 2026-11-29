@@ -227,6 +227,7 @@
 		case 'editBooking': return tr('Changed the booking of {code} on {date} at {time} ({name})', i);
 		case 'release': return tr('Released {code} on {date} at {time} ({name})', i);
 		case 'import': return tr('Imported {n} entries from the calendar \u201C{cal}\u201D for {name}, {from} to {to}', i);
+		case 'recolor': return tr('Gave {n} slots of {code} a new colour', i);
 		case 'weekEdit': return tr('Rolled out {n} changes in the week {from} to {to} (slots moved or given another type)', i);
 		case 'restoreSlot': return tr('Made {code} on {date} at {time} free again', i);
 		case 'cancelDone': return tr('Cancellation of {code} on {date} at {time} done ({name})', i);
@@ -257,7 +258,7 @@
 					if (e.kind === 'slot' && e.practId === p.id) { remaining.push(e); }
 				});
 				(u.items || []).forEach(function (it) {
-					var e = remaining.filter(function (x) { return x.uid === it.u; })[0]; if (!e || e.state !== 'free') { return; }
+					var e = remaining.filter(function (x) { return x.uid === it.u; })[0]; if (!e || (e.state !== 'free' && !u.anyState)) { return; }
 					var ch = { typeCode: it.c, colorHex: it.h, paid: !!it.f };
 					// a slot that was moved goes back to its time, unless another slot sits there by now
 					if (it.s !== undefined && (it.s !== e.startMin || it.e !== e.endMin) && !remaining.some(function (x) { return x !== e && overlaps({ date: e.date, startMin: it.s, endMin: it.e }, x); })) { Object.assign(ch, timesFor(e.date, it.s, it.e)); }
@@ -1320,6 +1321,28 @@
 	}
 
 	// ---------- tab: appointment types ----------
+	/**
+	 * Slots carry their colour themselves, so a new colour of a type only reaches slots created afterwards.
+	 * This gives the future slots of the type the colour chosen now, booked ones included, for every practitioner.
+	 */
+	function recolor(t) {
+		var from = today(), to = C.addDays(from, 730), found = [], chain = save(true); note('');
+		S.cfg.practitioners.forEach(function (p) {
+			chain = chain.then(function () { progress(tr('Reading the calendar \u2026')); return loadEvents(p, from, to, false); }).then(function (ev) {
+				var hex = typeColor(t, p.id);
+				mySlots(ev, p).forEach(function (r) { if (r.typeCode === t.code && removable(r) && C.isHex(hex) && String(r.colorHex || '').toUpperCase() !== hex.toUpperCase()) { found.push({ r: r, p: p, hex: hex }); } });
+			});
+		});
+		return chain.then(function () {
+			progress('');
+			if (!found.length) { note(tr('All future slots of {code} already have this colour.', { code: t.code }), 'ok'); return null; }
+			if (!root.confirm(tr('Give {n} future slots of {code} the new colour?', { n: found.length, code: t.code }))) { return null; }
+			var ids = []; found.forEach(function (f) { if (ids.indexOf(f.p.id) < 0) { ids.push(f.p.id); } });
+			return runJobs(found.map(function (f) { return function () { return putSlot(f.r, { colorHex: f.hex }); }; }), tr('Changing'))
+				.then(function () { return logAdd('recolor', { n: found.length, code: t.code }, { practIds: ids, from: from, to: to, anyState: true, items: found.map(function (f) { return { u: f.r.uid, c: f.r.typeCode, h: f.r.colorHex, f: f.r.paid ? 1 : 0 }; }) }); })
+				.then(function () { note(tr('{n} slots of {code} have the new colour.', { n: found.length, code: t.code }), 'ok'); });
+		}, function (e) { progress(''); throw e; });
+	}
 	function tabTypes() {
 		var used = {}; S.cfg.types.forEach(function (t) { used[String(t.color).toUpperCase()] = (used[String(t.color).toUpperCase()] || []).concat(t.code); });
 		var rows = [];
@@ -1330,6 +1353,7 @@
 				el('td', {}, button([badge(t.code, t.color), ' ', tr('Choose colour')], function () { S.colorRow = S.colorRow === t.id ? null : t.id; render(); }, '', { 'aria-expanded': String(S.colorRow === t.id) })),
 				el('td', {}, input('number', t.duration, function (v) { t.duration = Math.max(5, Math.min(480, parseInt(v, 10) || 20)); render(); }, { min: '5', max: '480', step: '5', 'aria-label': tr('Duration in minutes') })),
 				el('td', {}, el('label', { class: 'vp-check' }, [input('checkbox', t.paid, function (v) { t.paid = v; }), tr('paid')])),
+				el('td', {}, button(tr('Use colour for existing slots'), function () { guard(recolor(t)); }, '', { 'data-recolor': t.id, title: tr('Give the future slots of this type in the calendar the colour chosen here') })),
 				el('td', {}, button(tr('Remove'), function () {
 					if (S.cfg.patterns.some(function (p) { return p.blocks.some(function (b) { return b.typeId === t.id; }); })) { note(tr('This type is used in a weekly pattern. Remove it there first.'), 'error'); return; }
 					S.cfg.types.splice(i, 1); render();

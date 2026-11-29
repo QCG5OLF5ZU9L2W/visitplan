@@ -34,6 +34,8 @@ Calendar app shows exactly as chosen. A colour of your own appears there as the 
 colour; the app warns when two types would look the same in the calendar. Changes apply to
 slots created from then on.
 
+A slot carries its colour itself. A new colour of a type therefore only reaches slots that are created afterwards. "Use colour for existing slots" in the row of the type gives all future slots of that type the colour chosen now, booked ones included and for every practitioner; where a practitioner has an own colour for the type, that one is used. The step asks first, and can be undone in the log.
+
 ## Weekly pattern
 
 A pattern describes one week for one practitioner.

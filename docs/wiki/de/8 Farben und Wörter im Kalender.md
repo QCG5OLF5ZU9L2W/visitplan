@@ -9,6 +9,12 @@
 
 Jede Terminart hat ihre eigene Farbe.
 
+## Die Farbe einer Terminart ändern
+
+Unter **Terminarten** die neue Farbe wählen. Sie gilt zuerst nur für neue Termine.
+Sollen auch die Termine umgefärbt werden, die schon im Kalender stehen:
+in der Zeile der Terminart auf **Farbe für bestehende Termine übernehmen** klicken.
+
 ## Termine, die nicht stattfinden
 
 | So steht es im Kalender | Farbe | Das bedeutet | Was ist zu tun |
