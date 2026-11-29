@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.18
+
+### Added
+- Sync on save: when a slot is saved through CalDAV, in the Calendar app or by a service, the server takes title, state, colour and the `X-VISITPLAN` fields from the template at once. A slot the reception fills in by hand no longer shows as free to booking services until VisitPlan is opened. Only future slots and only these lines are changed
+- Settings: "Update a slot at once when someone changes it in the Calendar app" switches the sync off and on; on by default
+- Shared test cases (`tests/sync_cases.json`) check that the server and the interface read a slot the same way
+
 ## 0.5.17
 
 ### Added

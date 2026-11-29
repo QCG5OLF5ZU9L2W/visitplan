@@ -69,8 +69,8 @@ Anmerkung:
 ```
 
 - The template can be filled in right in the Calendar app. If "Name" or "Vorname" holds a value, the slot counts as booked; if both are empty, it counts as free.
-- The next time the slots are shown in VisitPlan, title, state and the `X-VISITPLAN` fields are updated from the description. **The description takes precedence over the `X-VISITPLAN` fields.**
-- **Name in the title:** When only the title of a free slot is changed, for example to "SELF: Erika Muster", the slot counts as booked as well. The last word is read as the name, the words before it as the first name, text after a semicolon as the remark. VisitPlan writes them into the template with the next write. When the template holds a name, the template applies. Services always fill in the template.
+- **Sync on save (from 0.5.18):** When a slot is saved through CalDAV, in the Calendar app or by a service, the server updates title, state, colour and the `X-VISITPLAN` fields from the description at once. It changes only these lines and only slots that are not over yet. When the sync is switched off in the settings, this happens as before, the next time the slots are shown in VisitPlan. **The description takes precedence over the `X-VISITPLAN` fields.**
+- **Name in the title:** When only the title of a free slot is changed, for example to "SELF: Erika Muster", the slot counts as booked as well. The last word is read as the name, the words before it as the first name, text after a semicolon as the remark. The sync on save writes them into the template, otherwise VisitPlan does with its next write. When the template holds a name, the template applies. Services always fill in the template.
 - "SMS-Erinnerung" takes `ja` (yes) and `nein` (no). The app sends nothing itself; another service reads the field.
 - Lines below the template are kept as a note.
 - The spellings Nachname, Telefonnummer, E-Mail/Email, SMS Reminder and the English labels (Name, First name, Email, Phone, SMS reminder, Remark; yes/no) are recognised too.
@@ -98,9 +98,10 @@ taken over (for example after the template was filled in). The rule:
 - **Book:** the simplest way is to fill in the template in `DESCRIPTION`. In full: also set `X-VISITPLAN-STATE:booked`, the person fields and `SUMMARY` to "code: first name name". Write with `If-Match` and the ETag you read, so that no slot is booked twice.
 - **Release:** clear name and first name in the template. In full: also set `X-VISITPLAN-STATE:free`, remove the person fields, set `SUMMARY` to the short code.
 - **Reserve:** Like booking, with the name in the template and the remark in the fixed form `Reserviert bis DD.MM.YYYY HH:MM` (local time of the practice). For VisitPlan the slot is booked. The service that reserved releases an expired reservation itself; VisitPlan releases nothing on its own, but marks expired reservations in the slot list with "reservation expired".
-- **SMS reminder:** Services read the line "SMS-Erinnerung" in the template, not `X-VISITPLAN-SMS`. The hidden field only follows when VisitPlan writes the entry the next time.
+- **SMS reminder:** Services read the line "SMS-Erinnerung" in the template, not `X-VISITPLAN-SMS`. The hidden field follows with the sync on save, otherwise only when VisitPlan writes the entry the next time.
 - **Cancel:** read entries with `X-VISITPLAN-STATE:cancel`, cancel the appointment, then set `X-VISITPLAN-STATE:cancelled`. The entry is not deleted; VisitPlan updates title and colour with its next write. The service may append to `X-VISITPLAN-REASON` when and how it cancelled. If a service deletes the entry anyway, VisitPlan copes with it, but the cancellation can no longer be traced.
 - **Do not book:** only `free` is bookable. Entries with `off` are not free slots.
+- **After saving:** When the sync has adjusted the entry, the server's answer carries no ETag. Read the entry again before the next change and write with the new ETag.
 
 ## All-day entries
 

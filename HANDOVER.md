@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 29.11.2026, Version 0.5.17, Zweig `main`.
+Stand: 29.11.2026, Version 0.5.18, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -57,8 +57,8 @@ Diese Punkte hat der Auftraggeber entschieden. Sie sehen im Code wie Absicht aus
 - **Nur Farben, die die Kalender-App darstellen kann.**
 - **Die Vergangenheit bleibt unberührt.**
 - **Keine eigenen Rollen, kein eigener Kalenderzugriff auf dem Server.** Rechte regelt Nextcloud.
-  Einzige Ausnahme, entschieden am 29.11.2026: ein Abgleich beim Speichern, siehe
-  „Abgleich beim Speichern“.
+  Einzige Ausnahme, entschieden am 29.11.2026, gebaut in 0.5.18: ein Abgleich beim Speichern,
+  siehe „Abgleich beim Speichern“.
 - **Planen dürfen alle, ausrollen nur mit TOTP-Code** (entschieden am 29.11.2026, noch nicht
   gebaut). Siehe „Ausrollen mit TOTP“.
 - **Löschen nach Jahrgängen ist das Datenschutzkonzept.** Termine mit Personendaten liegen in
@@ -71,16 +71,19 @@ Diese Punkte hat der Auftraggeber entschieden. Sie sehen im Code wie Absicht aus
 - **Versionen bleiben vorerst bei 0.5.x.**
 - **Lizenz AGPL, Ziel ist der Nextcloud App Store.**
 
-## Abgleich beim Speichern (geplant, entschieden am 29.11.2026)
+## Abgleich beim Speichern (entschieden am 29.11.2026, gebaut in 0.5.18)
 
-Noch nicht gebaut. Gebaut wird erst auf Weisung des Auftraggebers.
+Auf Weisung des Auftraggebers gebaut, vor der Warteliste. In der echten Nextcloud noch nicht
+ausprobiert.
 
 **Problem.** Die Beschreibung hat Vorrang vor den `X-VISITPLAN-…`-Feldern. Übertragen wird sie
 aber nur im Browser (`eventToObj` in `src/core.js`), wenn jemand VisitPlan öffnet. Trägt der
 Empfang in der Kalender-App einen Namen in die Beschreibung ein, steht bis dahin weiter
 `X-VISITPLAN-STATE:free` im Kalender. John oder johm können den Termin dann ein zweites Mal vergeben.
 
-**Lösung.** Ein Sabre-DAV-Plugin in VisitPlan selbst, keine eigene App. Gründe: Oberfläche und
+**Lösung.** Ein Sabre-DAV-Plugin in VisitPlan selbst, keine eigene App: `lib/Dav/SlotSyncPlugin.php`
+(angemeldet in `appinfo/info.xml` unter `<sabre>`, App-Typ `dav`), die Regeln in
+`lib/Service/SlotSync.php`. Gründe: Oberfläche und
 Plugin müssen dieselbe Beschreibung gleich lesen; zwei Apps in verschiedenen Versionen würden
 sich gegenseitig umschreiben. Ein Update, gemeinsame Tests, ein Antrag im App Store.
 
@@ -88,28 +91,37 @@ sich gegenseitig umschreiben. Ein Update, gemeinsame Tests, ein Antrag im App St
   `X-VISITPLAN-KIND:slot`. Es liest und schreibt keine Kalender von sich aus. Rechte regelt
   weiter Nextcloud.
 - Es leitet im selben Speichervorgang aus der Beschreibung ab: `X-VISITPLAN-STATE`, die
-  Personenfelder und `SUMMARY`. Die Regeln sind dieselben wie in `eventToObj`: Vorlage vor
+  Personenfelder, Grund, `SUMMARY`, `COLOR`, `TRANSP` und die Vorlage selbst (ein Name aus dem
+  Titel wird in die Vorlage geschrieben). Die Regeln sind dieselben wie in `eventToObj`: Vorlage vor
   Feldern, Name im Titel eines freien Termins, Name in `off` wird `cancel`, leere Vorlage in
   `booked` wird `free`.
 - Fremde Zeilen bleiben unverändert (AGENTS.md, Regel 5).
 - Vergangene Einträge fasst das Plugin nicht an.
 - Manuell angelegte oder kopierte Einträge werden wie alle anderen abgeglichen, nicht
   abgelehnt. Ein kopierter freier Termin bleibt ein freier Termin.
-- Ein Schalter in den Einstellungen schaltet den Abgleich ab. VisitPlan arbeitet dann wie bisher.
+- Es schreibt nur, wenn die Felder nicht zur Beschreibung passen. Einträge, die VisitPlan selbst
+  oder ein Dienst vollständig geschrieben hat, bleiben unberührt.
+- Ein Schalter in den Einstellungen schaltet den Abgleich ab (`settings.serverSync`, Standard
+  an). VisitPlan arbeitet dann wie bisher.
+- Hat das Plugin den Eintrag geändert, fehlt der ETag in der Antwort. Dienste lesen den Eintrag
+  vor der nächsten Änderung neu.
 - John und johm buchen weiter mit `If-Match` und dem gelesenen ETag. Das Plugin ersetzt das nicht: Es sorgt
   dafür, dass der Status stimmt; `If-Match` fängt eine Änderung zwischen Lesen und Buchen ab
   (dann HTTP 412, der Dienst sucht neu).
 
-**Beim Bauen beachten.**
-- Die Regeln gibt es dann in JS und PHP. Gemeinsame Testfälle (Beschreibung rein, Felder raus)
-  prüfen beide; weichen sie ab, schlägt der Test fehl.
-- `docs/kalendereintrag.md` und `docs/calendar-entry.md` erst mit dem Bau anpassen: Status gilt
-  dann sofort nach dem Speichern, nicht erst nach dem nächsten Öffnen von VisitPlan.
-- Version und CHANGELOG wie üblich.
+**Zu wissen.**
+- Die Regeln gibt es in JS (`eventToObj`) und PHP (`SlotSync`). `tests/sync_cases.json` wird von
+  `tests/core.test.js` und `tests/slot_sync.php` gelesen; weichen sie ab, schlägt ein Test fehl.
+  Wer eine Regel ändert, ändert beide und ergänzt einen Fall.
+- Eine Absage durch einen Dienst (`cancel` → `cancelled` ohne Änderung der Vorlage) ändert das
+  Plugin nicht; Titel und Farbe zieht VisitPlan wie bisher beim nächsten Schreiben nach.
+- Nach dem Update ist `occ upgrade` nötig, damit Nextcloud den neuen App-Typ `dav` liest.
 
 **Nur in der echten Nextcloud zu klären.**
-- Wie das Plugin angemeldet wird (`<sabre>` in `appinfo/info.xml`) und ob Nextcloud 30 bis 36
-  das gleich behandeln.
+- Ob Nextcloud das Plugin lädt (`<sabre>` und App-Typ `dav` in `appinfo/info.xml`) und ob
+  Nextcloud 30 bis 36 das gleich behandeln. Prüfen: in der Kalender-App einen Namen in die
+  Vorlage eines freien Termins schreiben, speichern, Eintrag neu öffnen; der Titel muss
+  „Kürzel: Vorname Name“ zeigen, ohne dass VisitPlan offen war.
 - Wie die Kalender-App reagiert, wenn der Server den Eintrag beim Speichern ändert und deshalb
   keinen ETag zurückgibt: ob sie den Eintrag neu lädt oder beim nächsten Speichern 412 meldet.
 - Ob CalDAV-Clients außer der Kalender-App (Handy, Thunderbird) damit zurechtkommen.
@@ -139,7 +151,7 @@ mit den Kalenderrechten des Nutzers. Der Server prüft den Code, aber er sieht d
 Kalenderänderungen nicht. Der Code verhindert versehentliches oder unbefugtes Ausrollen über
 VisitPlan. Wer Schreibrechte am Kalender hat, kann Einträge weiter in der Kalender-App oder mit
 einem anderen CalDAV-Programm ändern. Eine echte Sperre auf dem Server ginge nur über das
-geplante Sabre-Plugin (siehe „Abgleich beim Speichern“): Es müsste neue Termine nur mit einer
+Sabre-Plugin (siehe „Abgleich beim Speichern“): Es müsste neue Termine nur mit einer
 vorher per Code freigegebenen Batch-Kennung annehmen. Das widerspricht der Entscheidung, manuelle
 Einträge hinzunehmen, und ist deshalb nicht geplant.
 
@@ -271,6 +283,7 @@ erste schreibt. Ob 0.5.16 das in der echten Nextcloud behebt, ist noch nicht zur
 | Planungslogik, Kalendereintrag | `tests/core.test.js` |
 | Ganze Oberfläche als ein Ablauf | `tests/ui.smoke.js`, nachgebauter Kalender und nachgebautes DOM |
 | Lesezugang für Dienste | `tests/planning_view.php`, nur der Aufbau der Antwort |
+| Abgleich beim Speichern | `tests/slot_sync.php` und `tests/core.test.js` mit `tests/sync_cases.json`; das Plugin selbst nicht |
 | Ziehen mit echter Maus | `tests/browser/`, echtes Chrome gegen nachgebauten Server |
 | Echte Nextcloud | nur durch Screenshots des Auftraggebers |
 
@@ -279,7 +292,7 @@ ganztägige Urlaubseintrag, Verschieben durch Ziehen.
 
 Dort nicht bestätigt: Lesezugang mit App-Passwort, Adresse freigegebener Kalender, ob die
 Kalender-App fremde Eigenschaften beim Bearbeiten behält, Umwidmen und Anlegen durch Ziehen,
-Aufräumen, Wochenplan aus dem Kalender.
+Aufräumen, Wochenplan aus dem Kalender, Abgleich beim Speichern.
 
 ## Offene Punkte
 
@@ -289,8 +302,9 @@ Nach Dringlichkeit, das Wichtigste zuerst.
    in 0.5.9 nicht. In Chrome ließ sich das nicht nachstellen. Browser und Fehlermeldung fehlen.
 2. **Verschwundene Termine klären.** In der Woche vom 04.01.2027 fehlten am Dienstag zwei
    Termine (09:45 und 15:15). Ursache unbekannt. Im Reiter „Protokoll“ nachsehen lassen.
-3. **Abgleich beim Speichern bauen,** sobald der Auftraggeber die Weisung gibt. Siehe
-   „Abgleich beim Speichern“.
+3. **Abgleich beim Speichern in der echten Nextcloud prüfen** (gebaut in 0.5.18). Siehe
+   „Abgleich beim Speichern“, Absatz „Nur in der echten Nextcloud zu klären“. Danach kommt die
+   Warteliste dran.
 4. **John und johm umstellen.** Nach einer Absage `X-VISITPLAN-STATE:cancelled` setzen statt löschen.
    `off` ist kein freier Termin. Lesezugang und Adresse freigegebener Kalender gegen die
    Testinstanz prüfen. Vor jeder Zusage den Eintrag neu lesen, die Beschreibung auswerten und
@@ -348,8 +362,8 @@ git checkout -b <kurzer-name>
 # in src/, tools/de.json, lib/, docs/ ändern
 node tools/build.js
 node tests/core.test.js && node tests/ui.smoke.js
-php -d zend.assertions=1 tests/planning_view.php
-php -l lib/Controller/*.php lib/Service/*.php && xmllint --noout appinfo/info.xml
+php -d zend.assertions=1 tests/planning_view.php && php -d zend.assertions=1 tests/slot_sync.php
+php -l lib/Controller/*.php lib/Service/*.php lib/Dav/*.php && xmllint --noout appinfo/info.xml
 # Version in appinfo/info.xml und beiden READMEs, Abschnitt in CHANGELOG.md
 git commit, dann main vorspulen und pushen
 ```

@@ -739,7 +739,7 @@
 
 	function defaultCfg() {
 		var tz = 'Europe/Berlin'; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch (e) { /* keep default */ }
-		return { settings: { country: 'DE', region: 'NW', tz: tz, cancelPrefix: 'ABSAGEN', offPrefix: C.DISPLAY.offPrefix, donePrefix: C.DISPLAY.donePrefix, offColor: C.DISPLAY.offColor, cancelColor: C.DISPLAY.cancelColor, doneColor: C.DISPLAY.doneColor, holidayOverrides: {}, closedDays: [] },
+		return { settings: { country: 'DE', region: 'NW', tz: tz, cancelPrefix: 'ABSAGEN', serverSync: true, offPrefix: C.DISPLAY.offPrefix, donePrefix: C.DISPLAY.donePrefix, offColor: C.DISPLAY.offColor, cancelColor: C.DISPLAY.cancelColor, doneColor: C.DISPLAY.doneColor, holidayOverrides: {}, closedDays: [] },
 			types: [{ id: rnd(4), code: 'KG', name: 'Krankengymnastik', color: '#98FB98', duration: 20, paid: true },
 				{ id: rnd(4), code: 'MT', name: 'Manuelle Therapie', color: '#FFDAB9', duration: 30, paid: true },
 				{ id: rnd(4), code: 'EB', name: 'Erstberatung', color: '#87CEFA', duration: 60, paid: false }],
@@ -2251,7 +2251,8 @@
 			field(tr('Country'), select([['DE', 'Deutschland'], ['AT', 'Österreich'], ['CH', 'Schweiz']], s.country, function (v) { s.country = v; s.holidayOverrides = {}; render(); })),
 			regions.length > 1 ? field(s.country === 'CH' ? tr('Canton') : tr('Federal state'), select(regions, s.region, function (v) { s.region = v; s.holidayOverrides = {}; render(); })) : null,
 			field(tr('Time zone'), input('text', s.tz, function (v) { try { C.tzOffsetMin(v, new Date()); s.tz = v; } catch (e) { note(tr('Unknown time zone.'), 'error'); render(); } })),
-			el('label', { class: 'vp-check' }, [input('checkbox', s.noteInTitle, function (v) { s.noteInTitle = v; }), tr('Show the remark in the title of booked slots')])]),
+			el('label', { class: 'vp-check' }, [input('checkbox', s.noteInTitle, function (v) { s.noteInTitle = v; }), tr('Show the remark in the title of booked slots')]),
+			el('label', { class: 'vp-check' }, [input('checkbox', s.serverSync !== false, function (v) { s.serverSync = v; }), tr('Update a slot at once when someone changes it in the Calendar app')])]),
 			el('h3', {}, tr('Slots that do not take place')),
 			el('p', { class: 'vp-hint' }, tr('These slots stay in the calendar. The word in front of the title and the colour show what happened.')),
 			el('table', { class: 'vp-table vp-states' }, [el('thead', {}, el('tr', {}, [tr('What happened'), tr('Word in front of the title'), tr('Colour'), tr('Looks like this')].map(function (h) { return el('th', {}, h); }))),

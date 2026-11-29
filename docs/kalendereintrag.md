@@ -69,8 +69,8 @@ Anmerkung:
 ```
 
 - Die Vorlage lässt sich direkt in der Kalender-App ausfüllen. Steht bei „Name“ oder „Vorname“ etwas, gilt der Termin als belegt; sind beide leer, gilt er als frei.
-- Beim nächsten Anzeigen der Termine in VisitPlan werden Titel, Zustand und die `X-VISITPLAN`-Felder aus der Beschreibung nachgezogen. **Die Beschreibung hat Vorrang vor den `X-VISITPLAN`-Feldern.**
-- **Name im Titel:** Wird bei einem freien Termin nur der Titel geändert, zum Beispiel auf „SELF: Erika Muster“, gilt der Termin ebenfalls als belegt. Das letzte Wort wird als Name gelesen, die Wörter davor als Vorname, Text nach einem Semikolon als Anmerkung. VisitPlan trägt die Angaben beim nächsten Schreiben in die Vorlage ein. Steht in der Vorlage ein Name, gilt die Vorlage. Dienste füllen immer die Vorlage aus.
+- **Abgleich beim Speichern (ab 0.5.18):** Wird ein Termin über CalDAV gespeichert, in der Kalender-App oder von einem Dienst, zieht der Server Titel, Zustand, Farbe und die `X-VISITPLAN`-Felder sofort aus der Beschreibung nach. Er ändert dabei nur diese Zeilen und nur Termine, die noch nicht vorbei sind. Ist der Abgleich in den Einstellungen ausgeschaltet, geschieht das wie bisher erst beim nächsten Anzeigen der Termine in VisitPlan. **Die Beschreibung hat Vorrang vor den `X-VISITPLAN`-Feldern.**
+- **Name im Titel:** Wird bei einem freien Termin nur der Titel geändert, zum Beispiel auf „SELF: Erika Muster“, gilt der Termin ebenfalls als belegt. Das letzte Wort wird als Name gelesen, die Wörter davor als Vorname, Text nach einem Semikolon als Anmerkung. Der Abgleich beim Speichern trägt die Angaben in die Vorlage ein, sonst VisitPlan beim nächsten Schreiben. Steht in der Vorlage ein Name, gilt die Vorlage. Dienste füllen immer die Vorlage aus.
 - „SMS-Erinnerung“ kennt `ja` und `nein`. Die App versendet selbst nichts; ein anderer Dienst liest das Feld.
 - Zeilen unter der Vorlage bleiben als Notiz erhalten.
 - Erkannt werden auch die Schreibweisen Nachname, Telefonnummer, E-Mail/Email, SMS Reminder sowie die englischen Bezeichnungen.
@@ -99,9 +99,10 @@ dem Kalender übernommen wird (zum Beispiel nach dem Ausfüllen der Vorlage). Da
 - **Belegen:** Am einfachsten die Vorlage in `DESCRIPTION` ausfüllen. Vollständig: zusätzlich `X-VISITPLAN-STATE:booked`, die Personenfelder und `SUMMARY` auf „Kürzel: Vorname Name“ setzen. Mit `If-Match` und dem gelesenen ETag schreiben, damit kein Termin doppelt belegt wird.
 - **Freigeben:** Name und Vorname in der Vorlage leeren. Vollständig: zusätzlich `X-VISITPLAN-STATE:free` setzen, Personenfelder entfernen, `SUMMARY` auf das Kürzel setzen.
 - **Reservieren:** Wie Belegen, mit dem Namen in der Vorlage und der Anmerkung in der festen Form `Reserviert bis TT.MM.JJJJ HH:MM` (Ortszeit der Praxis). Für VisitPlan ist der Termin damit belegt. Der Dienst, der reserviert hat, gibt eine abgelaufene Reservierung selbst wieder frei; VisitPlan gibt nichts von selbst frei, kennzeichnet abgelaufene Reservierungen in der Terminliste aber mit „Reservierung abgelaufen“.
-- **SMS-Erinnerung:** Dienste lesen die Zeile „SMS-Erinnerung“ in der Vorlage, nicht `X-VISITPLAN-SMS`. Das versteckte Feld zieht erst nach, wenn VisitPlan den Eintrag das nächste Mal schreibt.
+- **SMS-Erinnerung:** Dienste lesen die Zeile „SMS-Erinnerung“ in der Vorlage, nicht `X-VISITPLAN-SMS`. Das versteckte Feld zieht beim Abgleich beim Speichern nach, sonst erst, wenn VisitPlan den Eintrag das nächste Mal schreibt.
 - **Absagen:** Einträge mit `X-VISITPLAN-STATE:cancel` lesen, absagen und danach `X-VISITPLAN-STATE:cancelled` setzen. Der Eintrag wird nicht gelöscht; VisitPlan zieht Titel und Farbe beim nächsten Schreiben nach. Der Dienst kann an `X-VISITPLAN-REASON` anhängen, wann und wie abgesagt wurde. Löscht ein Dienst den Eintrag dennoch, kommt VisitPlan damit zurecht; nachvollziehbar ist die Absage dann aber nicht mehr.
 - **Nicht buchen:** Nur `free` ist buchbar. Einträge mit `off` sind keine freien Termine.
+- **Nach dem Speichern:** Hat der Abgleich den Eintrag angepasst, enthält die Antwort des Servers keinen ETag. Vor der nächsten Änderung den Eintrag neu lesen und mit dem neuen ETag schreiben.
 
 ## Ganztägige Einträge
 

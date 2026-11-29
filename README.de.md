@@ -12,7 +12,7 @@ Nextcloud, wer einen Kalender sehen oder ändern darf.
 
 ## Stand
 
-Version 0.5.17 ist eine Testversion. Die Planungslogik und der komplette Ablauf der Oberfläche
+Version 0.5.18 ist eine Testversion. Die Planungslogik und der komplette Ablauf der Oberfläche
 sind durch automatische Tests gegen einen Kalender im Speicher abgedeckt. In einer echten
 Nextcloud wurde die App bisher nur kurz ausprobiert. Bitte melden Sie Auffälligkeiten in der
 [Fehlerliste](https://github.com/QCG5OLF5ZU9L2W/visitplan/issues).
@@ -83,6 +83,10 @@ Buchungsagenten, Absagedienste und HR-Systeme arbeiten über die CalDAV-Schnitts
 Nextcloud direkt auf den Kalendereinträgen. Den Aufbau eines Eintrags beschreibt
 [docs/kalendereintrag.md](docs/kalendereintrag.md).
 
+Wird ein Termin gespeichert, in der Kalender-App oder von einem Dienst, übernimmt der Server
+die Angaben aus der Vorlage in der Beschreibung sofort. Ein von Hand ausgefüllter Termin
+erscheint damit nicht mehr als frei. Das lässt sich in den Einstellungen abschalten.
+
 Die Planungsdaten, die ein Dienst dafür braucht (Behandler mit ihren Kalendern, Terminarten,
 Standort-Einstellungen, Abwesenheiten), lassen sich über einen nur lesenden Endpunkt mit
 App-Passwort abrufen: [docs/planungsdaten.md](docs/planungsdaten.md).
@@ -106,12 +110,13 @@ App-Passwort abrufen: [docs/planungsdaten.md](docs/planungsdaten.md).
 ```bash
 node tests/core.test.js   # Planungslogik
 node tests/ui.smoke.js    # ganze Oberfläche gegen einen Kalender im Speicher
+php tests/slot_sync.php   # Abgleich beim Speichern, dieselben Fälle wie tests/core.test.js
 node tools/build.js       # js/visitplan.js und l10n/ aus src/ neu erzeugen
 ```
 
 | Pfad | Inhalt |
 | --- | --- |
-| `appinfo/`, `lib/`, `templates/` | Nextcloud-Gerüst: Seite, Speicher für Planungsdaten und Protokoll |
+| `appinfo/`, `lib/`, `templates/` | Nextcloud-Gerüst: Seite, Speicher für Planungsdaten und Protokoll, Abgleich beim Speichern (`lib/Dav/`, `lib/Service/SlotSync.php`) |
 | `src/core.js` | Feiertage, Zeitzonen, Terminerzeugung, Kalendereintrag |
 | `src/dav.js` | CalDAV-Zugriff |
 | `src/ui.js` | Oberfläche |

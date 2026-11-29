@@ -301,6 +301,7 @@
 "The palette holds pastel colours that the Calendar app shows exactly as chosen. A colour of your own is shown there as the nearest named colour.": "Die Palette enthält Pastellfarben, die die Kalender-App genau so anzeigt. Eine eigene Farbe erscheint dort als die nächstliegende benannte Farbe.",
 "The Calendar app only knows named colours. These types get the same colour there: {codes}. Choose colours from the palette to keep them apart.": "Die Kalender-App kennt nur benannte Farben. Diese Terminarten erhalten dort dieselbe Farbe: {codes}. Wählen Sie Farben aus der Palette, damit sie unterscheidbar bleiben.",
 "Show the remark in the title of booked slots": "Anmerkung im Titel belegter Termine anzeigen",
+"Update a slot at once when someone changes it in the Calendar app": "Termin sofort anpassen, wenn jemand ihn in der Kalender-App ändert",
 "Reduced staffing": "Reduzierte Besetzung",
 "Steel": "Stahlblau",
 "Blush": "Zartrosa",

@@ -22,6 +22,7 @@ share it with them in the Calendar app with write access.
 - **Time zone:** the time zone of the practice. Slots are stored in UTC and shown correctly across daylight saving changes.
 - **Title prefix for slots to be cancelled:** the word put in front of the title, for example ABSAGEN.
 - **Show the remark in the title:** adds the remark of a booked slot behind the name.
+- **Update a slot at once when someone changes it in the Calendar app:** when someone types a name into the template in the Calendar app, the slot counts as booked at once, for booking services too. Switched off, this happens only when the slots are shown in VisitPlan. Default: on.
 - **Public holidays:** ticked days are left out when rolling out. Switch single days on or off; the choice applies to every year.
 - **Bridge days:** single working days between a holiday and the weekend. Tick the ones on which you close.
 - **Other closed days:** add any other day on which nobody works.

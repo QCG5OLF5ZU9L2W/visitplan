@@ -261,6 +261,22 @@ ok('import of old entries by rules', () => {
 	assert.ok(!C.importEntry(ev(at.concat(['SUMMARY:KVMuster'])), 'Europe/Berlin', kv, 'AKUT').matched);
 	assert.deepEqual(C.personFromText('  von der Heide ,  Eva '), { person: 'von der Heide', firstName: 'Eva' });
 });
+ok('save-time sync: same rules as lib/Service/SlotSync.php (tests/sync_cases.json)', () => {
+	const data = require('./sync_cases.json'), st = data.settings;
+	C.setOptions({ zone: st.tz });
+	data.cases.filter(c => !c.phpOnly).forEach(c => {
+		const o = C.eventToObj(C.parseIcs(c.ics.join('\r\n') + '\r\n')[0], st.tz, st.cancelPrefix), e = c.expect;
+		assert.equal(o.state, e.state, c.name + ': state');
+		['person', 'firstName', 'note', 'phone', 'sms'].forEach(k => assert.deepEqual(o[k], e[k], c.name + ': ' + k));
+		if ('reason' in e) { assert.equal(o.reason, e.reason, c.name + ': reason'); }
+		if (c.unchanged) { return; }
+		assert.equal(C.summaryFor(o, st.cancelPrefix), e.summary, c.name + ': title');
+		const ics = C.buildIcs(o, st.cancelPrefix);
+		assert.equal((/\r\nCOLOR:([^\r]*)/.exec(ics) || [])[1], e.color, c.name + ': colour');
+		assert.equal(/\r\nTRANSP:/.test(ics), e.transp, c.name + ': blocks time');
+	});
+	C.setOptions({});
+});
 // CalDAV client: a delete that meets an entry that is gone already has done its job
 require('../src/dav.js');
 (async () => {

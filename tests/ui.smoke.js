@@ -457,5 +457,10 @@ const count = (f) => slotsIn().filter(f).length;
 	assert.equal(JSON.parse(stored.payload).types[0].color, '#F0E68C', 'the colour is saved first'); assert.ok(ofT0().every(o => o.colorHex === '#F0E68C'), 'all future slots of the type, the booked one too'); assert.ok(ofT0().some(o => o.state === 'booked' && o.person === 'Farbe'), 'the booking is untouched');
 	assert.ok(Object.values(events).some(e => /COLOR:khaki\r\n/.test(e.ics))); assert.equal(logEntries[0].action, 'recolor');
 	await click('Log'); await click('Undo', 0); noError(); assert.deepEqual(ofT0().map(o => o.colorHex), colBefore, 'recolouring undone, the booked slot included');
+	// ----- 0.5.18: switch for the save-time sync on the server, on unless switched off -----
+	await click('Settings'); const syncBox = () => all(n => n.tagName === 'label' && n.textContent.includes('Update a slot at once'))[0].children.find(c => c.tagName === 'input');
+	assert.equal(syncBox().checked, true, 'the sync is on by default'); await setVal(syncBox(), false); await click('Save', 0); noError();
+	assert.equal(JSON.parse(stored.payload).settings.serverSync, false, 'switching it off is stored for the server');
+	await setVal(syncBox(), true); await click('Save', 0); noError(); assert.equal(JSON.parse(stored.payload).settings.serverSync, true);
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message); process.exit(1); });

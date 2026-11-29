@@ -22,6 +22,7 @@ Kalender planen können, geben Sie ihn in der Kalender-App mit Schreibrecht für
 - **Zeitzone:** die Zeitzone der Praxis. Termine werden in UTC gespeichert und über die Zeitumstellung hinweg richtig angezeigt.
 - **Titelzusatz für abzusagende Termine:** das Wort, das vor den Titel gesetzt wird, zum Beispiel ABSAGEN.
 - **Anmerkung im Titel anzeigen:** hängt die Anmerkung eines belegten Termins hinter den Namen.
+- **Termin sofort anpassen, wenn jemand ihn in der Kalender-App ändert:** Trägt jemand in der Kalender-App einen Namen in die Vorlage ein, gilt der Termin sofort als belegt, auch für Buchungsdienste. Ausgeschaltet geschieht das erst, wenn die Termine in VisitPlan angezeigt werden. Standard: eingeschaltet.
 - **Feiertage:** Angehakte Tage werden beim Ausrollen ausgespart. Einzelne Tage lassen sich zu- oder abschalten; die Auswahl gilt für jedes Jahr.
 - **Brückentage:** einzelne Werktage zwischen Feiertag und Wochenende. Haken Sie die an, an denen Sie schließen.
 - **Weitere Schließtage:** jeder andere Tag, an dem niemand arbeitet.

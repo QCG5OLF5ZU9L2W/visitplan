@@ -20,11 +20,12 @@ node tests/core.test.js   # planning logic
 node tests/ui.smoke.js    # whole interface against an in-memory calendar and a minimal fake DOM
 node tools/build.js       # writes js/visitplan.js and l10n/ from src/ and tools/de.json
 php -d zend.assertions=1 tests/planning_view.php   # what other services may read
-php -l lib/Controller/*.php lib/Service/*.php
+php -d zend.assertions=1 tests/slot_sync.php       # sync of slots on save
+php -l lib/Controller/*.php lib/Service/*.php lib/Dav/*.php
 xmllint --noout appinfo/info.xml
 ```
 
-Run the build and all three test files before every commit. All of them must pass.
+Run the build and all four test files before every commit. All of them must pass.
 
 `tests/browser/` holds optional checks with a real mouse in Chrome. They need Playwright, which
 is not a dependency of the app; run them when you touch dragging in `src/ui.js`.
@@ -51,10 +52,9 @@ is not a dependency of the app; run them when you touch dragging in `src/ui.js`.
 3. **Calendar access is CalDAV with the user's own session.** The only endpoint for services is
    the read-only planning data (`PlanningController`). Do not add server-side calendar
    access. Nextcloud alone decides who may see or change a calendar; the app has no roles.
-   One exception has been decided but not built yet: a Sabre DAV plugin that, while a user
-   saves a slot, derives the `X-VISITPLAN-…` fields from the description in the same write.
-   It never reads or writes calendars on its own. See "Abgleich beim Speichern" in
-   `HANDOVER.md`; build it only when the user says so.
+   One exception, built in 0.5.18: the Sabre DAV plugin `lib/Dav/SlotSyncPlugin.php`. While a
+   user saves a slot, it derives the `X-VISITPLAN-…` fields from the description in the same
+   write (`lib/Service/SlotSync.php`). It never reads or writes calendars on its own.
    Also decided, not built: everyone may edit planning data, but rolling out to the calendar
    will need a TOTP code checked on the server. See "Ausrollen mit TOTP" in `HANDOVER.md`.
 4. **The past is never removed or replaced.** Every path that deletes or replaces entries goes
@@ -69,6 +69,8 @@ is not a dependency of the app; run them when you touch dragging in `src/ui.js`.
    - let `eventToObj` mark outdated entries as `dirty` so they are rewritten when slots are shown,
    - update `docs/calendar-entry.md` and `docs/kalendereintrag.md`,
    - keep every line VisitPlan does not own (`extra` from `parseIcs`) when an entry is rewritten.
+   `lib/Service/SlotSync.php` applies the rules of `eventToObj` on the server. Change both
+   together and add a case to `tests/sync_cases.json`, which both test files read.
    The same holds for `lib/Service/PlanningView.php`, the read-only planning data for services:
    add fields, never rename or remove one without raising `VERSION`, never add patterns or
    absence labels, and update `docs/planning-data.md` and `docs/planungsdaten.md`.
@@ -100,7 +102,8 @@ is not a dependency of the app; run them when you touch dragging in `src/ui.js`.
 The tests run against a fake calendar. They do not show that something works in a real
 Nextcloud: how the Calendar app renders colours and time zones, whether it keeps custom
 properties on edit, how the CalDAV server expands repeating entries, how Nextcloud's own styles
-affect the interface. Say so when you report a change, and do not describe such behaviour as verified.
+affect the interface, whether Nextcloud loads the DAV plugin and how clients react when it changes
+an entry on save. Say so when you report a change, and do not describe such behaviour as verified.
 
 ## Where to look
 

@@ -12,7 +12,7 @@ see or change a calendar.
 
 ## Status
 
-Version 0.5.17 is a test version. The planning logic and the complete flow of the interface
+Version 0.5.18 is a test version. The planning logic and the complete flow of the interface
 are covered by automated tests against an in-memory calendar. In a real Nextcloud the app has
 only been tried briefly so far. Please report what you find in the
 [issue tracker](https://github.com/QCG5OLF5ZU9L2W/visitplan/issues).
@@ -82,6 +82,10 @@ Booking agents, cancellation services and HR systems work directly on the calend
 through Nextcloud's CalDAV interface. The layout of an entry is described in
 [docs/calendar-entry.md](docs/calendar-entry.md).
 
+When a slot is saved, in the Calendar app or by a service, the server takes over the details
+from the template in the description at once, so that a slot filled in by hand no longer
+shows as free. This can be switched off in the settings.
+
 The planning data a service needs for that (practitioners with their calendars, appointment
 types, location settings, absences) can be read through a read-only endpoint with an app
 password: [docs/planning-data.md](docs/planning-data.md).
@@ -105,12 +109,13 @@ password: [docs/planning-data.md](docs/planning-data.md).
 ```bash
 node tests/core.test.js   # planning logic
 node tests/ui.smoke.js    # whole interface against an in-memory calendar
+php tests/slot_sync.php   # sync of slots on save, same cases as tests/core.test.js
 node tools/build.js       # rebuild js/visitplan.js and l10n/ from src/
 ```
 
 | Path | Content |
 | --- | --- |
-| `appinfo/`, `lib/`, `templates/` | Nextcloud skeleton: page, storage for planning data and log |
+| `appinfo/`, `lib/`, `templates/` | Nextcloud skeleton: page, storage for planning data and log, sync of slots on save (`lib/Dav/`, `lib/Service/SlotSync.php`) |
 | `src/core.js` | holidays, time zones, slot planning, calendar entry |
 | `src/dav.js` | CalDAV access |
 | `src/ui.js` | interface |
