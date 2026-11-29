@@ -359,6 +359,20 @@ OC.L10N.register(
  "{n} changes are not rolled out yet.": "{n} Änderungen sind noch nicht ausgerollt.",
  "Discard changes": "Änderungen verwerfen",
  "Roll out changes": "Änderungen ausrollen",
- "Write {n} changes to the calendar?": "{n} Änderungen in den Kalender schreiben?"
+ "Write {n} changes to the calendar?": "{n} Änderungen in den Kalender schreiben?",
+ "This pattern has no blocks. If the calendar already holds slots, switch to \"Calendar week\" and take a week over as the pattern.": "Dieses Muster hat keine Blöcke. Stehen im Kalender schon Termine, wechseln Sie zu „Kalenderwoche“ und übernehmen Sie eine Woche als Muster.",
+ "Take this week over as the pattern": "Diese Woche als Muster übernehmen",
+ "There are no slots in this week to take over.": "In dieser Woche gibt es keine Termine zum Übernehmen.",
+ "Replace the {old} blocks of the pattern \"{name}\" with the {n} blocks of this week? The pattern is saved; the calendar is not changed.": "Die {old} Blöcke des Musters „{name}“ durch die {n} Blöcke dieser Woche ersetzen? Das Muster wird gespeichert; der Kalender wird nicht geändert.",
+ "The pattern now has the {n} blocks of the week from {date}.": "Das Muster hat jetzt die {n} Blöcke der Woche vom {date}.",
+ "{n} slots have a type that no longer exists and were left out.": "{n} Termine haben eine Terminart, die es nicht mehr gibt, und wurden ausgelassen.",
+ "{n} slots of {name} in this week": "{n} Termine von {name} in dieser Woche",
+ "No slots in this week.": "In dieser Woche gibt es keine Termine.",
+ "Go to the next week with slots": "Zur nächsten Woche mit Terminen",
+ "No slots were found for {name} in the two years after this week.": "Für {name} wurden in den zwei Jahren nach dieser Woche keine Termine gefunden.",
+ "Drag across several slots, so that their time adds up.": "Ziehen Sie über mehrere Termine, damit ihre Zeit zusammen ausreicht.",
+ "Drop the type on the slots that are to change.": "Lassen Sie die Terminart auf den Terminen los, die sich ändern sollen.",
+ "Click to choose, or drag onto slots to change their type": "Klicken zum Auswählen oder auf Termine ziehen, um ihre Terminart zu ändern",
+ "You can also drag a type from the row above onto slots.": "Sie können eine Terminart auch aus der Zeile darüber auf Termine ziehen."
 },
 "nplurals=2; plural=(n != 1);");

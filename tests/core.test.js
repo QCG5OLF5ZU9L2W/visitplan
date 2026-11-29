@@ -234,4 +234,11 @@ ok('dropped and cancelled slots', () => {
 	const own = C.buildIcs(Object.assign({}, base, { state: 'off' }), 'ABSAGEN'); assert.ok(/SUMMARY:F\u00C4LLT AUS \u00B7 GYN/.test(own)); assert.ok(/COLOR:silver/.test(own));
 	C.setOptions({ zone: 'Europe/Berlin' });
 });
+ok('pattern from the slots of a week', () => {
+	const types = [{ id: 'g', code: 'GYN' }, { id: 's', code: 'SELF' }];
+	const slot = (date, a, b, c) => ({ date, startMin: a, endMin: b, typeCode: c });
+	const res = C.blocksFromSlots([slot('2027-01-06', 495, 510, 'GYN'), slot('2027-01-06', 480, 495, 'GYN'), slot('2027-01-06', 510, 535, 'SELF'), slot('2027-01-06', 560, 585, 'SELF'), slot('2027-01-04', 480, 495, 'GYN'), slot('2027-01-04', 600, 615, 'ALT')], types);
+	assert.deepEqual(res.blocks, [{ weekday: 1, start: '08:00', end: '08:15', typeId: 'g' }, { weekday: 3, start: '08:00', end: '08:30', typeId: 'g' }, { weekday: 3, start: '08:30', end: '08:55', typeId: 's' }, { weekday: 3, start: '09:20', end: '09:45', typeId: 's' }]);
+	assert.equal(res.unknown, 1); assert.deepEqual(C.blocksFromSlots([], types), { blocks: [], unknown: 0 });
+});
 console.log(n + ' tests passed');

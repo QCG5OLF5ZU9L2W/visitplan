@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.9
+
+### Added
+- "Take this week over as the pattern": reads the slots of a calendar week and stores them as the blocks of the pattern, so that the pattern follows what is in the calendar
+- "Go to the next week with slots" in a calendar week without slots
+- A type can be dragged from the row above the calendar week onto slots to change their type
+
+### Fixed
+- A roll out now stores the pattern first. Before, a pattern that was rolled out into an existing calendar without "Save pattern" was lost on reload and showed up empty
+
 ## 0.5.8
 
 ### Added

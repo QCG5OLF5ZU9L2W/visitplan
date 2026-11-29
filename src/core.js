@@ -197,6 +197,19 @@
 		runs.forEach(function (run) { for (var t = run.start; t + duration <= run.end; t += duration) { out.push({ date: run.date, startMin: t, endMin: t + duration }); } });
 		return out;
 	}
+	/**
+	 * The weekly pattern the slots of one week stand for: adjoining slots of the same type on a day become one block.
+	 * slots: [{ date, startMin, endMin, typeCode }], types: [{ id, code }]. Returns { blocks: [{ weekday, start, end, typeId }], unknown }.
+	 */
+	function blocksFromSlots(slots, types) {
+		var out = [], unknown = 0, cur = null;
+		slots.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.startMin - b.startMin; }).forEach(function (s) {
+			var t = types.filter(function (x) { return x.code === s.typeCode; })[0]; if (!t) { unknown++; cur = null; return; }
+			if (cur && cur.date === s.date && cur.typeId === t.id && cur.endMin === s.startMin) { cur.endMin = s.endMin; return; }
+			cur = { date: s.date, typeId: t.id, startMin: s.startMin, endMin: s.endMin }; out.push(cur);
+		});
+		return { blocks: out.map(function (b) { return { weekday: weekday(b.date), start: fromMin(b.startMin), end: fromMin(b.endMin), typeId: b.typeId }; }), unknown: unknown };
+	}
 	function mondayOf(s) { return addDays(s, 1 - weekday(s)); }
 	function cycleLength(pattern) { return Math.max(1, Math.min(4, parseInt(pattern.cycle, 10) || 1)); }
 	/**
@@ -518,5 +531,5 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, DISPLAY: DISPLAY };
+		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, DISPLAY: DISPLAY };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -381,5 +381,17 @@ const count = (f) => slotsIn().filter(f).length;
 	assert.deepEqual(day2.map(o => o.startMin + ' ' + o.typeCode), day0.map(o => o.startMin + ' ' + o.typeCode), 'roll out undone');
 	// discarding leaves the calendar alone
 	await click('Weekly pattern'); await click('Move and add'); await dragSlot(dayOf(wkDate).slice(-1)[0].uid, 15); assert.ok(byId('vp-pending')); const w1 = writes; await click('Discard changes'); assert.ok(!byId('vp-pending')); assert.equal(writes, w1);
+	// ----- 0.5.9: the calendar is the truth; a pattern can be read back from a real week -----
+	const wkMon = C.mondayOf(wkDate), wkSun = C.addDays(wkMon, 6), wkSlots = Object.keys(events).map(objOf).filter(o => o && o.kind === 'slot' && o.practId === p1id && o.date >= wkMon && o.date <= wkSun);
+	const patOf = () => JSON.parse(stored.payload).patterns.find(x => x.practitionerId === p1id && x.id === VP.ui.state().plan.patternId);
+	const w2 = writes; await click('Take this week over as the pattern'); noError();
+	assert.equal(writes, w2, 'the calendar is not touched'); assert.ok(noteText().includes('The pattern now has the'), noteText()); assert.ok(!byId('vp-empty-pattern'));
+	const taken = patOf().blocks.filter(b => (+b.week || 1) === VP.ui.state().plan.week); assert.ok(taken.length > 0, 'pattern stored with blocks');
+	const minutes = taken.reduce((n, b) => n + C.toMin(b.end) - C.toMin(b.start), 0); assert.equal(minutes, wkSlots.reduce((n, o) => n + o.endMin - o.startMin, 0), 'the blocks cover exactly the slots of the week');
+	assert.ok(taken.every(b => JSON.parse(stored.payload).types.some(t => t.id === b.typeId) && b.weekday >= 1 && b.weekday <= 7));
+	// an empty week offers the way to the first week that has slots
+	await click('Calendar week'); await setVal(byId('vp-week-date'), '2027-01-04'); await flush(); assert.ok(rootEl.textContent.includes('No slots in this week.'));
+	const firstDate = Object.keys(events).map(objOf).filter(o => o && o.kind === 'slot' && o.practId === p1id && o.date >= '2027-01-04').map(o => o.date).sort()[0];
+	await click('Go to the next week with slots'); noError(); await flush(); assert.equal(VP.ui.state().plan.weekStart, C.mondayOf(firstDate)); assert.ok(!rootEl.textContent.includes('No slots in this week.'));
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message); process.exit(1); });
