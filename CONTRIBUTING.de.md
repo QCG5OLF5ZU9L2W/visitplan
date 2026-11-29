@@ -22,6 +22,10 @@ Sie vorher bitte Namen und Kontaktdaten echter Personen aus Bildschirmfotos und 
   Kalenderzugriff ergänzen, der die Rechte von Nextcloud umgeht.
 - Vergangene Einträge werden nie entfernt oder ersetzt. Neue Funktionen, die Einträge löschen oder ersetzen, müssen diese Regel einhalten.
 
+## Arbeiten mit KI-Agenten
+
+[AGENTS.md](AGENTS.md) enthält die Regeln für KI-Agenten, die am Code arbeiten. Sie gelten ebenso für Menschen. Die Datei ist englisch, weil Agenten sie so am zuverlässigsten lesen.
+
 ## Übersetzungen
 
 Kopieren Sie `tools/de.json`, übersetzen Sie die Werte und erweitern Sie `tools/build.js` so, dass die neue Sprache geschrieben wird.

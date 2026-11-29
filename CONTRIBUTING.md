@@ -22,6 +22,10 @@ people from screenshots and calendar entries first.
   calendar access that bypasses Nextcloud's rights.
 - Past entries are never removed or replaced. New features that delete or replace entries have to keep that rule.
 
+## Working with AI agents
+
+[AGENTS.md](AGENTS.md) holds the rules for AI agents working on the code. They apply to people as well.
+
 ## Translations
 
 Copy `tools/de.json`, translate the values, and extend `tools/build.js` to write the new language.
