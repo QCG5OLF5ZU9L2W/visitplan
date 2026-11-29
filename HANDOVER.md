@@ -166,29 +166,59 @@ John oder johm. Das gilt für VisitPlan und für beide Dienste.
 - Der Kalendereintrag ist eine Schnittstelle: `docs/kalendereintrag.md` und
   `docs/calendar-entry.md` erst mit dem Bau anpassen, John und johm gleichzeitig.
 
-## Warteliste (Idee, zu beschreiben, Stand 29.11.2026)
+## Warteliste (Vorschlag, Stand 29.11.2026)
 
-Noch nicht entschieden und nicht gebaut. Vom Auftraggeber als gute Idee angenommen; erst
-beschreiben.
+Noch nicht entschieden und nicht gebaut. Vom Auftraggeber als Vorschlag aufgenommen; wird
+hier weiter gepflegt, bis die offenen Fragen geklärt sind.
 
-**Zweck.** Wird ein Termin frei, rückt jemand nach, der auf einen früheren Termin wartet.
+**Zweck.** Sagt ein Patient ab, rückt jemand nach, der auf einen früheren Termin wartet.
 
-**Vorschlag zum Besprechen.**
-- Ein Wartelisten-Eintrag ist ein ganztägiger Eintrag im Jahreskalender des Behandlers mit
-  `X-VISITPLAN-KIND:wait`. Er liegt damit dort, wo das Löschen nach Jahrgängen greift, und nicht
-  in den Planungsdaten, die alle Dienste lesen und die keine Personendaten enthalten.
-- Inhalt: dieselbe Vorlage wie beim Termin (Name, Vorname, E-Mail, Telefon, Anmerkung), dazu
-  Terminart, frühestes und spätestes gewünschtes Datum, eingetragen am.
-- Wird ein passender Termin frei (Freigabe oder Absage), zeigt VisitPlan die Wartenden in der
-  Reihenfolge des Eintrags. John kann über johm anbieten und den Termin dafür mit
-  „Reserviert bis …“ festhalten. Nach der Buchung wird der Wartelisten-Eintrag erledigt.
+**Ablage.**
+- Je Behandler und Jahr ein eigener Kalender „Warteliste …“. Er lässt sich in der Kalender-App
+  ausblenden und wird mit dem Jahrgang gelöscht (siehe „Löschen nach Jahrgängen“ unter
+  „Was gilt“). Keine Personendaten in den Planungsdaten.
+- Ein Wartender ist ein Eintrag mit `X-VISITPLAN-KIND:wait`. In der Beschreibung dieselbe
+  Vorlage wie beim Termin (Name, Vorname, E-Mail, Telefon, Anmerkung), dazu Terminart,
+  gewünschter Zeitraum (frühestens, spätestens), eingetragen am, auf Wunsch „dringend“.
+- Zustände: `wait` wartet, `offered` Angebot läuft (mit UID des Termins), `done` gebucht,
+  `withdrawn` will nicht mehr. Erledigte Einträge bleiben bis zum Löschen des Jahrgangs stehen.
+- Eintragen: der Empfang in VisitPlan oder John, wenn jemand per Mail nach einem früheren
+  Termin fragt. Geschrieben wird wie bei Terminen mit `If-Match`.
+
+**Auslöser.**
+- Nur ein belegter Termin, der wieder frei wird (Absage durch den Patienten), und neu
+  ausgerollte Termine.
+- `off` und `cancel` (Urlaub, weniger Personal) lösen nichts aus; sie sind nicht frei.
+- VisitPlan läuft nur im Browser und bemerkt nichts von selbst. John fragt den Kalender
+  regelmäßig nach Änderungen ab (CalDAV liefert die Änderungen seit der letzten Abfrage).
+
+**Angebot.**
+1. John wählt den ersten passenden Wartenden: Terminart stimmt, Termin liegt im Wunschzeitraum;
+   „dringend“ zuerst, sonst wer am längsten wartet.
+2. John hält den Termin mit „Reserviert bis …“ fest (siehe `docs/kalendereintrag.md`) und setzt
+   den Wartelisten-Eintrag auf `offered`, beides mit `If-Match`.
+3. johm schickt das Angebot. Ja: buchen, Eintrag `done`. Nein oder Frist abgelaufen: Termin
+   freigeben, nächster Wartender.
+4. Ein Termin wird immer nur einem Wartenden zur Zeit angeboten, sonst wird er doppelt
+   versprochen.
+
+**Fristen (Vorschlag).**
+- Mehr als 3 Tage bis zum Termin: 24 Stunden zum Antworten.
+- 1 bis 3 Tage: 4 Stunden.
+- Unter 24 Stunden: kein Angebot per Mail; VisitPlan zeigt am Termin „Nachrücker anrufen“.
+
+**In VisitPlan.**
+- Liste der Wartenden je Terminart, mit Eintragen, Ändern und „dringend“.
+- Am frei gewordenen Termin der Hinweis „3 Wartende passen“ und ein Knopf zum Anbieten.
 
 **Offen.**
-- Bietet John von sich aus an, oder nur der Empfang?
-- Reihenfolge nur nach Datum, oder mit Dringlichkeit?
-- Wie lange gilt ein Angebot, und wer rückt danach nach?
-- Erledigt: löschen oder als erledigt stehen lassen?
-- Warteliste je Behandler oder je Terminart über alle Behandler?
+1. Bietet John von sich aus an oder erst nach Freigabe durch den Empfang?
+2. Warteliste je Behandler oder je Terminart über alle Behandler?
+3. Passen die Fristen?
+4. Braucht es eine ausdrückliche Einwilligung, dass Termine per Mail angeboten werden dürfen?
+
+Wenn gebaut wird: `docs/kalendereintrag.md` und `docs/calendar-entry.md` um den Eintrag
+`wait` ergänzen; John und johm gleichzeitig umstellen.
 
 ## Erschienen (Idee, zu beschreiben, Stand 29.11.2026)
 
@@ -287,8 +317,8 @@ Nach Dringlichkeit, das Wichtigste zuerst.
     eine Sperre über Prüfen und Schreiben (Nextclouds Locking). Kein Kalenderzugriff, kein
     Konflikt mit Regel 3. Niedrige Dringlichkeit; vom Auftraggeber am 29.11.2026 angenommen.
 12. **Wer hat gebucht** festhalten, für VisitPlan, John und johm. Siehe „Wer hat gebucht“.
-13. **Warteliste und Erschienen** fertig beschreiben, dann entscheiden. Siehe die beiden
-    Abschnitte.
+13. **Warteliste:** offene Fragen klären, dann entscheiden. **Erschienen:** fertig
+    beschreiben. Siehe die beiden Abschnitte.
 14. **Anbindung an die Praxisverwaltung (PVS).** Patienten stehen als freier Text im Termin;
     Doppelungen und Tippfehler sind möglich, John erkennt Bestandspatienten nicht. Vom
     Auftraggeber als richtig, aber komplex eingestuft. Noch kein Plan.
