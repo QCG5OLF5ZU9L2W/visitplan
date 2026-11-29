@@ -1,6 +1,7 @@
 # AGENTS.md
 
 Instructions for AI agents working in this repository. People start with [README.md](README.md).
+Where the project stands, what the user has decided and what is open: [HANDOVER.md](HANDOVER.md) (German).
 
 ## What this is
 
@@ -24,6 +25,9 @@ xmllint --noout appinfo/info.xml
 ```
 
 Run the build and all three test files before every commit. All of them must pass.
+
+`tests/browser/` holds optional checks with a real mouse in Chrome. They need Playwright, which
+is not a dependency of the app; run them when you touch dragging in `src/ui.js`.
 
 ## Layout
 
@@ -101,5 +105,6 @@ affect the interface. Say so when you report a change, and do not describe such 
 - Time zones: `zoneRule` decides whether a zone can be written with a `VTIMEZONE`; other zones
   fall back to UTC.
 - Alternating weeks: `cycleWeek` counts from a start week, not from even and odd calendar weeks.
-- Open requirements and decisions taken with the user are tracked outside this repository; ask
-  before changing behaviour that looks deliberate.
+- Open requirements and decisions taken with the user are listed in `HANDOVER.md`; the full
+  specification is kept outside this repository. Ask before changing behaviour that looks deliberate.
+  Update `HANDOVER.md` when a decision is taken or an open point is closed.
