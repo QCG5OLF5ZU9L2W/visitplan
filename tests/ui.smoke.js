@@ -434,5 +434,15 @@ const count = (f) => slotsIn().filter(f).length;
 	await click('Show preview'); noError(); assert.ok(rootEl.textContent.includes('0entries will be imported')); assert.ok(rootEl.textContent.includes('4were imported before'));
 	// the import can be taken back whole, booked slots included
 	await click('Log'); await click('Undo', 0); noError(); assert.equal(day28().length, 0, 'import undone');
+	// ----- 0.5.14: entries without a rule get a tick and their own target -----
+	oldEv('o7', 'Ferien - nichts eintragen', '1300', '1400'); await click('Import'); await click('Show preview'); noError();
+	assert.ok(rootEl.textContent.includes('5entries will be imported')); assert.ok(rootEl.textContent.includes('Without a fitting rule (2)'));
+	await setVal(all(n => n.attrs['data-imp-as'] === 'o3')[0], 'note'); await setVal(all(n => n.attrs['data-imp-on'] === 'o7')[0], false);
+	await click('Import now'); noError(); assert.ok(noteText().includes('4 entries were imported'), noteText());
+	assert.deepEqual(day28().map(o => C.fromMin(o.startMin) + ' ' + o.typeCode), ['09:00 ' + tps[0].code, '10:00 ' + tps[1].code, '12:00 ' + tps[0].code], 'no slot for the note and none for the unticked entry');
+	const noteEv = Object.keys(events).filter(h => !h.startsWith(oldCal)).map(h => events[h].ics).filter(x => /X-VISITPLAN-KIND:note/.test(x)); assert.equal(noteEv.length, 1); assert.ok(/SUMMARY:Holle\r\n/.test(noteEv[0])); assert.ok(/DTSTART;TZID=Europe\/Berlin:20280306T110000/.test(noteEv[0]));
+	// the note counts as imported; the unticked entry is offered again
+	await click('Show preview'); noError(); assert.ok(rootEl.textContent.includes('4were imported before')); assert.ok(rootEl.textContent.includes('1entries will be imported'));
+	await click('Log'); await click('Undo', 0); noError(); assert.equal(day28().length, 0); assert.equal(Object.values(events).filter(e => /X-VISITPLAN-KIND:note/.test(e.ics)).length, 0, 'undo removes the note too');
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message); process.exit(1); });

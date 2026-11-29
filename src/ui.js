@@ -47,7 +47,7 @@
 		red: { practIds: {}, weekdays: {}, from: '', to: '', every: 4, typeCode: '', label: '', check: null },
 		slots: { practId: '', from: today(), to: C.addDays(today(), 6), type: '', state: '', weekday: '', rows: null, bulkType: '' },
 		vac: { practId: '', from: '', to: '', label: '', allDay: true, fromTime: '12:00', toTime: '18:00', check: null }, modal: null,
-		imp: { practId: '', calKey: '', from: '', to: '', overlap: false, check: null } };
+		imp: { practId: '', calKey: '', from: '', to: '', overlap: false, check: null, choice: {}, bulkAs: '' } };
 	var rootEl;
 
 	function defaultCfg() {
@@ -1394,7 +1394,8 @@
 			return Promise.all([D.query(cal.href, C.zonedToUtc(I.from, 0, tz()), C.zonedToUtc(C.addDays(I.to, 1), 0, tz()), true), loadEvents(p, I.from, I.to, false)]);
 		}).then(function (res) {
 			var own = mySlots(res[1], p), done = {}, ck = { create: [], fill: [], conflicts: [], doubles: [], overlap: !!I.overlap, past: 0, already: 0, other: 0, unmatched: [], byType: {}, cal: cal, from: I.from, to: I.to, practId: p.id };
-			own.forEach(function (s) { if (s.ref && s.ref.indexOf('imp:') === 0) { done[s.ref] = 1; } });
+			// slots and notes of an earlier import
+			res[1].forEach(function (s) { if (s.ref && s.ref.indexOf('imp:') === 0) { done[s.ref] = 1; } });
 			res[0].forEach(function (r) {
 				C.parseIcs(r.ics).forEach(function (v) {
 					var it = C.importEntry(v, tz(), rules, def.code); if (!it) { ck.other++; return; }
@@ -1422,20 +1423,28 @@
 	/** Copy the old entries into the calendar of the practitioner as VisitPlan slots. The old calendar is not touched. */
 	function runImport() {
 		var I = S.imp, ck = I.check, p = pract(ck.practId), batch = rnd(6), prefix = S.cfg.settings.cancelPrefix;
-		return save(true).then(function () { return calsFor(p, ck.create.map(function (x) { return x.date; })); }).then(function (cals) {
-			var jobs = ck.create.map(function (it) {
+		// entries without a rule: left out, turned into a note, or given the type chosen for them
+		function ch(it) { return (!it.matched && I.choice[it.ref]) || {}; }
+		var all = ck.create.concat(ck.fill).filter(function (it) { return !ch(it).skip; }), notes = all.filter(function (it) { return ch(it).as === 'note'; });
+		var fills = ck.fill.filter(function (it) { return all.indexOf(it) >= 0 && notes.indexOf(it) < 0; }), slots = ck.create.filter(function (it) { return all.indexOf(it) >= 0 && notes.indexOf(it) < 0; });
+		return save(true).then(function () { return calsFor(p, slots.concat(notes).map(function (x) { return x.date; })); }).then(function (cals) {
+			var jobs = slots.map(function (it) {
 				return function () {
-					var t = typeByCode(it.typeCode), uid = 'vp-' + rnd(10), has = !!(it.person || it.firstName);
-					var ev = { uid: uid, kind: 'slot', state: has ? 'booked' : 'free', typeCode: it.typeCode, paid: !!(t && t.paid), colorHex: t ? typeColor(t, p.id) : '', practId: p.id, batch: batch, ref: it.ref,
+					var t = C.byId(S.cfg.types, ch(it).as) || typeByCode(it.typeCode), uid = 'vp-' + rnd(10), has = !!(it.person || it.firstName);
+					var ev = { uid: uid, kind: 'slot', state: has ? 'booked' : 'free', typeCode: t ? t.code : it.typeCode, paid: !!(t && t.paid), colorHex: t ? typeColor(t, p.id) : '', practId: p.id, batch: batch, ref: it.ref,
 						start: it.start, end: it.end, person: it.person, firstName: it.firstName, note: it.note, sms: false, email: '', phone: '', notes: it.description, location: it.location };
 					return D.createEvent(cals[C.parseYmd(it.date).y].href, uid, C.buildIcs(ev, prefix));
 				};
-			}).concat(ck.fill.map(function (it) { return function () { return putSlot(it.slot, { state: 'booked', person: it.person, firstName: it.firstName, note: it.note, notes: it.slot.notes || it.description }); }; }));
+			}).concat(notes.map(function (it) {
+				// a note is an ordinary entry with the old title: no slot, nothing to book
+				return function () { var uid = 'vp-note-' + rnd(8); return D.createEvent(cals[C.parseYmd(it.date).y].href, uid, C.buildIcs({ uid: uid, kind: 'note', label: it.title, description: it.description, location: it.location, practId: p.id, batch: batch, ref: it.ref, start: it.start, end: it.end }, prefix)); };
+			})).concat(fills.map(function (it) { return function () { return putSlot(it.slot, { state: 'booked', person: it.person, firstName: it.firstName, note: it.note, notes: it.slot.notes || it.description }); }; }));
+			ck.n = jobs.length; ck.filled = fills;
 			return jobs.length ? runJobs(jobs, tr('Writing calendar entries')) : null;
 		}).then(function () {
-			var n = ck.create.length + ck.fill.length;
+			var n = ck.n;
 			// no names in the log: the batch finds the imported slots again
-			return logAdd('import', { n: n, cal: ck.cal.displayname, name: p.name, from: fmtDate(ck.from), to: fmtDate(ck.to) }, { practId: p.id, from: ck.from, to: ck.to, batch: batch, imported: true, filled: ck.fill.map(function (it) { return it.slot.uid; }) })
+			return logAdd('import', { n: n, cal: ck.cal.displayname, name: p.name, from: fmtDate(ck.from), to: fmtDate(ck.to) }, { practId: p.id, from: ck.from, to: ck.to, batch: batch, imported: true, filled: ck.filled.map(function (it) { return it.slot.uid; }) })
 				.then(function () { I.check = null; render(); note(tr('{n} entries were imported. The old calendar was not changed.', { n: n }), 'ok'); });
 		});
 	}
@@ -1479,10 +1488,30 @@
 				if (list.length > 30) { kids.push(el('p', { class: 'vp-hint' }, tr('{n} more are not shown.', { n: list.length - 30 }))); }
 			};
 			sample(ck.create.concat(ck.fill).filter(function (it) { return it.matched; }).slice(0, 10), tr('Examples'));
-			sample(ck.unmatched, tr('Without a fitting rule'));
+			if (ck.unmatched.length) {
+				// every entry without a rule can be left out or get its own target
+				var asOpts = typeOpts.concat([['note', tr('Note in the calendar (no slot)')]]), defId = cfg.importDefault, shown = ck.unmatched.slice(0, 1000);
+				var pick = function (it) { return I.choice[it.ref] || (I.choice[it.ref] = { skip: false, as: defId }); };
+				if (!I.bulkAs) { I.bulkAs = defId; }
+				kids.push(el('h3', {}, tr('Without a fitting rule') + ' (' + ck.unmatched.length + ')'));
+				kids.push(el('p', { class: 'vp-hint' }, tr('Tick what is to be imported and choose what it becomes. A note is copied as an ordinary calendar entry with its old title.')));
+				kids.push(el('div', { class: 'vp-row vp-row-mid' }, [button(tr('Tick all'), function () { ck.unmatched.forEach(function (it) { pick(it).skip = false; }); render(); }), button(tr('Untick all'), function () { ck.unmatched.forEach(function (it) { pick(it).skip = true; }); render(); }),
+					field(tr('Set all ticked to'), select(asOpts, I.bulkAs, function (v) { I.bulkAs = v; }, { id: 'vp-imp-bulk' })), button(tr('Apply'), function () { ck.unmatched.forEach(function (it) { if (!pick(it).skip) { pick(it).as = I.bulkAs; } }); render(); })]));
+				kids.push(el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Import'), tr('Slot'), tr('Title in the old calendar'), tr('Becomes')].map(function (h) { return el('th', {}, h); }))),
+					el('tbody', {}, shown.map(function (it) {
+						var c = pick(it);
+						return el('tr', {}, [el('td', {}, input('checkbox', !c.skip, function (v) { c.skip = !v; }, { 'data-imp-on': it.uid, 'aria-label': tr('Import') + ': ' + it.title })),
+							el('td', {}, fmtDate(it.date) + ' ' + C.fromMin(it.startMin) + '\u2013' + C.fromMin(it.endMin)), el('td', {}, it.title || '\u2013'),
+							el('td', {}, select(asOpts, c.as, function (v) { c.as = v; }, { 'data-imp-as': it.uid, 'aria-label': tr('Becomes') + ': ' + it.title }))]);
+					}))]));
+				if (ck.unmatched.length > shown.length) { kids.push(el('p', { class: 'vp-hint' }, tr('{n} more are not shown.', { n: ck.unmatched.length - shown.length }))); }
+			}
 			sample(ck.conflicts, tr('Left out, a slot is already there'), tr('Slot that is already there'));
 			sample(ck.doubles, ck.overlap ? tr('Overlap another old entry and are imported too') : tr('Left out, they overlap another old entry'), tr('Overlaps with'));
-			kids.push(el('div', { class: 'vp-row vp-end' }, [button(tr('Discard'), function () { I.check = null; render(); }), n ? button(tr('Import now'), function () { if (root.confirm(tr('Import {n} entries into the calendar of {name}?', { n: n, name: pract(ck.practId).name }))) { guard(runImport()); } }, 'primary') : null]));
+			kids.push(el('div', { class: 'vp-row vp-end' }, [button(tr('Discard'), function () { I.check = null; render(); }), n ? button(tr('Import now'), function () {
+				var left = ck.unmatched.filter(function (it) { return (I.choice[it.ref] || {}).skip; }).length;
+				if (root.confirm(tr('Import {n} entries into the calendar of {name}?', { n: n - left, name: pract(ck.practId).name }))) { guard(runImport()); }
+			}, 'primary') : null]));
 		}
 		return el('div', { class: 'vp-card' }, kids);
 	}

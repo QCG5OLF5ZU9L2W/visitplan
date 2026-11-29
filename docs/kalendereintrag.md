@@ -105,6 +105,9 @@ dem Kalender übernommen wird (zum Beispiel nach dem Ausfüllen der Vorlage). Da
 
 ## Ganztägige Einträge
 
+Eine beim Import übernommene Notiz (`X-VISITPLAN-KIND:note`) ist ein Eintrag mit Beginn und Ende, dem
+alten Titel und `X-VISITPLAN-REF`. Sie ist kein Termin und nicht buchbar.
+
 Feiertage (`X-VISITPLAN-KIND:holiday`), Schließtage (`closed`), Urlaub (`vacation`) und
 reduzierte Besetzung (`reduction`) sind ganztägige Einträge mit `DTSTART;VALUE=DATE`. Urlaub mit Uhrzeit ist ein Eintrag mit Beginn und
 Ende in UTC. Urlaub trägt zusätzlich `X-VISITPLAN-PRACTITIONER` und in `X-VISITPLAN-REF` die

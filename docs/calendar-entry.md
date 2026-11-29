@@ -104,6 +104,9 @@ taken over (for example after the template was filled in). The rule:
 
 ## All-day entries
 
+A note taken over by the import (`X-VISITPLAN-KIND:note`) is an entry with start and end, the old
+title and `X-VISITPLAN-REF`. It is not a slot and cannot be booked.
+
 Public holidays (`X-VISITPLAN-KIND:holiday`), closed days (`closed`), vacations (`vacation`)
 and reduced staffing (`reduction`) are all-day entries with `DTSTART;VALUE=DATE`. A vacation with clock times is an entry with
 start and end in UTC. Vacations also carry `X-VISITPLAN-PRACTITIONER` and, in

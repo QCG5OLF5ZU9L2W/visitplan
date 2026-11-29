@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.14
+
+### Added
+- Import: every entry without a fitting rule is listed with a tick and a choice of what it becomes, an appointment type or a plain note in the calendar; ticks and targets can be set for all at once
+
 ## 0.5.13
 
 ### Changed

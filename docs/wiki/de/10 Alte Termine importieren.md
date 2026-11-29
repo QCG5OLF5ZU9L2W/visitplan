@@ -31,6 +31,17 @@ Diese Seite ist für die Praxisleitung.
 | `GYN` | GYN, frei |
 | `Müller` (keine Regel passt) | die gewählte Terminart, belegt, Müller |
 
+## Einträge ohne passende Regel
+
+Die Vorschau zeigt sie alle in einer Liste. Jeder hat einen Haken und eine Auswahl.
+
+- **Haken weg:** Der Eintrag wird nicht geholt.
+- **Auswahl:** Was daraus wird. Eine Terminart, dann wird es ein Termin. Oder **Notiz im Kalender**, dann steht nur der alte Text im Kalender.
+
+Notiz passt für Vermerke wie „Weihnachtsferien – noch nichts eintragen“.
+
+Über der Liste können Sie alle Haken auf einmal setzen oder entfernen.
+
 ## Gut zu wissen
 
 - **Der alte Kalender bleibt, wie er ist.** Die Termine werden kopiert.

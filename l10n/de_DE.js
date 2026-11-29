@@ -429,6 +429,12 @@ OC.L10N.register(
  "Overlaps with": "Überschneidet sich mit",
  "Overlap another old entry and are imported too": "Überschneiden sich mit einem anderen alten Eintrag und werden mit importiert",
  "Left out, they overlap another old entry": "Bleiben weg, sie überschneiden sich mit einem anderen alten Eintrag",
- "Also import entries that overlap another old entry": "Auch Einträge importieren, die sich mit einem anderen alten Eintrag überschneiden"
+ "Also import entries that overlap another old entry": "Auch Einträge importieren, die sich mit einem anderen alten Eintrag überschneiden",
+ "Note in the calendar (no slot)": "Notiz im Kalender (kein Termin)",
+ "Tick what is to be imported and choose what it becomes. A note is copied as an ordinary calendar entry with its old title.": "Haken setzen, was importiert werden soll, und wählen, was daraus wird. Eine Notiz wird als gewöhnlicher Kalendereintrag mit dem alten Titel kopiert.",
+ "Tick all": "Alle anhaken",
+ "Untick all": "Alle Haken entfernen",
+ "Set all ticked to": "Alle angehakten werden zu",
+ "Apply": "Übernehmen"
 },
 "nplurals=2; plural=(n != 1);");
