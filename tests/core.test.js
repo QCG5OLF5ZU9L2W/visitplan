@@ -261,4 +261,15 @@ ok('import of old entries by rules', () => {
 	assert.ok(!C.importEntry(ev(at.concat(['SUMMARY:KVMuster'])), 'Europe/Berlin', kv, 'AKUT').matched);
 	assert.deepEqual(C.personFromText('  von der Heide ,  Eva '), { person: 'von der Heide', firstName: 'Eva' });
 });
-console.log(n + ' tests passed');
+// CalDAV client: a delete that meets an entry that is gone already has done its job
+require('../src/dav.js');
+(async () => {
+	const D = globalThis.VisitPlan.dav, calls = [];
+	const reply = (status) => ({ status, text: async () => '', headers: { get: () => null } });
+	globalThis.fetch = async (url, o) => { calls.push(o.method + ' ' + url); return reply(o.method === 'DELETE' ? 412 : url.endsWith('gone.ics') ? 404 : 200); };
+	assert.equal(await D.deleteEvent('/cal/gone.ics', '"1"'), true); assert.deepEqual(calls, ['DELETE /cal/gone.ics', 'GET /cal/gone.ics']);
+	let err = null; try { await D.deleteEvent('/cal/changed.ics', '"1"'); } catch (e) { err = e; } assert.ok(err && err.status === 412, 'a changed entry is not deleted');
+	globalThis.fetch = async () => reply(404); assert.equal(await D.deleteEvent('/cal/x.ics', '"1"'), true);
+	console.log('ok delete of an entry that is gone'); n++;
+	console.log(n + ' tests passed');
+})().catch(e => { console.error(e); process.exit(1); });

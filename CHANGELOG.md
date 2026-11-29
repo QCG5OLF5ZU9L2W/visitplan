@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.16
+
+### Fixed
+- Deleting an entry that is gone already no longer counts as a failure. The server answers such a delete with 412, which made a repeated bulk step report thousands of errors
+- A second bulk change cannot start while the first is still writing
+- When entries were changed by someone else since they were read, the message says so in plain words
+
 ## 0.5.15
 
 ### Changed

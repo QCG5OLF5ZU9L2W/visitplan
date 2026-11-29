@@ -431,5 +431,7 @@
 "Apply": "Übernehmen",
 "overlap another old entry: tick below what to import": "überschneiden sich mit einem anderen alten Eintrag: unten anhaken, was importiert wird",
 "Overlap another old entry": "Überschneiden sich mit einem anderen alten Eintrag",
-"Two entries of the old calendar lie at the same time. These are left out unless you tick them. Ticked entries are imported beside the entry they overlap.": "Zwei Einträge des alten Kalenders liegen zur selben Zeit. Diese bleiben weg, außer Sie haken sie an. Angehakte Einträge werden neben dem Eintrag importiert, mit dem sie sich überschneiden."
+"Two entries of the old calendar lie at the same time. These are left out unless you tick them. Ticked entries are imported beside the entry they overlap.": "Zwei Einträge des alten Kalenders liegen zur selben Zeit. Diese bleiben weg, außer Sie haken sie an. Angehakte Einträge werden neben dem Eintrag importiert, mit dem sie sich überschneiden.",
+"Please wait. The calendar is still being changed.": "Bitte warten. Der Kalender wird noch geändert.",
+"{n} of {total} entries were changed by someone else since they were read and were left as they are. Load the page again and repeat the step.": "{n} von {total} Einträgen wurden inzwischen von jemand anderem geändert und sind geblieben, wie sie sind. Laden Sie die Seite neu und wiederholen Sie den Schritt."
 }

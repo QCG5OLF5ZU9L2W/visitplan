@@ -662,8 +662,11 @@
 	function deleteEvent(href, etag) {
 		var h = {}; if (etag) { h['If-Match'] = etag; }
 		return req('DELETE', href, { headers: h }).then(function (res) {
-			if (res.status !== 204 && res.status !== 200 && res.status !== 404) { throw fail('Delete entry', res); }
-			return true;
+			if (res.status === 204 || res.status === 200 || res.status === 404) { return true; }
+			// With If-Match the server answers 412 both when the entry was changed and when it is gone already.
+			// Gone is what a delete wants, so look which of the two it is.
+			if (res.status === 412) { return req('GET', href).then(function (now) { if (now.status === 404) { return true; } throw fail('Delete entry', res); }); }
+			throw fail('Delete entry', res);
 		});
 	}
 	/** Run async jobs with limited parallelism; onProgress(done, total). */
@@ -839,10 +842,17 @@
 	function timesFor(date, a, b) { return { start: C.zonedToUtc(date, a, tz()), end: C.zonedToUtc(date, b, tz()), startMin: a, endMin: b }; }
 	function putSlot(row, changes) { var o = Object.assign({}, row, changes); if (o.state === 'free' || o.state === 'booked') { o.reason = ''; o.offRef = ''; } return D.updateEvent(row.href, row.etag, C.buildIcs(o, S.cfg.settings.cancelPrefix)); }
 	function runJobs(jobs, label) {
-		progress(label, 0, jobs.length);
+		// one bulk change at a time: a second click while the first is still writing would work on entries that are changing
+		if (S.running) { return Promise.reject(new Error(tr('Please wait. The calendar is still being changed.'))); }
+		S.running = true; progress(label, 0, jobs.length);
 		return D.pool(jobs, 4, function (done, total) { progress(label, done, total); }).then(function (errors) {
-			progress(''); if (errors.length) { throw new Error(tr('{n} of {total} calendar changes failed. First error: {msg}', { n: errors.length, total: jobs.length, msg: errors[0].message })); }
-		});
+			S.running = false; progress('');
+			if (!errors.length) { return; }
+			// 412: the entry is not the one that was read any more
+			var stale = errors.filter(function (e) { return e && e.status === 412; }).length;
+			if (stale === errors.length) { throw new Error(tr('{n} of {total} entries were changed by someone else since they were read and were left as they are. Load the page again and repeat the step.', { n: stale, total: jobs.length })); }
+			throw new Error(tr('{n} of {total} calendar changes failed. First error: {msg}', { n: errors.length, total: jobs.length, msg: errors[0].message }));
+		}, function (e) { S.running = false; progress(''); throw e; });
 	}
 	/** Busy times of entries in the practitioner's calendars that VisitPlan did not create. */
 	function loadBusy(p, from, to) {

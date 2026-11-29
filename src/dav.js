@@ -94,8 +94,11 @@
 	function deleteEvent(href, etag) {
 		var h = {}; if (etag) { h['If-Match'] = etag; }
 		return req('DELETE', href, { headers: h }).then(function (res) {
-			if (res.status !== 204 && res.status !== 200 && res.status !== 404) { throw fail('Delete entry', res); }
-			return true;
+			if (res.status === 204 || res.status === 200 || res.status === 404) { return true; }
+			// With If-Match the server answers 412 both when the entry was changed and when it is gone already.
+			// Gone is what a delete wants, so look which of the two it is.
+			if (res.status === 412) { return req('GET', href).then(function (now) { if (now.status === 404) { return true; } throw fail('Delete entry', res); }); }
+			throw fail('Delete entry', res);
 		});
 	}
 	/** Run async jobs with limited parallelism; onProgress(done, total). */

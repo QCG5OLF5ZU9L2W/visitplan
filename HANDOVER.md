@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 29.11.2026, Version 0.5.15, Zweig `main`.
+Stand: 29.11.2026, Version 0.5.16, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -72,6 +72,16 @@ allem, wie der Server Serientermine auflöst (`expand`).
 
 Der Auftraggeber arbeitet mit zwei Nextcloud-Instanzen. Die Planungsdaten (Terminarten,
 Behandler, Wochenplan) sind je Instanz getrennt und müssen in jeder angelegt werden.
+
+## Fehler 412 beim Massenlöschen (0.5.16)
+
+In der echten Nextcloud meldete ein Massenschritt „3242 von 3244 Kalenderänderungen sind
+fehlgeschlagen, Delete entry (HTTP 412)“. Welcher Schritt es war, ist nicht bekannt. Vermutung:
+Der Schritt lief zweimal, oder die Vorschau war veraltet, und die Einträge waren schon gelöscht;
+der Server antwortet dann auf ein Löschen mit `If-Match` mit 412 statt 404. Seit 0.5.16 gilt das
+als erledigt, und ein zweiter Massenschritt kann nicht starten, solange der erste schreibt. Ob
+das die Ursache war, ist nicht bestätigt. Kommt die Meldung wieder, nach dem Schritt fragen und
+prüfen, ob die Einträge noch im Kalender stehen.
 
 ## Stand der Prüfung
 
