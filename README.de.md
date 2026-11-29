@@ -61,6 +61,8 @@ die Kalender-App.
 
 Ein Build-Schritt ist nicht nötig: `js/visitplan.js` und `l10n/` liegen im Repository.
 
+Aktualisieren, eine feste Version, Entfernen und häufige Fehler: [INSTALL.de.md](INSTALL.de.md)
+
 ## Erste Schritte
 
 1. **Behandler**: Behandler anlegen. Neuen Kalender pro Jahr oder einen vorhandenen Kalender wählen.

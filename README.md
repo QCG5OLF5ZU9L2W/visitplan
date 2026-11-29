@@ -60,6 +60,8 @@ version use `occ app:enable --force visitplan`. Install the Calendar app to see 
 
 No build step is needed: `js/visitplan.js` and `l10n/` are committed.
 
+Updating, a fixed version, removing and common errors: [INSTALL.md](INSTALL.md)
+
 ## First steps
 
 1. **Practitioners**: add a practitioner. Choose a new calendar per year or an existing calendar.
