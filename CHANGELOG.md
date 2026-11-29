@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.10
+
+### Changed
+- New slots drawn in the calendar week are noted like moved and retyped slots and reach the calendar with "Roll out changes"; before, they were written at once
+- A type dragged from the row above the week counts where it is dropped: the slot there gets the type, an empty spot gets a new slot
+- An empty weekly plan of a practitioner who has slots in the calendar is filled from the calendar by itself
+- Plain wording in the calendar week, and a table with a preview for the looks of slots that do not take place
+- Messages stay visible at the top while the page is scrolled
+
 ## 0.5.9
 
 ### Added
