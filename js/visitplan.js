@@ -419,6 +419,20 @@
 		try { dt = zonedToUtc(date, min, zone); } catch (e) { dt = zonedToUtc(date, min, tz); }
 		return { allDay: false, utc: dt };
 	}
+	/**
+	 * The person a title names when it is more than the short code: "CODE: first name name", "CODE first name name; remark"
+	 * or any other text. The last word is the name, the words before it the first name. Null when the title is just the code.
+	 */
+	function nameFromTitle(title, code, cancelPrefix) {
+		var t = String(title || '').trim(), pre = (cancelPrefix || 'ABSAGEN') + ' \u00B7 ';
+		if (t.indexOf(pre) === 0) { t = t.substr(pre.length).trim(); }
+		if (code && t.toLowerCase().indexOf(String(code).toLowerCase()) === 0 && !/^[A-Za-z0-9\u00C0-\u024F]/.test(t.substr(code.length))) { t = t.substr(code.length); }
+		t = t.replace(/^[\s:\-\u2013\u00B7,]+/, '').trim();
+		if (!t) { return null; }
+		var i = t.indexOf(';'), note = i >= 0 ? t.substr(i + 1).trim() : '', words = (i >= 0 ? t.substr(0, i) : t).trim().split(/\s+/).filter(Boolean);
+		if (!words.length) { return null; }
+		return { person: words[words.length - 1], firstName: words.slice(0, -1).join(' '), note: note };
+	}
 	/** VisitPlan entry from a parsed VEVENT, or null when it is not one of ours. */
 	function eventToObj(v, tz, cancelPrefix) {
 		if (!v['X-VISITPLAN-KIND']) { return null; }
@@ -442,6 +456,12 @@
 				if (pd.fields.sms !== o.sms && (st !== 'free' || pd.fields.sms)) { changed = true; o.sms = pd.fields.sms; }
 			}
 			var has = !!(o.person || o.firstName);
+			// A free slot whose title was changed in the calendar: somebody typed the name there instead of into the template.
+			// Only when VisitPlan itself last wrote the slot as free; a booked slot with an emptied template is a release.
+			if (!has && o.state === 'free') {
+				var tn = nameFromTitle(o.label, o.typeCode, cancelPrefix);
+				if (tn) { o.person = tn.person; o.firstName = tn.firstName; if (tn.note && !o.note) { o.note = tn.note; } has = true; changed = true; }
+			}
 			if (st === 'free' && has) { st = 'booked'; } else if (st !== 'free' && !has) { st = 'free'; }
 			if (st === 'free') { o.person = ''; o.firstName = ''; o.email = ''; o.phone = ''; o.sms = false; o.note = ''; }
 			/** dirty: the entry was changed outside VisitPlan (or predates the template) and should be written back in full. */
@@ -480,7 +500,7 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, reservedUntil: reservedUntil };
+		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /**

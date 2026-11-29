@@ -46,6 +46,7 @@ Anmerkung:
 
 - Die Vorlage lässt sich direkt in der Kalender-App ausfüllen. Steht bei „Name“ oder „Vorname“ etwas, gilt der Termin als belegt; sind beide leer, gilt er als frei.
 - Beim nächsten Anzeigen der Termine in VisitPlan werden Titel, Zustand und die `X-VISITPLAN`-Felder aus der Beschreibung nachgezogen. **Die Beschreibung hat Vorrang vor den `X-VISITPLAN`-Feldern.**
+- **Name im Titel:** Wird bei einem freien Termin nur der Titel geändert, zum Beispiel auf „SELF: Erika Muster“, gilt der Termin ebenfalls als belegt. Das letzte Wort wird als Name gelesen, die Wörter davor als Vorname, Text nach einem Semikolon als Anmerkung. VisitPlan trägt die Angaben beim nächsten Schreiben in die Vorlage ein. Steht in der Vorlage ein Name, gilt die Vorlage. Dienste füllen immer die Vorlage aus.
 - „SMS-Erinnerung“ kennt `ja` und `nein`. Die App versendet selbst nichts; ein anderer Dienst liest das Feld.
 - Zeilen unter der Vorlage bleiben als Notiz erhalten.
 - Erkannt werden auch die Schreibweisen Nachname, Telefonnummer, E-Mail/Email, SMS Reminder sowie die englischen Bezeichnungen.

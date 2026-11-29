@@ -47,6 +47,7 @@ Anmerkung:
 
 - The template can be filled in right in the Calendar app. If "Name" or "Vorname" holds a value, the slot counts as booked; if both are empty, it counts as free.
 - The next time the slots are shown in VisitPlan, title, state and the `X-VISITPLAN` fields are updated from the description. **The description takes precedence over the `X-VISITPLAN` fields.**
+- **Name in the title:** When only the title of a free slot is changed, for example to "SELF: Erika Muster", the slot counts as booked as well. The last word is read as the name, the words before it as the first name, text after a semicolon as the remark. VisitPlan writes them into the template with the next write. When the template holds a name, the template applies. Services always fill in the template.
 - "SMS-Erinnerung" takes `ja` (yes) and `nein` (no). The app sends nothing itself; another service reads the field.
 - Lines below the template are kept as a note.
 - The spellings Nachname, Telefonnummer, E-Mail/Email, SMS Reminder and the English labels (Name, First name, Email, Phone, SMS reminder, Remark; yes/no) are recognised too.

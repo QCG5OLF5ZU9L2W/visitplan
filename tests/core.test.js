@@ -195,4 +195,20 @@ ok('reservation in the remark', () => {
 	assert.equal(C.reservedUntil('Reserviert bis 14.01.2027 08:30 (johm)', 'Europe/Berlin').toISOString(), '2027-01-14T07:30:00.000Z');
 	assert.equal(C.reservedUntil('MA Sono', 'Europe/Berlin'), null); assert.equal(C.reservedUntil('', 'Europe/Berlin'), null); assert.equal(C.reservedUntil('Reserviert bis 14.13.2027 08:30', 'Europe/Berlin'), null);
 });
+ok('a name typed into the title books the slot', () => {
+	C.setOptions({ zone: 'Europe/Berlin' });
+	const free = C.buildIcs({ uid: 'u2', kind: 'slot', practId: 'p1', typeCode: 'SELF', colorHex: '#ADD8E6', paid: true, state: 'free', start: new Date('2027-01-21T11:50:00Z'), end: new Date('2027-01-21T12:15:00Z') }, 'ABSAGEN').replace(/\r\n /g, '');
+	const read = (ics) => C.eventToObj(C.parseIcs(ics)[0], 'Europe/Berlin', 'ABSAGEN');
+	assert.equal(read(free).state, 'free'); assert.ok(!read(free).dirty);
+	const o = read(free.replace('SUMMARY:SELF\r\n', 'SUMMARY:SELF: Erika Muster\r\n'));
+	assert.equal(o.state, 'booked'); assert.equal(o.person, 'Muster'); assert.equal(o.firstName, 'Erika'); assert.ok(o.dirty, 'template is filled in on the next write');
+	const back = C.buildIcs(o, 'ABSAGEN').replace(/\r\n /g, ''); assert.ok(/DESCRIPTION:Name: Muster\\nVorname: Erika\\n/.test(back)); assert.ok(/SUMMARY:SELF: Erika Muster\r\n/.test(back)); assert.ok(!read(back).dirty);
+	assert.deepEqual(C.nameFromTitle('SELF Erika Maria Muster; MA Sono', 'SELF'), { person: 'Muster', firstName: 'Erika Maria', note: 'MA Sono' });
+	assert.deepEqual(C.nameFromTitle('Muster', 'SELF'), { person: 'Muster', firstName: '', note: '' });
+	assert.equal(C.nameFromTitle('SELF', 'SELF'), null); assert.equal(C.nameFromTitle('self:', 'SELF'), null); assert.equal(C.nameFromTitle('ABSAGEN \u00B7 SELF', 'SELF', 'ABSAGEN'), null);
+	assert.equal(C.nameFromTitle('SELFIE Muster', 'SELF').firstName, 'SELFIE', 'a longer word is not the code');
+	// the template wins over the title, and emptying the template of a booked slot still releases it
+	const both = read(free.replace('SUMMARY:SELF\r\n', 'SUMMARY:SELF: Jemand Anders\r\n').replace('Name: \\nVorname: ', 'Name: Probe\\nVorname: Jana')); assert.equal(both.person, 'Probe');
+	const released = read(back.replace('Name: Muster\\nVorname: Erika', 'Name: \\nVorname: ')); assert.equal(released.state, 'free'); assert.equal(released.person, '');
+});
 console.log(n + ' tests passed');

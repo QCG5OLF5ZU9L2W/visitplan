@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.6
+
+### Fixed
+- A name typed into the title of a free slot in the Calendar app now books the slot. Before, the slot still counted as free: a vacation would have deleted it, and showing the slots reset the title
+
 ## 0.5.5
 
 ### Added
