@@ -160,12 +160,25 @@
 		runs.forEach(function (run) { for (var t = run.start; t + duration <= run.end; t += duration) { out.push({ date: run.date, startMin: t, endMin: t + duration }); } });
 		return out;
 	}
+	function mondayOf(s) { return addDays(s, 1 - weekday(s)); }
+	function cycleLength(pattern) { return Math.max(1, Math.min(4, parseInt(pattern.cycle, 10) || 1)); }
+	/**
+	 * Which week of its cycle (1..n) a pattern is in on a date. Weeks are counted from the week of
+	 * pattern.cycleStart, so the rhythm runs on across every turn of the year. Holidays and vacations do not shift it.
+	 */
+	function cycleWeek(pattern, date) {
+		var n = cycleLength(pattern); if (n === 1) { return 1; }
+		var anchor = isDate(pattern.cycleStart) ? pattern.cycleStart : '2024-01-01';
+		var diff = Math.round((toJd(mondayOf(date)) - toJd(mondayOf(anchor))) / 7);
+		return ((diff % n) + n) % n + 1;
+	}
 	/** Slots a weekly pattern produces in [from, to], leaving out blocked days. */
 	function planRollout(cfg, pattern, from, to) {
 		var blocked = blockedDays(cfg, pattern.practitionerId, from, to), slots = [], skipped = [], seen = {}, partial = 0;
 		for (var j = toJd(from); j <= toJd(to); j++) {
 			var d = fromJd(j), wd = weekday(d);
-			var blocks = (pattern.blocks || []).filter(function (b) { return +b.weekday === wd; });
+			var wk = cycleWeek(pattern, d);
+			var blocks = (pattern.blocks || []).filter(function (b) { return +b.weekday === wd && (+b.week || 1) === wk; });
 			if (!blocks.length) { continue; }
 			if (blocked[d]) { if (!seen[d]) { seen[d] = 1; skipped.push({ date: d, kind: blocked[d].kind, label: blocked[d].label }); } continue; }
 			var wins = vacWindows(cfg, pattern.practitionerId, d);
@@ -376,7 +389,7 @@
 
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
-		byId: byId, blockedDays: blockedDays, planRollout: planRollout, vacWindow: vacWindow, regroup: regroup, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
+		byId: byId, blockedDays: blockedDays, planRollout: planRollout, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
 		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp };
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -541,7 +554,7 @@
 
 	// ---------- state ----------
 	var S = { cfg: null, rev: 0, uid: '', tab: 'plan', cals: [], msg: null, progress: '', colorRow: null, setYear: new Date().getFullYear(),
-		plan: { practId: '', patternId: '', from: '', to: '', replace: false, skipConflicts: true, drawType: '', preview: null }, log: null,
+		plan: { practId: '', patternId: '', from: '', to: '', replace: false, skipConflicts: true, drawType: '', week: 1, preview: null }, log: null,
 		slots: { practId: '', from: today(), to: C.addDays(today(), 6), type: '', state: '', weekday: '', rows: null, bulkType: '' },
 		vac: { practId: '', from: '', to: '', label: '', allDay: true, fromTime: '12:00', toTime: '18:00', check: null }, modal: null };
 	var rootEl;
@@ -755,11 +768,12 @@
 	}
 
 	// ---------- tab: weekly pattern ----------
+	function weekName(w) { return tr('Week {letter}', { letter: 'ABCD'.charAt(w - 1) }); }
 	function patternsOf(pid) { return S.cfg.patterns.filter(function (x) { return x.practitionerId === pid; }); }
 	var GRID = { lo: 6 * 60, hi: 21 * 60, px: 0.7, snap: 15 };
 	/** Week view. Drag on a day to draw a block with the chosen appointment type. */
 	function weekGrid(pattern) {
-		var P = S.plan, blocks = pattern.blocks.filter(function (b) { return b.start && b.end && C.toMin(b.end) > C.toMin(b.start); });
+		var P = S.plan, blocks = pattern.blocks.filter(function (b) { return (+b.week || 1) === P.week && b.start && b.end && C.toMin(b.end) > C.toMin(b.start); });
 		var lo = GRID.lo, hi = GRID.hi, px = GRID.px; blocks.forEach(function (b) { lo = Math.min(lo, Math.floor(C.toMin(b.start) / 60) * 60); hi = Math.max(hi, Math.ceil(C.toMin(b.end) / 60) * 60); });
 		var days = [], hours = [], cols = {};
 		/** Drag a block to move it (also to another day); drag its lower edge to change its length. */
@@ -809,7 +823,7 @@
 				if (!drag) { return; } drag.b = minAt(e);
 				var a = Math.min(drag.a, drag.b), b = Math.max(drag.a, drag.b); stop();
 				if (b - a < GRID.snap) { return; }
-				pattern.blocks.push({ id: rnd(4), weekday: d, start: C.fromMin(a), end: C.fromMin(b), typeId: P.drawType }); P.preview = null; render();
+				pattern.blocks.push({ id: rnd(4), weekday: d, start: C.fromMin(a), end: C.fromMin(b), typeId: P.drawType, week: P.week }); P.preview = null; render();
 			});
 			blocks.filter(function (b) { return +b.weekday === d; }).forEach(function (b) {
 				var t = C.byId(S.cfg.types, b.typeId), n = t && t.duration > 0 ? Math.floor((C.toMin(b.end) - C.toMin(b.start)) / t.duration) : 0, hex = t && C.isHex(t.color) ? t.color : '#D9DEE4';
@@ -835,27 +849,56 @@
 		var pat = C.byId(pats, P.patternId), kids = [];
 		kids.push(el('div', { class: 'vp-row' }, [
 			field(tr('Practitioner'), select(ps.map(function (x) { return [x.id, x.name]; }), P.practId, function (v) { P.practId = v; P.patternId = ''; P.preview = null; render(); })),
-			pats.length ? field(tr('Weekly pattern'), select(pats.map(function (x) { return [x.id, x.name]; }), P.patternId, function (v) { P.patternId = v; P.preview = null; render(); })) : null,
-			button(tr('New pattern'), function () { var n = { id: rnd(4), practitionerId: P.practId, name: tr('Standard week'), blocks: [], autoWeeks: 0 }; S.cfg.patterns.push(n); P.patternId = n.id; P.preview = null; render(); })]));
+			pats.length ? field(tr('Weekly pattern'), select(pats.map(function (x) { return [x.id, x.name]; }), P.patternId, function (v) { P.patternId = v; P.week = 1; P.preview = null; render(); })) : null,
+			button(tr('New pattern'), function () { var n = { id: rnd(4), practitionerId: P.practId, name: tr('Standard week'), blocks: [], autoWeeks: 0, cycle: 1 }; S.cfg.patterns.push(n); P.patternId = n.id; P.preview = null; render(); })]));
 		if (!pat) { kids.push(el('p', { class: 'vp-hint' }, tr('No weekly pattern yet. Create one to start planning.'))); return el('div', { class: 'vp-card' }, kids); }
 		var typeOpts = S.cfg.types.map(function (t) { return [t.id, t.code + ' – ' + t.name + ' (' + t.duration + ' min)']; });
 		var dayOpts = [1, 2, 3, 4, 5, 6, 7].map(function (d) { return [String(d), weekdayName(d)]; });
 		kids.push(field(tr('Name of the pattern'), input('text', pat.name, function (v) { pat.name = v; }), 'vp-wide'));
+		var cyc = C.cycleLength(pat); if (!(P.week >= 1 && P.week <= cyc)) { P.week = 1; }
+		function inWeek(w) { return pat.blocks.filter(function (b) { return (+b.week || 1) === w; }); }
+		kids.push(el('div', { class: 'vp-row' }, [
+			field(tr('Cycle length'), select([['1', tr('1 week (every week the same)')], ['2', tr('{n} weeks', { n: 2 })], ['3', tr('{n} weeks', { n: 3 })], ['4', tr('{n} weeks', { n: 4 })]], String(cyc), function (v) {
+				var n = +v, lost = pat.blocks.filter(function (b) { return (+b.week || 1) > n; });
+				if (lost.length && !root.confirm(tr('Shorten the cycle? The {n} blocks of the weeks that are dropped will be removed.', { n: lost.length }))) { render(); return; }
+				pat.blocks = pat.blocks.filter(function (b) { return (+b.week || 1) <= n; }); pat.cycle = n;
+				if (n > 1 && !C.isDate(pat.cycleStart)) { pat.cycleStart = C.mondayOf(today()); }
+				P.week = Math.min(P.week, n); P.preview = null; render();
+			}, { id: 'vp-cycle' })),
+			cyc > 1 ? field(tr('Week A is the week of'), input('date', pat.cycleStart || '', function (v) { if (C.isDate(v)) { pat.cycleStart = v; } P.preview = null; render(); }, { id: 'vp-cycle-start' })) : null]));
+		if (cyc > 1) {
+			var tabs = [], copies = [];
+			for (var w = 1; w <= cyc; w++) {
+				(function (w) {
+					tabs.push(el('button', { type: 'button', class: 'vp-typepick' + (P.week === w ? ' vp-typepick-sel' : ''), 'aria-pressed': String(P.week === w), onclick: function () { P.week = w; render(); } }, weekName(w) + ' (' + inWeek(w).length + ')'));
+					if (w !== P.week) {
+						copies.push(button(tr('Copy this week to {week}', { week: weekName(w) }), function () {
+							if (inWeek(w).length && !root.confirm(tr('Replace the {n} blocks of {week}?', { n: inWeek(w).length, week: weekName(w) }))) { return; }
+							pat.blocks = pat.blocks.filter(function (b) { return (+b.week || 1) !== w; }).concat(inWeek(P.week).map(function (b) { return Object.assign({}, b, { id: rnd(4), week: w }); }));
+							P.week = w; P.preview = null; render();
+						}));
+					}
+				})(w);
+			}
+			kids.push(el('div', { class: 'vp-row' }, [el('span', { class: 'vp-label' }, tr('Week of the cycle:')), tabs]));
+			kids.push(el('div', { class: 'vp-row' }, copies));
+			kids.push(el('p', { class: 'vp-hint' }, tr('The weeks follow each other in turn, counted from the week of {date}. This calendar week is {week}. Holidays and vacations do not shift the rhythm.', { date: fmtDate(C.mondayOf(pat.cycleStart || '2024-01-01')), week: weekName(C.cycleWeek(pat, today())) })));
+		}
 		kids.push(el('div', { class: 'vp-row' }, [el('span', { class: 'vp-label' }, tr('Draw with:')),
 			S.cfg.types.map(function (t) { return el('button', { type: 'button', class: 'vp-typepick' + (P.drawType === t.id ? ' vp-typepick-sel' : ''), 'aria-pressed': String(P.drawType === t.id), onclick: function () { P.drawType = t.id; render(); } }, [badge(t.code, t.color), ' ' + t.name]); })]));
 		kids.push(el('p', { class: 'vp-hint' }, tr('Drag on a day to draw a block. Drag a block to move it, also to another day, or drag its lower edge to change its length. Times snap to 15 minutes. You can also enter blocks in the table below.')));
 		kids.push(weekGrid(pat));
-		var rows = pat.blocks.map(function (b, i) {
+		var rows = inWeek(P.week).map(function (b) {
 			return el('tr', {}, [
 				el('td', {}, select(dayOpts, String(b.weekday), function (v) { b.weekday = +v; P.preview = null; render(); }, { 'aria-label': tr('Weekday') })),
 				el('td', {}, input('time', b.start, function (v) { b.start = v; P.preview = null; render(); }, { 'aria-label': tr('From') })),
 				el('td', {}, input('time', b.end, function (v) { b.end = v; P.preview = null; render(); }, { 'aria-label': tr('To') })),
 				el('td', {}, select(typeOpts, b.typeId, function (v) { b.typeId = v; P.preview = null; render(); }, { 'aria-label': tr('Appointment type') })),
-				el('td', {}, button(tr('Remove'), function () { pat.blocks.splice(i, 1); P.preview = null; render(); }))]);
+				el('td', {}, button(tr('Remove'), function () { pat.blocks = pat.blocks.filter(function (x) { return x !== b; }); P.preview = null; render(); }))]);
 		});
 		kids.push(el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Weekday'), tr('From'), tr('To'), tr('Appointment type'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, rows)]));
 		kids.push(el('div', { class: 'vp-row' }, [
-			button(tr('Add block'), function () { pat.blocks.push({ id: rnd(4), weekday: 1, start: '08:00', end: '12:00', typeId: P.drawType }); P.preview = null; render(); }),
+			button(tr('Add block'), function () { pat.blocks.push({ id: rnd(4), weekday: 1, start: '08:00', end: '12:00', typeId: P.drawType, week: P.week }); P.preview = null; render(); }),
 			field(tr('Keep rolled out ahead (weeks, 0 = off)'), input('number', pat.autoWeeks || 0, function (v) { pat.autoWeeks = Math.max(0, Math.min(104, parseInt(v, 10) || 0)); render(); }, { min: '0', max: '104', step: '1' })),
 			button(tr('Save pattern'), function () { guard(save().then(autoRoll)); }, 'primary'),
 			button(tr('Delete pattern'), function () { if (root.confirm(tr('Delete this weekly pattern? Slots already rolled out stay in the calendar.'))) { S.cfg.patterns = S.cfg.patterns.filter(function (x) { return x.id !== pat.id; }); P.patternId = ''; guard(save().then(render)); } })]));
@@ -873,6 +916,7 @@
 				stat(pv.create.length, tr('slots will be created')), stat(pv.remove.length, tr('free slots will be replaced')), stat(pv.kept, tr('existing slots stay')),
 				stat(hol.length, tr('public holidays left out')), stat(clo.length, tr('closed days left out')), stat(vac.length, tr('vacation days left out')),
 				stat(pv.conflicts.length, tr('collisions with other entries')), stat(pv.booked.length, tr('booked slots in this period'))]));
+			if (cyc > 1) { box.push(el('p', { class: 'vp-hint' }, tr('The period starts in {week}.', { week: weekName(C.cycleWeek(pat, pv.from)) }))); }
 			if (pv.plan.partial) { box.push(el('p', { class: 'vp-hint' }, tr('{n} slots fall into a vacation with clock times and are left out.', { n: pv.plan.partial }))); }
 			if (hol.length || clo.length) { box.push(el('p', { class: 'vp-hint' }, hol.concat(clo).map(function (s) { return fmtDate(s.date) + ' ' + (s.kind === 'holiday' ? tr(s.label) : (s.label || tr('Closed'))); }).join(' · '))); }
 			if (pv.conflicts.length) {

@@ -202,6 +202,22 @@ const count = (f) => slotsIn().filter(f).length;
 	const nSlots = count(e => e.kind === 'slot'); await setVal(inputsOf('number')[0], '2'); await click('Save pattern'); noError();
 	const added = count(e => e.kind === 'slot') - nSlots; assert.ok(added > 100 && added <= 3 * 77, 'auto rollout created slots: ' + added);
 	assert.equal(logEntries[0].action, 'autoRoll'); await VP.ui.autoRoll(); await flush(); assert.equal(count(e => e.kind === 'slot') - nSlots, added, 'second run adds nothing');
+	// alternating weeks: cycle of two, week A keeps the eight blocks (77 slots), week B gets one block (12 slots)
+	const byId = (id) => all(n => n.id === id)[0]; const blockRows = () => all(n => n.tagName === 'tr').filter(r => r.children.some(td => td.children.some(c => c.tagName === 'select')));
+	assert.ok(!byId('vp-cycle-start'), 'no start date while every week is the same');
+	byId('vp-cycle').value = '2'; fire(byId('vp-cycle'), 'change'); await flush(); await setVal(byId('vp-cycle-start'), '2027-08-04');
+	assert.ok(rootEl.textContent.includes('Week A (8)') && rootEl.textContent.includes('Week B (0)'), 'week tabs with block counts'); assert.equal(blockRows().length, 8);
+	await click('Week B (0)'); assert.equal(blockRows().length, 0, 'week B starts empty'); await click('Add block'); assert.equal(blockRows().length, 1);
+	const satB = all(n => n.attrs['data-day'] === '6')[0]; fire2(satB, 'pointerdown', { target: satB, clientY: y(9 * 60), button: 0 }); fire2(satB, 'pointerup', { target: satB, clientY: y(10 * 60) }); await flush();
+	assert.equal(blockRows().length, 2, 'block drawn into week B'); fire(all(n => /vp-block-x/.test(n.className)).pop(), 'click'); await flush(); assert.equal(blockRows().length, 1);
+	await click('Week A (8)'); assert.equal(blockRows().length, 8, 'week A unchanged');
+	await setVal(inputsOf('date').slice(-2)[0], '2027-08-02'); await setVal(inputsOf('date').slice(-1)[0], '2027-08-29'); await click('Preview'); noError();
+	assert.ok(rootEl.textContent.includes('178slots will be created'), 'A, B, A, B = 2 x 77 + 2 x 12'); assert.ok(rootEl.textContent.includes('The period starts in Week A.'));
+	await setVal(inputsOf('date').slice(-2)[0], '2027-08-09'); await setVal(inputsOf('date').slice(-1)[0], '2027-08-15'); await click('Preview'); assert.ok(rootEl.textContent.includes('12slots will be created')); assert.ok(rootEl.textContent.includes('The period starts in Week B.'));
+	// copy week A over week B, then shorten the cycle again
+	await click('Copy this week to Week B'); assert.equal(blockRows().length, 8); assert.ok(rootEl.textContent.includes('Week B (8)'));
+	byId('vp-cycle').value = '1'; fire(byId('vp-cycle'), 'change'); await flush(); assert.ok(!byId('vp-cycle-start')); assert.equal(blockRows().length, 8);
+	await click('Preview'); assert.ok(rootEl.textContent.includes('77slots will be created'), 'back to one week');
 	// types tab renders with palette
 	await click('Appointment types'); fire(all(n => n.tagName === 'button' && /Choose colour/.test(n.textContent))[0], 'click'); await flush();
 	assert.equal(all(n => /vp-swatch( |$)/.test(n.className)).length, 16, 'palette shown'); fire(all(n => /vp-swatch( |$)/.test(n.className))[0], 'click'); await flush(); await click('Save'); noError();

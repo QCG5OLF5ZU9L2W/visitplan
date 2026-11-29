@@ -12,7 +12,7 @@ see or change a calendar.
 
 ## Status
 
-Version 0.4.2 is a test version. The planning logic and the complete flow of the interface
+Version 0.5.0 is a test version. The planning logic and the complete flow of the interface
 are covered by automated tests against an in-memory calendar. In a real Nextcloud the app has
 only been tried briefly so far. Please report what you find in the
 [issue tracker](https://github.com/QCG5OLF5ZU9L2W/visitplan/issues).
@@ -20,6 +20,7 @@ only been tried briefly so far. Please report what you find in the
 ## Features
 
 - **Weekly patterns** per practitioner: draw blocks with the mouse, move them, change their length
+- **Alternating weeks**: a pattern can run over a cycle of up to four different weeks
 - **Rollout** over a period with a preview: slots to create, days left out, collisions, slots already booked
 - **Public holidays and bridge days** for Germany, Austria and Switzerland, by federal state or canton
 - **Appointment types** with short code, pastel colour or a colour of your own, duration and paid/free flag

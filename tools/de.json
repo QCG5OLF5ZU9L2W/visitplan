@@ -245,5 +245,16 @@
 "Undo this action? Slots that were booked in the meantime or lie in the past stay untouched.": "Diese Aktion rückgängig machen? Termine, die inzwischen belegt wurden oder in der Vergangenheit liegen, bleiben unberührt.",
 "booked slots in this period": "belegte Termine im Zeitraum",
 "Booked slots in this period ({n}). They stay as they are.": "Belegte Termine im Zeitraum ({n}). Sie bleiben unverändert.",
-"Only the first 300 are listed. The tab \"Slots\" shows all of them.": "Es werden nur die ersten 300 aufgeführt. Der Reiter „Termine“ zeigt alle."
+"Only the first 300 are listed. The tab \"Slots\" shows all of them.": "Es werden nur die ersten 300 aufgeführt. Der Reiter „Termine“ zeigt alle.",
+"Cycle length": "Länge des Zyklus",
+"1 week (every week the same)": "1 Woche (jede Woche gleich)",
+"{n} weeks": "{n} Wochen",
+"Shorten the cycle? The {n} blocks of the weeks that are dropped will be removed.": "Zyklus verkürzen? Die {n} Blöcke der wegfallenden Wochen werden entfernt.",
+"Week A is the week of": "Woche A ist die Woche vom",
+"Copy this week to {week}": "Diese Woche nach {week} kopieren",
+"Replace the {n} blocks of {week}?": "Die {n} Blöcke von {week} ersetzen?",
+"Week of the cycle:": "Woche des Zyklus:",
+"The weeks follow each other in turn, counted from the week of {date}. This calendar week is {week}. Holidays and vacations do not shift the rhythm.": "Die Wochen wechseln sich der Reihe nach ab, gezählt ab der Woche vom {date}. Die laufende Kalenderwoche ist {week}. Feiertage und Urlaub verschieben den Rhythmus nicht.",
+"The period starts in {week}.": "Der Zeitraum beginnt in {week}.",
+"Week {letter}": "Woche {letter}"
 }

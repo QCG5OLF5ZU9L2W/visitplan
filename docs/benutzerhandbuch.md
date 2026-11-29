@@ -38,6 +38,7 @@ Ein Muster beschreibt eine Woche für einen Behandler.
 - Ziehen Sie einen Block, um ihn zu verschieben, auch auf einen anderen Tag. Ziehen Sie an seiner Unterkante, um die Länge zu ändern.
 - Die Zeiten rasten auf 15 Minuten ein. Die Tabelle unter der Woche zeigt dieselben Blöcke und erlaubt genaue Uhrzeiten.
 - Jeder Block wird in Termine der Dauer seiner Terminart geteilt.
+- **Wechselwochen:** Stellen Sie „Länge des Zyklus“ auf zwei, drei oder vier Wochen. Jede Woche des Zyklus (Woche A, B, C, D) hat eigene Blöcke; Sie wechseln mit den Wochen-Knöpfen und können eine Woche als Ausgangspunkt in eine andere kopieren. „Woche A ist die Woche vom“ legt fest, wo die Zählung beginnt. Von dort an wechseln sich die Wochen der Reihe nach ab, auch über den Jahreswechsel. Feiertage und Urlaub verschieben den Rhythmus nicht. Wird der Zyklus verkürzt, entfallen die Blöcke der wegfallenden Wochen.
 - **Im Voraus ausgerollt halten:** Mit einer Wochenzahl über 0 wird das Muster automatisch weitergerollt, sobald jemand mit Schreibrecht die App öffnet.
 
 ## Ausrollen

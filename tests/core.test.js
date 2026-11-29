@@ -117,4 +117,22 @@ ok('person template in the description', () => {
 	const e = C.eventToObj(C.parseIcs(old)[0], 'Europe/Berlin', 'ABSAGEN'); assert.equal(e.state, 'booked'); assert.equal(e.person, 'Alt'); assert.equal(e.dirty, true);
 	assert.deepEqual(C.parseDescription('Hallo: Welt\nnur Text'), { found: false, fields: {}, notes: 'Hallo: Welt\nnur Text' });
 });
+ok('alternating weeks', () => {
+	const two = { cycle: 2, cycleStart: '2027-08-04' }; // a Wednesday: its week (2 to 8 August) is week 1
+	assert.equal(C.mondayOf('2027-08-04'), '2027-08-02'); assert.equal(C.mondayOf('2027-08-08'), '2027-08-02'); assert.equal(C.mondayOf('2027-08-09'), '2027-08-09');
+	assert.deepEqual(['2027-08-02', '2027-08-08', '2027-08-09', '2027-08-16', '2027-07-26', '2027-07-19'].map(d => C.cycleWeek(two, d)), [1, 1, 2, 1, 2, 1]);
+	assert.equal(C.cycleWeek({ cycle: 1 }, '2027-08-09'), 1); assert.equal(C.cycleWeek({}, '2027-08-09'), 1); assert.equal(C.cycleLength({ cycle: 9 }), 4);
+	// the rhythm does not break at the turn of 2026/2027, although 2026 has 53 calendar weeks
+	const weeks = []; for (let d = '2026-12-07'; d <= '2027-01-25'; d = C.addDays(d, 7)) { weeks.push(C.cycleWeek({ cycle: 2, cycleStart: '2026-12-07' }, d)); }
+	assert.deepEqual(weeks, [1, 2, 1, 2, 1, 2, 1, 2]);
+	assert.deepEqual(['2027-08-02', '2027-08-09', '2027-08-16', '2027-08-23', '2027-08-30'].map(d => C.cycleWeek({ cycle: 3, cycleStart: '2027-08-02' }, d)), [1, 2, 3, 1, 2]);
+	const pat = { practitionerId: 'p9', cycle: 2, cycleStart: '2027-08-02', blocks: [
+		{ weekday: 1, start: '08:00', end: '12:00', typeId: 'kg', week: 1 }, { weekday: 6, start: '09:00', end: '11:00', typeId: 'eb', week: 2 }, { weekday: 3, start: '08:00', end: '09:00', typeId: 'mt' }] };
+	const r = C.planRollout(cfg, pat, '2027-08-02', '2027-08-29');
+	// weeks A, B, A, B: Monday KG (12) and Wednesday MT (2) in A; Saturday EB (2) in B
+	assert.equal(r.slots.length, 2 * (12 + 2) + 2 * 2);
+	assert.deepEqual([...new Set(r.slots.filter(x => x.typeId === 'eb').map(x => x.date))], ['2027-08-14', '2027-08-28']);
+	assert.deepEqual([...new Set(r.slots.filter(x => x.typeId === 'kg').map(x => x.date))], ['2027-08-02', '2027-08-16']);
+	assert.equal(C.planRollout(cfg, Object.assign({}, pat, { cycle: 1 }), '2027-08-02', '2027-08-29').slots.length, 4 * (12 + 2), 'with one week only the blocks of week 1 count');
+});
 console.log(n + ' tests passed');

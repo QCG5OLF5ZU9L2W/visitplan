@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+### Added
+- Alternating weeks: a pattern can run over a cycle of one to four weeks, counted from a start week
+- Week tabs in the pattern editor and copying one week of the cycle to another
+
 ## 0.4.2
 
 ### Added

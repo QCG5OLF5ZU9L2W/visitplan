@@ -159,12 +159,25 @@
 		runs.forEach(function (run) { for (var t = run.start; t + duration <= run.end; t += duration) { out.push({ date: run.date, startMin: t, endMin: t + duration }); } });
 		return out;
 	}
+	function mondayOf(s) { return addDays(s, 1 - weekday(s)); }
+	function cycleLength(pattern) { return Math.max(1, Math.min(4, parseInt(pattern.cycle, 10) || 1)); }
+	/**
+	 * Which week of its cycle (1..n) a pattern is in on a date. Weeks are counted from the week of
+	 * pattern.cycleStart, so the rhythm runs on across every turn of the year. Holidays and vacations do not shift it.
+	 */
+	function cycleWeek(pattern, date) {
+		var n = cycleLength(pattern); if (n === 1) { return 1; }
+		var anchor = isDate(pattern.cycleStart) ? pattern.cycleStart : '2024-01-01';
+		var diff = Math.round((toJd(mondayOf(date)) - toJd(mondayOf(anchor))) / 7);
+		return ((diff % n) + n) % n + 1;
+	}
 	/** Slots a weekly pattern produces in [from, to], leaving out blocked days. */
 	function planRollout(cfg, pattern, from, to) {
 		var blocked = blockedDays(cfg, pattern.practitionerId, from, to), slots = [], skipped = [], seen = {}, partial = 0;
 		for (var j = toJd(from); j <= toJd(to); j++) {
 			var d = fromJd(j), wd = weekday(d);
-			var blocks = (pattern.blocks || []).filter(function (b) { return +b.weekday === wd; });
+			var wk = cycleWeek(pattern, d);
+			var blocks = (pattern.blocks || []).filter(function (b) { return +b.weekday === wd && (+b.week || 1) === wk; });
 			if (!blocks.length) { continue; }
 			if (blocked[d]) { if (!seen[d]) { seen[d] = 1; skipped.push({ date: d, kind: blocked[d].kind, label: blocked[d].label }); } continue; }
 			var wins = vacWindows(cfg, pattern.practitionerId, d);
@@ -375,6 +388,6 @@
 
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
-		byId: byId, blockedDays: blockedDays, planRollout: planRollout, vacWindow: vacWindow, regroup: regroup, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
+		byId: byId, blockedDays: blockedDays, planRollout: planRollout, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
 		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp };
 })(typeof window !== 'undefined' ? window : globalThis);
