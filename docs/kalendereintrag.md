@@ -10,8 +10,8 @@ die CalDAV-Schnittstelle von Nextcloud direkt auf den Kalendereinträgen. Verbin
 | Eigenschaft | Inhalt | Beispiel |
 | --- | --- | --- |
 | `UID` | Eindeutige Kennung | `vp-3f9a…` |
-| `DTSTART`, `DTEND` | Beginn und Ende in UTC | `20270614T062000Z` |
-| `SUMMARY` | Kürzel; belegt: Kürzel · Name, Vorname; abzusagen: Zusatz · Kürzel · Name, Vorname | `KG · Muster, Erika` |
+| `DTSTART`, `DTEND` | Beginn und Ende in der Zeitzone der Praxis (`TZID`, mit `VTIMEZONE`); bei Zonen ohne europäische Sommerzeitregel in UTC | `TZID=Europe/Berlin:20270614T082000` |
+| `SUMMARY` | Kürzel; belegt: „Kürzel: Vorname Name“, auf Wunsch gefolgt von „; Anmerkung“; abzusagen: Zusatz · davor | `KG: Erika Muster` |
 | `CATEGORIES` | Kürzel der Terminart | `KG` |
 | `COLOR` | Nächstliegender CSS-Farbname (RFC 7986) | `lightgreen` |
 | `X-VISITPLAN-KIND` | Immer `slot` | `slot` |
@@ -27,6 +27,7 @@ die CalDAV-Schnittstelle von Nextcloud direkt auf den Kalendereinträgen. Verbin
 | `X-VISITPLAN-SMS` | `1` SMS-Erinnerung gewünscht, sonst `0` | `1` |
 | `X-VISITPLAN-EMAIL` | E-Mail, optional | `erika@example.org` |
 | `X-VISITPLAN-PHONE` | Telefon, optional | `0221 5550101` |
+| `X-VISITPLAN-NOTE` | Anmerkung, optional | `MA Sono` |
 
 ## Vorlage in der Beschreibung
 
@@ -38,6 +39,7 @@ Vorname:
 E-Mail: 
 Telefon: 
 SMS-Erinnerung: nein
+Anmerkung: 
 ```
 
 - Die Vorlage lässt sich direkt in der Kalender-App ausfüllen. Steht bei „Name“ oder „Vorname“ etwas, gilt der Termin als belegt; sind beide leer, gilt er als frei.
@@ -49,7 +51,7 @@ SMS-Erinnerung: nein
 ## Abläufe für Dienste
 
 - **Freien Termin finden:** Einträge mit `X-VISITPLAN-KIND:slot` und `X-VISITPLAN-STATE:free` im gewünschten Zeitraum lesen. Zusätzlich prüfen, dass Name und Vorname in der Vorlage leer sind: Ein Termin kann in der Kalender-App ausgefüllt worden sein, bevor VisitPlan den Zustand nachgezogen hat.
-- **Belegen:** Am einfachsten die Vorlage in `DESCRIPTION` ausfüllen. Vollständig: zusätzlich `X-VISITPLAN-STATE:booked`, die Personenfelder und `SUMMARY` auf „Kürzel · Name, Vorname“ setzen. Mit `If-Match` und dem gelesenen ETag schreiben, damit kein Termin doppelt belegt wird.
+- **Belegen:** Am einfachsten die Vorlage in `DESCRIPTION` ausfüllen. Vollständig: zusätzlich `X-VISITPLAN-STATE:booked`, die Personenfelder und `SUMMARY` auf „Kürzel: Vorname Name“ setzen. Mit `If-Match` und dem gelesenen ETag schreiben, damit kein Termin doppelt belegt wird.
 - **Freigeben:** Name und Vorname in der Vorlage leeren. Vollständig: zusätzlich `X-VISITPLAN-STATE:free` setzen, Personenfelder entfernen, `SUMMARY` auf das Kürzel setzen.
 - **Absagen:** Einträge mit `X-VISITPLAN-STATE:cancel` lesen, absagen, den Eintrag danach löschen.
 

@@ -57,10 +57,10 @@ ok('ics roundtrip', () => {
 	assert.ok(ics.includes('DTSTART:20270614T062000Z')); assert.ok(/\r\nCOLOR:[a-z]+\r\n/.test(ics));
 	const back = C.eventToObj(C.parseIcs(ics)[0], 'Europe/Berlin');
 	['uid', 'kind', 'state', 'typeCode', 'paid', 'colorHex', 'practId', 'person', 'firstName', 'email', 'phone', 'sms', 'notes'].forEach(k => assert.deepEqual(back[k], ev[k], k));
-	assert.equal(back.dirty, false); assert.ok(back.description.startsWith('Name: Muster; Dr., Jr.\nVorname: Erika\nE-Mail: erika@example.org\nTelefon: 0221 5550101\nSMS-Erinnerung: ja'));
+	assert.equal(back.dirty, false); assert.ok(back.description.startsWith('Name: Muster; Dr., Jr.\nVorname: Erika\nE-Mail: erika@example.org\nTelefon: 0221 5550101\nSMS-Erinnerung: ja\nAnmerkung: \n\nZeile 1'));
 	assert.equal(back.date, '2027-06-14'); assert.equal(back.startMin, 500); assert.equal(back.endMin, 520);
-	assert.equal(back.label, 'KG \u00B7 Muster; Dr., Jr., Erika');
-	assert.equal(C.summaryFor(Object.assign({}, ev, { state: 'cancel' }), 'ABSAGEN'), 'ABSAGEN \u00B7 KG \u00B7 Muster; Dr., Jr., Erika');
+	assert.equal(back.label, 'KG: Erika Muster; Dr., Jr.');
+	assert.equal(C.summaryFor(Object.assign({}, ev, { state: 'cancel' }), 'ABSAGEN'), 'ABSAGEN \u00B7 KG: Erika Muster; Dr., Jr.');
 	assert.equal(C.summaryFor(Object.assign({}, ev, { state: 'free' }), 'ABSAGEN'), 'KG');
 });
 ok('ics all-day and TZID input', () => {
@@ -71,7 +71,12 @@ ok('ics all-day and TZID input', () => {
 	const o = C.eventToObj(C.parseIcs(tz)[0], 'Europe/Berlin'); assert.equal(o.start.toISOString(), '2027-06-14T06:20:00.000Z'); assert.equal(o.state, 'free');
 	assert.equal(C.eventToObj(C.parseIcs('BEGIN:VEVENT\r\nUID:y\r\nDTSTART:20270614T062000Z\r\nSUMMARY:privat\r\nEND:VEVENT')[0], 'Europe/Berlin'), null);
 });
-ok('colours', () => { assert.equal(C.textColorFor('#BFE3C6'), '#1B1F24'); assert.equal(C.textColorFor('#1E6B41'), '#FFFFFF'); assert.equal(C.nearestColorName('#ff0101'), 'red'); assert.equal(C.PASTELS.length, 16); });
+ok('colours', () => {
+	assert.equal(C.textColorFor('#BFE3C6'), '#1B1F24'); assert.equal(C.textColorFor('#1E6B41'), '#FFFFFF'); assert.equal(C.nearestColorName('#ff0101'), 'red'); assert.equal(C.PASTELS.length, 16);
+	// every palette colour is its own name in the Calendar app, and all are light enough for dark text
+	const names = C.PASTELS.map(p => C.nearestColorName(p[1])); assert.equal(new Set(names).size, 16, names.join()); C.PASTELS.forEach(p => assert.equal(C.textColorFor(p[1]), '#1B1F24', p[0]));
+	assert.equal(C.nearestColorName('#F7EFA6'), C.nearestColorName('#DDEFA9'), 'the two old tones that looked alike in the calendar');
+});
 ok('timed vacation', () => {
 	const c2 = Object.assign({}, cfg, { vacations: [{ id: 'v2', practitionerId: 'p1', from: '2027-04-12', to: '2027-04-13', allDay: false, fromMin: 12 * 60, toMin: 10 * 60 }] });
 	assert.deepEqual(C.vacWindow(c2.vacations[0], '2027-04-12'), [720, 1440]); assert.deepEqual(C.vacWindow(c2.vacations[0], '2027-04-13'), [0, 600]); assert.equal(C.vacWindow(c2.vacations[0], '2027-04-14'), null);
@@ -101,20 +106,23 @@ ok('timed non-slot entry and batch', () => {
 ok('person template in the description', () => {
 	const free = { uid: 'vp-f', kind: 'slot', state: 'free', typeCode: 'KV', colorHex: '#DDEFA9', practId: 'p1', start: new Date('2027-01-04T07:00:00Z'), end: new Date('2027-01-04T07:15:00Z') };
 	const ics = C.buildIcs(free, 'ABSAGEN');
-	assert.ok(ics.replace(/\r\n /g, '').includes('DESCRIPTION:Name: \\nVorname: \\nE-Mail: \\nTelefon: \\nSMS-Erinnerung: nein'), 'empty template on a free slot');
+	assert.ok(ics.replace(/\r\n /g, '').includes('DESCRIPTION:Name: \\nVorname: \\nE-Mail: \\nTelefon: \\nSMS-Erinnerung: nein\\nAnmerkung: '), 'empty template on a free slot');
 	const a = C.eventToObj(C.parseIcs(ics)[0], 'Europe/Berlin', 'ABSAGEN'); assert.equal(a.state, 'free'); assert.equal(a.dirty, false);
 	// someone fills the template in the calendar app: hidden fields still say free
-	const edited = ics.replace(/\r\n /g, '').replace('Name: \\nVorname: \\nE-Mail: \\nTelefon: \\nSMS-Erinnerung: nein', 'Name: Probe\\nVorname: Jana\\nE-Mail: jana@example.org\\ntelefonnummer: 0151 5550103\\nSMS Reminder: Ja\\n\\nBringt Überweisung mit');
+	const edited = ics.replace(/\r\n /g, '').replace('Name: \\nVorname: \\nE-Mail: \\nTelefon: \\nSMS-Erinnerung: nein\\nAnmerkung: ', 'Name: Probe\\nVorname: Jana\\nE-Mail: jana@example.org\\ntelefonnummer: 0151 5550103\\nSMS Reminder: Ja\\nAnmerkung: MA Sono\\n\\nBringt Überweisung mit');
 	const b = C.eventToObj(C.parseIcs(edited)[0], 'Europe/Berlin', 'ABSAGEN');
-	assert.equal(b.state, 'booked'); assert.equal(b.dirty, true); assert.equal(b.person, 'Probe'); assert.equal(b.firstName, 'Jana'); assert.equal(b.phone, '0151 5550103'); assert.equal(b.sms, true); assert.equal(b.notes, 'Bringt Überweisung mit');
-	const synced = C.buildIcs(b, 'ABSAGEN').replace(/\r\n /g, ''); assert.ok(synced.includes('SUMMARY:KV \u00B7 Probe\\, Jana')); assert.ok(synced.includes('X-VISITPLAN-STATE:booked')); assert.ok(synced.includes('X-VISITPLAN-SMS:1'));
-	const c = C.eventToObj(C.parseIcs(synced)[0], 'Europe/Berlin', 'ABSAGEN'); assert.equal(c.dirty, false); assert.equal(c.notes, 'Bringt Überweisung mit');
+	assert.equal(b.state, 'booked'); assert.equal(b.dirty, true); assert.equal(b.person, 'Probe'); assert.equal(b.firstName, 'Jana'); assert.equal(b.phone, '0151 5550103'); assert.equal(b.sms, true); assert.equal(b.note, 'MA Sono'); assert.equal(b.notes, 'Bringt Überweisung mit');
+	const synced = C.buildIcs(b, 'ABSAGEN').replace(/\r\n /g, ''); assert.ok(synced.includes('SUMMARY:KV: Jana Probe\r\n') || /SUMMARY:KV: Jana Probe(\r|$)/m.test(synced)); assert.ok(synced.includes('X-VISITPLAN-STATE:booked')); assert.ok(synced.includes('X-VISITPLAN-SMS:1')); assert.ok(synced.includes('X-VISITPLAN-NOTE:MA Sono'));
+	const c = C.eventToObj(C.parseIcs(synced)[0], 'Europe/Berlin', 'ABSAGEN'); assert.equal(c.dirty, false); assert.equal(c.notes, 'Bringt Überweisung mit'); assert.equal(c.note, 'MA Sono');
+	C.setOptions({ noteInTitle: true }); assert.equal(C.summaryFor(c, 'ABSAGEN'), 'KV: Jana Probe; MA Sono'); C.setOptions({});
 	// the name is cleared in the calendar app: the slot is free again
 	const cleared = synced.replace('Name: Probe\\nVorname: Jana', 'Name: \\nVorname: ');
 	const d = C.eventToObj(C.parseIcs(cleared)[0], 'Europe/Berlin', 'ABSAGEN'); assert.equal(d.state, 'free'); assert.equal(d.dirty, true); assert.equal(d.email, '');
 	// entries written before the template existed are completed on the next sync
 	const old = 'BEGIN:VEVENT\r\nUID:o\r\nDTSTART:20270104T070000Z\r\nDTEND:20270104T071500Z\r\nSUMMARY:KV \u00B7 Alt\r\nX-VISITPLAN-KIND:slot\r\nX-VISITPLAN-STATE:booked\r\nX-VISITPLAN-TYPE:KV\r\nX-VISITPLAN-PERSON:Alt\r\nEND:VEVENT';
 	const e = C.eventToObj(C.parseIcs(old)[0], 'Europe/Berlin', 'ABSAGEN'); assert.equal(e.state, 'booked'); assert.equal(e.person, 'Alt'); assert.equal(e.dirty, true);
+	// an entry with the template of 0.4 (no remark line) is completed as well
+	const v04 = synced.replace('\\nAnmerkung: MA Sono', ''); const f = C.eventToObj(C.parseIcs(v04)[0], 'Europe/Berlin', 'ABSAGEN'); assert.equal(f.dirty, true); assert.equal(f.state, 'booked');
 	assert.deepEqual(C.parseDescription('Hallo: Welt\nnur Text'), { found: false, fields: {}, notes: 'Hallo: Welt\nnur Text' });
 });
 ok('alternating weeks', () => {
@@ -134,5 +142,33 @@ ok('alternating weeks', () => {
 	assert.deepEqual([...new Set(r.slots.filter(x => x.typeId === 'eb').map(x => x.date))], ['2027-08-14', '2027-08-28']);
 	assert.deepEqual([...new Set(r.slots.filter(x => x.typeId === 'kg').map(x => x.date))], ['2027-08-02', '2027-08-16']);
 	assert.equal(C.planRollout(cfg, Object.assign({}, pat, { cycle: 1 }), '2027-08-02', '2027-08-29').slots.length, 4 * (12 + 2), 'with one week only the blocks of week 1 count');
+});
+ok('local time with its zone', () => {
+	assert.deepEqual(C.zoneRule('Europe/Berlin'), { std: 60, dst: 120 }); assert.deepEqual(C.zoneRule('Europe/Vienna'), { std: 60, dst: 120 }); assert.deepEqual(C.zoneRule('Europe/Zurich'), { std: 60, dst: 120 });
+	assert.deepEqual(C.zoneRule('Europe/London'), { std: 0, dst: 60 }); assert.equal(C.zoneRule('America/New_York'), null); assert.equal(C.zoneRule('Asia/Tokyo'), null); assert.equal(C.zoneRule('Nowhere/Else'), null); assert.equal(C.zoneRule(''), null);
+	const ev = { uid: 'vp-z', kind: 'slot', state: 'free', typeCode: 'KV', practId: 'p1', start: new Date('2027-01-04T07:00:00Z'), end: new Date('2027-01-04T07:15:00Z') };
+	C.setOptions({ zone: 'Europe/Berlin' });
+	const ics = C.buildIcs(ev, 'ABSAGEN');
+	assert.ok(ics.includes('DTSTART;TZID=Europe/Berlin:20270104T080000\r\n')); assert.ok(ics.includes('DTEND;TZID=Europe/Berlin:20270104T081500\r\n'));
+	assert.ok(ics.includes('BEGIN:VTIMEZONE\r\nTZID:Europe/Berlin\r\nBEGIN:DAYLIGHT\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0200\r\nDTSTART:19700329T020000\r\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU\r\nEND:DAYLIGHT\r\nBEGIN:STANDARD\r\nTZOFFSETFROM:+0200\r\nTZOFFSETTO:+0100\r\nDTSTART:19701025T030000\r\nRRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT'));
+	const back = C.eventToObj(C.parseIcs(ics)[0], 'Europe/Berlin', 'ABSAGEN'); assert.equal(back.start.toISOString(), '2027-01-04T07:00:00.000Z'); assert.equal(back.startMin, 480); assert.equal(back.dirty, false);
+	const summer = C.buildIcs(Object.assign({}, ev, { start: new Date('2027-06-14T06:20:00Z'), end: new Date('2027-06-14T06:40:00Z') }), 'X'); assert.ok(summer.includes('DTSTART;TZID=Europe/Berlin:20270614T082000'));
+	// an entry still written in UTC is marked for rewriting once the zone can be written
+	C.setOptions({}); const utc = C.buildIcs(ev, 'ABSAGEN'); assert.ok(utc.includes('DTSTART:20270104T070000Z')); assert.equal(C.eventToObj(C.parseIcs(utc)[0], 'Europe/Berlin', 'ABSAGEN').dirty, false);
+	C.setOptions({ zone: 'Europe/Berlin' }); assert.equal(C.eventToObj(C.parseIcs(utc)[0], 'Europe/Berlin', 'ABSAGEN').dirty, true);
+	// zones without the European rule keep UTC
+	C.setOptions({ zone: 'America/New_York' }); assert.ok(C.buildIcs(ev, 'X').includes('DTSTART:20270104T070000Z')); C.setOptions({});
+});
+ok('reduced staffing', () => {
+	const c3 = Object.assign({}, cfg, { vacations: [], reductions: [{ id: 'r1', practitionerIds: ['p1'], from: '2027-04-05', to: '2027-04-09', weekdays: [], typeCode: '', every: 4 }] });
+	// one week: Mon 12+6, Tue 12+3, Wed 8, Thu 12+12, Fri 12 = 77; every fourth of each block falls away: 3+1 + 3+0 + 2 + 3+3 + 3 = 18
+	const r = C.planRollout(c3, pattern, '2027-04-05', '2027-04-09'); assert.equal(r.reduced, 18); assert.equal(r.slots.length, 77 - 18);
+	assert.deepEqual(r.slots.filter(x => x.date === '2027-04-05' && x.typeId === 'kg').map(x => x.startMin).slice(0, 5), [480, 500, 520, 560, 580], 'the fourth slot (09:00) is missing');
+	assert.equal(C.planRollout(c3, Object.assign({}, pattern, { practitionerId: 'p2' }), '2027-04-05', '2027-04-09').slots.length, 77, 'other practitioners are not affected');
+	const only = Object.assign({}, c3, { reductions: [{ id: 'r2', practitionerIds: [], from: '2027-04-05', to: '2027-04-09', weekdays: [1], typeCode: 'KG', every: 2 }] });
+	assert.equal(C.planRollout(only, pattern, '2027-04-05', '2027-04-09').reduced, 6, 'Monday KG only, every second');
+	assert.equal(C.reductionN(c3, 'p1', '2027-04-12', 'KG'), 0); assert.equal(C.reductionN(c3, 'p1', '2027-04-06', 'KG'), 4);
+	const slots = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ date: '2027-04-05', typeCode: 'KG', startMin: 480 + i * 20, endMin: 500 + i * 20 })).concat([{ date: '2027-04-05', typeCode: 'MT', startMin: 840, endMin: 870 }, { date: '2027-04-05', typeCode: 'MT', startMin: 870, endMin: 900 }]);
+	const t = C.thin(slots, 4); assert.deepEqual(t.map(x => x.slot.startMin), [540, 620]); assert.equal(t[0].run.length, 8); assert.deepEqual(C.thin(slots, 2).map(x => x.slot.startMin), [500, 540, 580, 620, 870]); assert.equal(C.thin(slots, 1).length, 0);
 });
 console.log(n + ' tests passed');

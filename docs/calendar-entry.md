@@ -11,8 +11,8 @@ layout is binding.
 | Property | Content | Example |
 | --- | --- | --- |
 | `UID` | Unique identifier | `vp-3f9a…` |
-| `DTSTART`, `DTEND` | Start and end in UTC | `20270614T062000Z` |
-| `SUMMARY` | Short code; booked: code · name, first name; to be cancelled: prefix · code · name, first name | `KG · Muster, Erika` |
+| `DTSTART`, `DTEND` | Start and end in the time zone of the practice (`TZID`, with `VTIMEZONE`); in UTC for zones without the European summer time rule | `TZID=Europe/Berlin:20270614T082000` |
+| `SUMMARY` | Short code; booked: "code: first name name", optionally followed by "; remark"; to be cancelled: prefix · in front | `KG: Erika Muster` |
 | `CATEGORIES` | Short code of the appointment type | `KG` |
 | `COLOR` | Nearest CSS colour name (RFC 7986) | `lightgreen` |
 | `X-VISITPLAN-KIND` | Always `slot` | `slot` |
@@ -28,6 +28,7 @@ layout is binding.
 | `X-VISITPLAN-SMS` | `1` SMS reminder wanted, otherwise `0` | `1` |
 | `X-VISITPLAN-EMAIL` | Email, optional | `erika@example.org` |
 | `X-VISITPLAN-PHONE` | Phone, optional | `0221 5550101` |
+| `X-VISITPLAN-NOTE` | Remark, optional | `MA Sono` |
 
 ## Template in the description
 
@@ -40,18 +41,19 @@ Vorname:
 E-Mail: 
 Telefon: 
 SMS-Erinnerung: nein
+Anmerkung: 
 ```
 
 - The template can be filled in right in the Calendar app. If "Name" or "Vorname" holds a value, the slot counts as booked; if both are empty, it counts as free.
 - The next time the slots are shown in VisitPlan, title, state and the `X-VISITPLAN` fields are updated from the description. **The description takes precedence over the `X-VISITPLAN` fields.**
 - "SMS-Erinnerung" takes `ja` (yes) and `nein` (no). The app sends nothing itself; another service reads the field.
 - Lines below the template are kept as a note.
-- The spellings Nachname, Telefonnummer, E-Mail/Email, SMS Reminder and the English labels (Name, First name, Email, Phone, SMS reminder; yes/no) are recognised too.
+- The spellings Nachname, Telefonnummer, E-Mail/Email, SMS Reminder and the English labels (Name, First name, Email, Phone, SMS reminder, Remark; yes/no) are recognised too.
 
 ## Flows for services
 
 - **Find a free slot:** read entries with `X-VISITPLAN-KIND:slot` and `X-VISITPLAN-STATE:free` in the period you need. Also check that name and first name in the template are empty: a slot may have been filled in the Calendar app before VisitPlan updated its state.
-- **Book:** the simplest way is to fill in the template in `DESCRIPTION`. In full: also set `X-VISITPLAN-STATE:booked`, the person fields and `SUMMARY` to "code · name, first name". Write with `If-Match` and the ETag you read, so that no slot is booked twice.
+- **Book:** the simplest way is to fill in the template in `DESCRIPTION`. In full: also set `X-VISITPLAN-STATE:booked`, the person fields and `SUMMARY` to "code: first name name". Write with `If-Match` and the ETag you read, so that no slot is booked twice.
 - **Release:** clear name and first name in the template. In full: also set `X-VISITPLAN-STATE:free`, remove the person fields, set `SUMMARY` to the short code.
 - **Cancel:** read entries with `X-VISITPLAN-STATE:cancel`, cancel the appointment, then delete the entry.
 

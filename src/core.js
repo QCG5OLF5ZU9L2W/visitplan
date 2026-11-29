@@ -7,6 +7,10 @@
 	'use strict';
 	var VP = root.VisitPlan = root.VisitPlan || {};
 
+	/** zone: write times in this time zone instead of UTC where its rules are known. noteInTitle: show the remark in the title. */
+	var opts = { zone: '', noteInTitle: false };
+	function setOptions(o) { opts.zone = (o && o.zone) || ''; opts.noteInTitle = !!(o && o.noteInTitle); }
+
 	// ---------- dates (local calendar dates as 'YYYY-MM-DD') ----------
 	function pad(n) { return (n < 10 ? '0' : '') + n; }
 	function ymd(y, m, d) { return y + '-' + pad(m) + '-' + pad(d); }
@@ -124,6 +128,33 @@
 		return { date: ymd(l.getUTCFullYear(), l.getUTCMonth() + 1, l.getUTCDate()), min: l.getUTCHours() * 60 + l.getUTCMinutes() };
 	}
 
+	var zoneCache = {};
+	/**
+	 * Standard and summer offset of a zone that follows the European rule (change on the last Sunday of March
+	 * and October at 01:00 UTC), or null. Only for such zones the app can write a correct VTIMEZONE.
+	 */
+	function zoneRule(tz) {
+		if (!tz) { return null; }
+		if (tz in zoneCache) { return zoneCache[tz]; }
+		var r = null;
+		try {
+			var std = tzOffsetMin(tz, new Date(Date.UTC(2027, 0, 15, 12))), dst = tzOffsetMin(tz, new Date(Date.UTC(2027, 6, 15, 12)));
+			var ok = dst - std === 60 && tzOffsetMin(tz, new Date(Date.UTC(2027, 2, 28, 0, 30))) === std && tzOffsetMin(tz, new Date(Date.UTC(2027, 2, 28, 1, 30))) === dst
+				&& tzOffsetMin(tz, new Date(Date.UTC(2027, 9, 31, 0, 30))) === dst && tzOffsetMin(tz, new Date(Date.UTC(2027, 9, 31, 1, 30))) === std;
+			if (ok) { r = { std: std, dst: dst }; }
+		} catch (e) { r = null; }
+		zoneCache[tz] = r; return r;
+	}
+	function fmtOff(min) { var a = Math.abs(min); return (min < 0 ? '-' : '+') + pad(Math.floor(a / 60)) + pad(a % 60); }
+	function vtimezone(tz, rule) {
+		function hm(min) { return pad(Math.floor(min / 60)) + pad(min % 60) + '00'; }
+		return ['BEGIN:VTIMEZONE', 'TZID:' + tz,
+			'BEGIN:DAYLIGHT', 'TZOFFSETFROM:' + fmtOff(rule.std), 'TZOFFSETTO:' + fmtOff(rule.dst), 'DTSTART:19700329T' + hm(60 + rule.std), 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
+			'BEGIN:STANDARD', 'TZOFFSETFROM:' + fmtOff(rule.dst), 'TZOFFSETTO:' + fmtOff(rule.std), 'DTSTART:19701025T' + hm(60 + rule.dst), 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD',
+			'END:VTIMEZONE'];
+	}
+	function localStamp(dt, tz) { var z = utcToZoned(dt, tz); return z.date.replace(/-/g, '') + 'T' + pad(Math.floor(z.min / 60)) + pad(z.min % 60) + '00'; }
+
 	// ---------- planning ----------
 	function byId(list, id) { for (var i = 0; i < (list || []).length; i++) { if (list[i].id === id) { return list[i]; } } return null; }
 	/** Map date -> reason for every day in [from, to] on which no slots may be created. */
@@ -171,9 +202,36 @@
 		var diff = Math.round((toJd(mondayOf(date)) - toJd(mondayOf(anchor))) / 7);
 		return ((diff % n) + n) % n + 1;
 	}
+	/**
+	 * Reduced staffing: n when every n-th slot is dropped for this practitioner, day and type, else 0.
+	 * A rule holds practitionerIds (empty = everyone), from, to, weekdays (empty = every day), typeCode ('' = every type), every.
+	 */
+	function reductionN(cfg, practitionerId, date, typeCode) {
+		var best = 0, wd = weekday(date);
+		(cfg.reductions || []).forEach(function (r) {
+			var n = parseInt(r.every, 10) || 0; if (n < 2 || date < r.from || date > r.to) { return; }
+			if ((r.practitionerIds || []).length && r.practitionerIds.indexOf(practitionerId) < 0) { return; }
+			if ((r.weekdays || []).length && r.weekdays.map(Number).indexOf(wd) < 0) { return; }
+			if (r.typeCode && r.typeCode !== typeCode) { return; }
+			if (!best || n < best) { best = n; }
+		});
+		return best;
+	}
+	/**
+	 * Every n-th slot of each run of adjoining slots of one type on one day: [{ slot, run }].
+	 * Used to thin out slots that are already in the calendar; counting matches planRollout for an untouched block.
+	 */
+	function thin(slots, n) {
+		var runs = [], cur = null, out = [];
+		slots.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.startMin - b.startMin; }).forEach(function (s) {
+			if (cur && cur.date === s.date && cur.type === s.typeCode && cur.end === s.startMin) { cur.items.push(s); cur.end = s.endMin; } else { cur = { date: s.date, type: s.typeCode, end: s.endMin, items: [s] }; runs.push(cur); }
+		});
+		if (n >= 2) { runs.forEach(function (r) { r.items.forEach(function (s, i) { if ((i + 1) % n === 0) { out.push({ slot: s, run: r.items }); } }); }); }
+		return out;
+	}
 	/** Slots a weekly pattern produces in [from, to], leaving out blocked days. */
 	function planRollout(cfg, pattern, from, to) {
-		var blocked = blockedDays(cfg, pattern.practitionerId, from, to), slots = [], skipped = [], seen = {}, partial = 0;
+		var blocked = blockedDays(cfg, pattern.practitionerId, from, to), slots = [], skipped = [], seen = {}, partial = 0, reduced = 0;
 		for (var j = toJd(from); j <= toJd(to); j++) {
 			var d = fromJd(j), wd = weekday(d);
 			var wk = cycleWeek(pattern, d);
@@ -185,14 +243,16 @@
 				var type = byId(cfg.types, b.typeId); if (!type) { return; }
 				var dur = +type.duration, s = toMin(b.start), e = toMin(b.end);
 				if (!(dur > 0)) { return; }
+				var every = reductionN(cfg, pattern.practitionerId, d, type.code), k = 0;
 				for (var t = s; t + dur <= e; t += dur) {
+					k++; if (every && k % every === 0) { reduced++; continue; }
 					var t2 = t + dur, hit = false;
 					for (var w = 0; w < wins.length; w++) { if (t < wins[w][1] && t2 > wins[w][0]) { hit = true; } }
 					if (hit) { partial++; } else { slots.push({ date: d, startMin: t, endMin: t2, typeId: type.id }); }
 				}
 			});
 		}
-		return { slots: slots, skipped: skipped, partial: partial };
+		return { slots: slots, skipped: skipped, partial: partial, reduced: reduced };
 	}
 
 	// ---------- colours ----------
@@ -212,9 +272,10 @@
 		if (!isHex(hex)) { return '#1B1F24'; }
 		var c = hexToRgb(hex); return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255 > 0.6 ? '#1B1F24' : '#FFFFFF';
 	}
-	var PASTELS = [['Rose', '#F8C8DC'], ['Coral', '#F9C6B8'], ['Peach', '#FAD7A8'], ['Sand', '#F3E3B3'], ['Lemon', '#F7EFA6'], ['Lime', '#DDEFA9'],
-		['Mint', '#BFE3C6'], ['Sage', '#C9DCC0'], ['Turquoise', '#B5E3DD'], ['Aqua', '#B8E2F2'], ['Sky', '#BCD6F5'], ['Lavender', '#CFCBF2'],
-		['Lilac', '#E0C8F0'], ['Mallow', '#EFC6E6'], ['Mist', '#D9DEE4'], ['Stone', '#E3D9CF']];
+	/** Pastel tones that are CSS colour names: the Calendar app only knows names, so each of these stays distinct there. */
+	var PASTELS = [['Rose', '#FFB6C1'], ['Peach', '#FFDAB9'], ['Sand', '#FFE4B5'], ['Lemon', '#F0E68C'], ['Lime', '#98FB98'], ['Mint', '#7FFFD4'],
+		['Turquoise', '#AFEEEE'], ['Aqua', '#ADD8E6'], ['Sky', '#87CEFA'], ['Steel', '#B0C4DE'], ['Lavender', '#E6E6FA'], ['Lilac', '#D8BFD8'],
+		['Mallow', '#DDA0DD'], ['Blush', '#FFE4E1'], ['Wheat', '#F5DEB3'], ['Mist', '#D3D3D3']];
 
 	// ---------- iCalendar ----------
 	function esc(s) { return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
@@ -233,14 +294,15 @@
 		return dt.getUTCFullYear() + pad(dt.getUTCMonth() + 1) + pad(dt.getUTCDate()) + 'T' + pad(dt.getUTCHours()) + pad(dt.getUTCMinutes()) + pad(dt.getUTCSeconds()) + 'Z';
 	}
 	// ---------- person template in the description ----------
-	var FIELD_LABELS = { person: 'Name', firstName: 'Vorname', email: 'E-Mail', phone: 'Telefon', sms: 'SMS-Erinnerung' };
+	var FIELD_LABELS = { person: 'Name', firstName: 'Vorname', email: 'E-Mail', phone: 'Telefon', sms: 'SMS-Erinnerung', note: 'Anmerkung' };
 	var FIELD_ALIASES = { person: ['name', 'nachname', 'last name', 'surname'], firstName: ['vorname', 'first name', 'given name'], email: ['e-mail', 'email', 'mail'],
-		phone: ['telefon', 'telefonnummer', 'phone', 'tel', 'mobil'], sms: ['sms-erinnerung', 'sms erinnerung', 'sms-reminder', 'sms reminder', 'sms'] };
+		phone: ['telefon', 'telefonnummer', 'phone', 'tel', 'mobil'], sms: ['sms-erinnerung', 'sms erinnerung', 'sms-reminder', 'sms reminder', 'sms'], note: ['anmerkung', 'anmerkungen', 'bemerkung', 'notiz', 'note', 'remark', 'comment'] };
 	var YES = /^(ja|j|yes|y|x|1|true|oui|si|s\u00ED|tak)$/i;
-	function fullName(ev) { return [ev.person, ev.firstName].filter(Boolean).join(', '); }
+	/** First name, then name: the order used in the title and in lists. */
+	function fullName(ev) { return [ev.firstName, ev.person].filter(Boolean).join(' '); }
 	/** The template every slot carries in its description, so that it can be filled in right in the calendar. */
 	function describe(ev) {
-		var L = FIELD_LABELS, lines = [L.person + ': ' + (ev.person || ''), L.firstName + ': ' + (ev.firstName || ''), L.email + ': ' + (ev.email || ''), L.phone + ': ' + (ev.phone || ''), L.sms + ': ' + (ev.sms ? 'ja' : 'nein')];
+		var L = FIELD_LABELS, lines = [L.person + ': ' + (ev.person || ''), L.firstName + ': ' + (ev.firstName || ''), L.email + ': ' + (ev.email || ''), L.phone + ': ' + (ev.phone || ''), L.sms + ': ' + (ev.sms ? 'ja' : 'nein'), L.note + ': ' + (ev.note || '')];
 		if (ev.notes) { lines.push('', ev.notes); }
 		return lines.join('\n');
 	}
@@ -255,13 +317,12 @@
 		if (found) { fields.sms = YES.test(fields.sms || ''); }
 		return { found: found, fields: fields, notes: notes.join('\n').trim() };
 	}
+	/** Title: code when free, "code: first name name" when booked, with the cancel prefix in front when marked. */
 	function summaryFor(ev, cancelPrefix) {
 		if (ev.kind !== 'slot') { return ev.label || ''; }
-		var parts = [], name = fullName(ev);
-		if (ev.state === 'cancel') { parts.push(cancelPrefix || 'ABSAGEN'); }
-		parts.push(ev.typeCode || '');
-		if (ev.state !== 'free' && name) { parts.push(name); }
-		return parts.join(' \u00B7 ');
+		var name = fullName(ev), t = ev.typeCode || '';
+		if (ev.state !== 'free' && name) { t += ': ' + name; if (opts.noteInTitle && ev.note) { t += '; ' + ev.note; } }
+		return ev.state === 'cancel' ? (cancelPrefix || 'ABSAGEN') + ' \u00B7 ' + t : t;
 	}
 	/**
 	 * Build the calendar entry. Slots carry UTC start/end (ev.start, ev.end as Date);
@@ -269,11 +330,17 @@
 	 */
 	function buildIcs(ev, cancelPrefix, now) {
 		now = now || new Date();
-		var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'CALSCALE:GREGORIAN', 'PRODID:-//VisitPlan//VisitPlan//EN', 'BEGIN:VEVENT'];
+		var timed = ev.kind === 'slot' || (ev.start && ev.end), rule = timed ? zoneRule(opts.zone) : null;
+		var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'CALSCALE:GREGORIAN', 'PRODID:-//VisitPlan//VisitPlan//EN'];
+		if (rule) { L = L.concat(vtimezone(opts.zone, rule)); }
+		L.push('BEGIN:VEVENT');
 		L.push('UID:' + esc(ev.uid));
 		L.push('DTSTAMP:' + utcStamp(now));
 		L.push('LAST-MODIFIED:' + utcStamp(now));
-		if (ev.kind === 'slot' || (ev.start && ev.end)) {
+		if (timed && rule) {
+			// local time with its zone, so that the Calendar app shows the time of the practice in its editor
+			L.push('DTSTART;TZID=' + opts.zone + ':' + localStamp(ev.start, opts.zone)); L.push('DTEND;TZID=' + opts.zone + ':' + localStamp(ev.end, opts.zone));
+		} else if (timed) {
 			L.push('DTSTART:' + utcStamp(ev.start)); L.push('DTEND:' + utcStamp(ev.end));
 		} else {
 			L.push('DTSTART;VALUE=DATE:' + ev.date.replace(/-/g, ''));
@@ -298,6 +365,7 @@
 				if (ev.person) { L.push('X-VISITPLAN-PERSON:' + esc(ev.person)); }
 				if (ev.firstName) { L.push('X-VISITPLAN-FIRSTNAME:' + esc(ev.firstName)); }
 				L.push('X-VISITPLAN-SMS:' + (ev.sms ? '1' : '0'));
+				if (ev.note) { L.push('X-VISITPLAN-NOTE:' + esc(ev.note)); }
 				if (ev.email) { L.push('X-VISITPLAN-EMAIL:' + esc(ev.email)); }
 				if (ev.phone) { L.push('X-VISITPLAN-PHONE:' + esc(ev.phone)); }
 			}
@@ -344,20 +412,23 @@
 			o.start = s.utc; o.end = e && !e.allDay ? e.utc : new Date(s.utc.getTime() + 20 * 60000);
 			o.state = g('X-VISITPLAN-STATE') || 'free'; o.typeCode = g('X-VISITPLAN-TYPE') || g('CATEGORIES');
 			o.paid = g('X-VISITPLAN-PAID') === '1'; o.colorHex = g('X-VISITPLAN-COLOR');
-			o.person = g('X-VISITPLAN-PERSON'); o.firstName = g('X-VISITPLAN-FIRSTNAME'); o.email = g('X-VISITPLAN-EMAIL'); o.phone = g('X-VISITPLAN-PHONE'); o.sms = g('X-VISITPLAN-SMS') === '1';
+			o.person = g('X-VISITPLAN-PERSON'); o.firstName = g('X-VISITPLAN-FIRSTNAME'); o.email = g('X-VISITPLAN-EMAIL'); o.phone = g('X-VISITPLAN-PHONE'); o.sms = g('X-VISITPLAN-SMS') === '1'; o.note = g('X-VISITPLAN-NOTE');
 			// The description is what people edit in the calendar app, so it wins over the hidden fields.
 			var pd = parseDescription(o.description), changed = false, st = o.state;
 			o.notes = pd.found ? pd.notes : o.description;
 			if (pd.found) {
-				['person', 'firstName', 'email', 'phone'].forEach(function (k) { var val = pd.fields[k] || ''; if (st !== 'free' || val) { if (val !== o[k]) { changed = true; } o[k] = val; } });
+				['person', 'firstName', 'email', 'phone', 'note'].forEach(function (k) { var val = pd.fields[k] || ''; if (st !== 'free' || val) { if (val !== o[k]) { changed = true; } o[k] = val; } });
+				if (!('note' in pd.fields)) { changed = true; }
 				if (pd.fields.sms !== o.sms && (st !== 'free' || pd.fields.sms)) { changed = true; o.sms = pd.fields.sms; }
 			}
 			var has = !!(o.person || o.firstName);
 			if (st === 'free' && has) { st = 'booked'; } else if (st !== 'free' && !has) { st = 'free'; }
-			if (st === 'free') { o.person = ''; o.firstName = ''; o.email = ''; o.phone = ''; o.sms = false; }
+			if (st === 'free') { o.person = ''; o.firstName = ''; o.email = ''; o.phone = ''; o.sms = false; o.note = ''; }
 			/** dirty: the entry was changed outside VisitPlan (or predates the template) and should be written back in full. */
 			o.dirty = st !== o.state || changed || !pd.found; o.state = st;
 			if (cancelPrefix !== undefined && o.label !== summaryFor(o, cancelPrefix)) { o.dirty = true; }
+			// written in UTC by an older version although the zone can be written now
+			if (zoneRule(opts.zone) && /Z$/.test(v.DTSTART.value)) { o.dirty = true; }
 			var z = utcToZoned(o.start, tz), z2 = utcToZoned(o.end, tz);
 			o.date = z.date; o.startMin = z.min; o.endMin = z2.min;
 		} else if (s.allDay) {
@@ -388,6 +459,6 @@
 
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
-		byId: byId, blockedDays: blockedDays, planRollout: planRollout, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
+		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
 		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp };
 })(typeof window !== 'undefined' ? window : globalThis);

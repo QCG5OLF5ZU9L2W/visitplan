@@ -126,3 +126,17 @@
 .vp-stat { border: 1px solid var(--color-border, #e3e6ea); background: var(--color-main-background, #fff); }
 .vp-stat-n { font-variant-numeric: tabular-nums; }
 .vp-badge { border-color: rgba(0, 0, 0, 0.16); }
+
+/* ---------- 0.5.2: selected block, real calendar week ---------- */
+.vp-block-sel { outline: 3px solid var(--color-primary-element, #0b5cad); outline-offset: 1px; z-index: 2; }
+.vp-selbar { background: var(--color-primary-element-light, #e6eff7); border-radius: var(--border-radius-large, 10px); padding: 8px 12px; }
+.vp-week-real .vp-daycol { background: repeating-linear-gradient(to bottom, transparent 0, transparent 83px, var(--color-border, #e9ecef) 83px, var(--color-border, #e9ecef) 84px); }
+.vp-week-real .vp-daycol-off { background-color: var(--color-background-dark, #f1f3f5); }
+.vp-week-real .vp-dayhead { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+.vp-app .vp-daycol button.vp-slot { position: absolute; left: 3px; right: 3px; width: auto; box-sizing: border-box; min-height: 0 !important; margin: 0; padding: 0 6px !important; border: 1px solid rgba(0, 0, 0, 0.18) !important; border-radius: 4px !important; font-size: 11.5px; font-weight: 500; line-height: 1.2; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.vp-app .vp-daycol button.vp-slot:hover, .vp-app .vp-daycol button.vp-slot:focus-visible { filter: brightness(0.94); border-color: rgba(0, 0, 0, 0.5) !important; }
+.vp-app .vp-daycol button.vp-slot-booked { font-weight: 700; border-color: rgba(0, 0, 0, 0.55) !important; }
+.vp-app .vp-daycol button.vp-slot-cancel { font-weight: 700; text-decoration: line-through; outline: 2px dashed #c7651a; outline-offset: -2px; }
+.vp-app .vp-daycol button.vp-slot-past { opacity: 0.55; }
+.vp-owncolors .vp-row { margin: 6px 0; }
+.vp-owncolor-name { min-width: 160px; }

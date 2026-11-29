@@ -12,7 +12,7 @@ Nextcloud, wer einen Kalender sehen oder ändern darf.
 
 ## Stand
 
-Version 0.5.1 ist eine Testversion. Die Planungslogik und der komplette Ablauf der Oberfläche
+Version 0.5.2 ist eine Testversion. Die Planungslogik und der komplette Ablauf der Oberfläche
 sind durch automatische Tests gegen einen Kalender im Speicher abgedeckt. In einer echten
 Nextcloud wurde die App bisher nur kurz ausprobiert. Bitte melden Sie Auffälligkeiten in der
 [Fehlerliste](https://github.com/QCG5OLF5ZU9L2W/visitplan/issues).
@@ -21,9 +21,12 @@ Nextcloud wurde die App bisher nur kurz ausprobiert. Bitte melden Sie Auffällig
 
 - **Wochenmuster** je Behandler: Blöcke mit der Maus aufziehen, verschieben, in der Länge ziehen
 - **Wechselwochen**: Ein Muster kann über einen Zyklus von bis zu vier verschiedenen Wochen laufen
+- **Kalenderwochen-Ansicht**: die echten Termine einer beliebigen Woche im Planungsfeld sehen und dort bearbeiten
+- **Änderungen für die Zukunft übernehmen**: nach einer Musteränderung die freien zukünftigen Termine in einem Schritt ersetzen
+- **Reduzierte Besetzung**: für einen Zeitraum jeden n-ten Termin entfallen lassen, wenn Unterstützungspersonal fehlt
 - **Ausrollen** über einen Zeitraum mit Vorschau: neue Termine, ausgesparte Tage, Überschneidungen, schon belegte Termine
 - **Feiertage und Brückentage** für Deutschland, Österreich und die Schweiz, je Bundesland oder Kanton
-- **Terminarten** mit Kürzel, Pastellfarbe oder eigener Farbe, Dauer und Kostenkennzeichen
+- **Terminarten** mit Kürzel, Pastellfarbe oder eigener Farbe, Dauer und Kostenkennzeichen; je Behandler sind eigene Farben möglich, die Vorrang haben
 - **Belegen** in der App oder direkt in der Kalender-App, über eine Vorlage in der Beschreibung des Eintrags
 - **Urlaub und Betriebsferien**, ganztägig oder mit Uhrzeit: freie Termine werden entfernt, belegte lassen sich zur Absage markieren
 - **Sammeländerungen** freier Termine, auch auf eine Terminart anderer Dauer
@@ -82,6 +85,8 @@ Nextcloud direkt auf den Kalendereinträgen. Den Aufbau eines Eintrags beschreib
 - Die Kollisionsprüfung greift beim Ausrollen. Ganztägige und als „frei“ markierte Einträge zählen nicht.
 - Rückgängig gibt es für die letzten zehn Massenaktionen. Einzelne Belegungen stehen im Protokoll und werden von Hand zurückgenommen.
 - Überlappende Blöcke in einem Muster werden noch nicht verhindert.
+- Reduzierte Besetzung dünnt Termine aus; andere Termindauern für einen Zeitraum werden nicht unterstützt. Bleibt ein belegter Termin stehen und entfällt stattdessen der nächste freie, bringt ein erneutes Ausrollen des Zeitraums den entfallenen zurück.
+- Ortszeit mit Zeitzone wird für Zonen mit der europäischen Sommerzeitregel geschrieben; andere Zonen bleiben bei UTC.
 - Schweizer Feiertage sind eine Auswahlliste und müssen je Kanton geprüft werden. Deutsche
   Feiertage, die nur in einzelnen Gemeinden gelten, lassen sich zu- oder abschalten.
 - Feiertagsnamen im Kalender stehen in der Sprache des Benutzers, der ausrollt.

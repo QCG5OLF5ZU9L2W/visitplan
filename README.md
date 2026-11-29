@@ -12,7 +12,7 @@ see or change a calendar.
 
 ## Status
 
-Version 0.5.1 is a test version. The planning logic and the complete flow of the interface
+Version 0.5.2 is a test version. The planning logic and the complete flow of the interface
 are covered by automated tests against an in-memory calendar. In a real Nextcloud the app has
 only been tried briefly so far. Please report what you find in the
 [issue tracker](https://github.com/QCG5OLF5ZU9L2W/visitplan/issues).
@@ -21,9 +21,12 @@ only been tried briefly so far. Please report what you find in the
 
 - **Weekly patterns** per practitioner: draw blocks with the mouse, move them, change their length
 - **Alternating weeks**: a pattern can run over a cycle of up to four different weeks
+- **Calendar week view**: see the real slots of any week in the planning grid and edit them there
+- **Apply changes to the future**: after changing the pattern, replace the free future slots in one step
+- **Reduced staffing**: drop every n-th slot for a period when support staff is short
 - **Rollout** over a period with a preview: slots to create, days left out, collisions, slots already booked
 - **Public holidays and bridge days** for Germany, Austria and Switzerland, by federal state or canton
-- **Appointment types** with short code, pastel colour or a colour of your own, duration and paid/free flag
+- **Appointment types** with short code, pastel colour or a colour of your own, duration and paid/free flag; each practitioner can have own colours that take precedence
 - **Booking** in the app or right in the Calendar app, through a template in the entry's description
 - **Vacations and closures**, all day or with clock times: free slots are removed, booked ones can be marked for cancellation
 - **Bulk changes** of free slots, also to a type of another length
@@ -81,6 +84,8 @@ through Nextcloud's CalDAV interface. The layout of an entry is described in
 - The collision check runs when rolling out. All-day entries and entries marked as free time do not count.
 - Undo covers the latest ten bulk actions. Single bookings are logged but undone by hand.
 - Overlapping blocks in a pattern are not prevented yet.
+- Reduced staffing thins out slots; other slot lengths for a period are not supported. If a booked slot is kept and the next free one dropped instead, rolling out that period again brings the dropped one back.
+- Local time with a time zone is written for zones with the European summer time rule; other zones keep UTC.
 - Swiss holidays are offered as a list and have to be checked per canton. German holidays that
   apply only in some municipalities can be switched on or off.
 - Holiday names in the calendar are written in the language of the user who rolls out.

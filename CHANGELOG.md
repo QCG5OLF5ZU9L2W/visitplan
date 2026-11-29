@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.2
+
+### Added
+- Calendar week in the weekly pattern tab: shows the real slots of a week; click a slot to edit type, times and booking, drag to add slots
+- Click a block in the pattern to change its appointment type
+- Apply changes to the future: replaces the free future slots with the pattern as it is now; booked slots that no longer fit can be marked for cancellation
+- Reduced staffing: every n-th slot of a block is dropped for a period, for chosen practitioners, weekdays and types, with options for booked slots
+- Remark line in the description template and in the slot dialog
+- Own colours per practitioner that take precedence over the colour of the appointment type
+
+### Changed
+- Title of a booked slot is now "code: first name name"; the remark can be shown in the title
+- Slots are written in the time zone of the practice instead of UTC where the zone follows the European summer time rule
+- The colour palette now holds pastel colours that are CSS colour names, so the Calendar app shows each of them distinctly
+
 ## 0.5.1
 
 ### Changed

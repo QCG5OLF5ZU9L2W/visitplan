@@ -2,7 +2,7 @@
 
 Deutsch: [benutzerhandbuch.md](benutzerhandbuch.md)
 
-VisitPlan has seven tabs. This guide follows the order in which you need them the first time.
+VisitPlan has eight tabs. This guide follows the order in which you need them the first time.
 
 ## Practitioners
 
@@ -10,6 +10,8 @@ Add everyone whose office hours you plan. For each practitioner you choose where
 
 - **New calendar per year (automatic):** VisitPlan creates a calendar such as "Office hours Dr. Müller 2027" the first time you plan slots for that year. A finished year can later be archived or deleted as a whole.
 - **Use an existing calendar:** choose one of the calendars you may write to, including calendars shared with you.
+
+**Own colours:** by default a type has the same colour for everyone. Under "Own colours" a practitioner can get a different colour for single types; it takes precedence over the colour of the type. Slots that exist keep their colour until they are rolled out again or applied to the future.
 
 What you may do follows from your rights in Nextcloud alone. To let colleagues plan a calendar,
 share it with them in the Calendar app with write access.
@@ -19,6 +21,7 @@ share it with them in the Calendar app with write access.
 - **Location:** country and federal state or canton decide which public holidays apply.
 - **Time zone:** the time zone of the practice. Slots are stored in UTC and shown correctly across daylight saving changes.
 - **Title prefix for slots to be cancelled:** the word put in front of the title, for example ABSAGEN.
+- **Show the remark in the title:** adds the remark of a booked slot behind the name.
 - **Public holidays:** ticked days are left out when rolling out. Switch single days on or off; the choice applies to every year.
 - **Bridge days:** single working days between a holiday and the weekend. Tick the ones on which you close.
 - **Other closed days:** add any other day on which nobody works.
@@ -26,8 +29,9 @@ share it with them in the Calendar app with write access.
 ## Appointment types
 
 Each type has a short code, a name, a colour, a duration in minutes and a paid/free flag.
-Short code and colour appear on every slot. Pastel colours are offered first because codes
-and names stay readable on them; you can also pick any colour of your own. Changes apply to
+Short code and colour appear on every slot. The palette holds pastel colours that the
+Calendar app shows exactly as chosen. A colour of your own appears there as the nearest named
+colour; the app warns when two types would look the same in the calendar. Changes apply to
 slots created from then on.
 
 ## Weekly pattern
@@ -39,6 +43,8 @@ A pattern describes one week for one practitioner.
 - Times snap to 15 minutes. The table below the week shows the same blocks and lets you type exact times.
 - Each block is cut into slots of the type's duration.
 - **Alternating weeks:** set "Cycle length" to two, three or four weeks. Each week of the cycle (Week A, B, C, D) has its own blocks; switch between them with the week buttons and copy one week to another as a starting point. "Week A is the week of" fixes where the count starts. From there the weeks follow each other in turn, also across the turn of the year. Holidays and vacations do not shift the rhythm. Shortening the cycle removes the blocks of the weeks that are dropped.
+- **Change the type of a block:** click a block. A bar above the week shows the selected block with its appointment type; choose another one there.
+- **Calendar week:** switch "Show" from "Pattern" to "Calendar week" to see the real slots of a week. Move between weeks with the arrows or the date. Click a slot to change its type or times, to book it, release it, mark it for cancellation or delete it. Drag on a free area to add slots of the chosen type on that day. Past slots cannot be removed.
 - **Keep rolled out ahead:** with a number of weeks greater than 0, the pattern is continued automatically whenever someone with write access opens the app.
 
 ## Roll out
@@ -54,11 +60,15 @@ Nothing changes until you click "Roll out now". Rolling out the same period twic
 nothing new. With "Replace free slots", free slots in the period are removed first; booked
 slots and slots in the past always stay.
 
+### Apply changes to the future
+
+After you changed types or times in a pattern, the slots that are already rolled out still follow the old pattern. "Apply changes to the future" replaces the free slots from a day you choose up to the last planned day with the pattern as it is now. The preview shows what is removed and created. Booked slots stay; those that no longer fit the pattern are listed and can be marked for cancellation one by one. The step can be undone in the log.
+
 ## Slots
 
 Show the slots of a practitioner for a period, then:
 
-- **Book:** enter name, first name, email, phone and whether an SMS reminder is wanted.
+- **Book:** enter name, first name, email, phone, whether an SMS reminder is wanted, and a remark. The title of a booked slot reads "code: first name name".
 - **Release**, **mark for cancellation** or **delete** single slots.
 - **Change or delete the free slots shown**, narrowed down by type, state and weekday. Changing to a type of another length cuts adjoining free slots anew.
 
@@ -71,6 +81,12 @@ Enter who is away, from when to when, all day or with clock times. "Check affect
 lists what is affected. On saving, free slots are deleted and the booked slots you tick are
 marked for cancellation. VisitPlan does not cancel anything itself; another service reads the
 mark. For a short-notice absence such as illness, enter today as the start.
+
+## Reduced staffing
+
+When the practitioners are there but less support staff, thin out the slots for a period: enter from and to, choose "drop every n-th slot", and narrow it down to practitioners, weekdays or one appointment type if needed. Counting runs within each block. The times of the other slots stay as they are.
+
+"Check affected slots" shows how many free slots are dropped. Booked slots that fall under the rule are listed with an option each: keep it and drop the next free slot instead, mark it for cancellation, or keep it and drop nothing. The rule also applies when the period is rolled out again. Saving can be undone in the log.
 
 ## Log
 

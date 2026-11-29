@@ -2,7 +2,7 @@
 
 English: [user-guide.md](user-guide.md)
 
-VisitPlan hat sieben Reiter. Dieses Handbuch folgt der Reihenfolge, in der Sie sie beim ersten Mal brauchen.
+VisitPlan hat acht Reiter. Dieses Handbuch folgt der Reihenfolge, in der Sie sie beim ersten Mal brauchen.
 
 ## Behandler
 
@@ -10,6 +10,8 @@ Legen Sie alle an, deren Sprechzeiten Sie planen. Für jeden Behandler wählen S
 
 - **Neuer Kalender pro Jahr (automatisch):** VisitPlan legt einen Kalender wie „Sprechzeiten Dr. Müller 2027“ an, sobald Sie zum ersten Mal Termine für dieses Jahr planen. Ein abgeschlossenes Jahr lässt sich später als Ganzes archivieren oder löschen.
 - **Vorhandenen Kalender verwenden:** Wählen Sie einen der Kalender, in die Sie schreiben dürfen, auch für Sie freigegebene.
+
+**Eigene Farben:** Standardmäßig hat eine Terminart für alle dieselbe Farbe. Unter „Eigene Farben“ bekommt ein Behandler für einzelne Terminarten eine abweichende Farbe; sie hat Vorrang vor der Farbe der Terminart. Vorhandene Termine behalten ihre Farbe, bis sie neu ausgerollt oder für die Zukunft übernommen werden.
 
 Was Sie tun dürfen, ergibt sich allein aus Ihren Rechten in Nextcloud. Damit Kollegen einen
 Kalender planen können, geben Sie ihn in der Kalender-App mit Schreibrecht für sie frei.
@@ -19,6 +21,7 @@ Kalender planen können, geben Sie ihn in der Kalender-App mit Schreibrecht für
 - **Standort:** Land und Bundesland oder Kanton bestimmen, welche Feiertage gelten.
 - **Zeitzone:** die Zeitzone der Praxis. Termine werden in UTC gespeichert und über die Zeitumstellung hinweg richtig angezeigt.
 - **Titelzusatz für abzusagende Termine:** das Wort, das vor den Titel gesetzt wird, zum Beispiel ABSAGEN.
+- **Anmerkung im Titel anzeigen:** hängt die Anmerkung eines belegten Termins hinter den Namen.
 - **Feiertage:** Angehakte Tage werden beim Ausrollen ausgespart. Einzelne Tage lassen sich zu- oder abschalten; die Auswahl gilt für jedes Jahr.
 - **Brückentage:** einzelne Werktage zwischen Feiertag und Wochenende. Haken Sie die an, an denen Sie schließen.
 - **Weitere Schließtage:** jeder andere Tag, an dem niemand arbeitet.
@@ -26,8 +29,9 @@ Kalender planen können, geben Sie ihn in der Kalender-App mit Schreibrecht für
 ## Terminarten
 
 Jede Terminart hat ein Kürzel, einen Namen, eine Farbe, eine Dauer in Minuten und ein
-Kostenkennzeichen. Kürzel und Farbe erscheinen an jedem Termin. Pastellfarben stehen zuerst zur
-Wahl, weil Kürzel und Namen darauf lesbar bleiben; Sie können auch jede eigene Farbe wählen.
+Kostenkennzeichen. Kürzel und Farbe erscheinen an jedem Termin. Die Palette enthält Pastellfarben, die die
+Kalender-App genau so anzeigt. Eine eigene Farbe erscheint dort als die nächstliegende benannte
+Farbe; die App warnt, wenn zwei Terminarten im Kalender gleich aussähen.
 Änderungen gelten für Termine, die danach angelegt werden.
 
 ## Wochenmuster
@@ -39,6 +43,8 @@ Ein Muster beschreibt eine Woche für einen Behandler.
 - Die Zeiten rasten auf 15 Minuten ein. Die Tabelle unter der Woche zeigt dieselben Blöcke und erlaubt genaue Uhrzeiten.
 - Jeder Block wird in Termine der Dauer seiner Terminart geteilt.
 - **Wechselwochen:** Stellen Sie „Länge des Zyklus“ auf zwei, drei oder vier Wochen. Jede Woche des Zyklus (Woche A, B, C, D) hat eigene Blöcke; Sie wechseln mit den Wochen-Knöpfen und können eine Woche als Ausgangspunkt in eine andere kopieren. „Woche A ist die Woche vom“ legt fest, wo die Zählung beginnt. Von dort an wechseln sich die Wochen der Reihe nach ab, auch über den Jahreswechsel. Feiertage und Urlaub verschieben den Rhythmus nicht. Wird der Zyklus verkürzt, entfallen die Blöcke der wegfallenden Wochen.
+- **Terminart eines Blocks ändern:** Klicken Sie auf einen Block. Eine Leiste über der Woche zeigt den gewählten Block mit seiner Terminart; dort wählen Sie eine andere.
+- **Kalenderwoche:** Stellen Sie „Anzeigen“ von „Muster“ auf „Kalenderwoche“, um die echten Termine einer Woche zu sehen. Mit den Pfeilen oder dem Datum wechseln Sie die Woche. Ein Klick auf einen Termin öffnet ihn: Terminart oder Zeiten ändern, belegen, freigeben, zur Absage markieren oder löschen. Ziehen Sie auf einer freien Fläche, um an diesem Tag Termine der gewählten Art zu ergänzen. Vergangene Termine lassen sich nicht entfernen.
 - **Im Voraus ausgerollt halten:** Mit einer Wochenzahl über 0 wird das Muster automatisch weitergerollt, sobald jemand mit Schreibrecht die App öffnet.
 
 ## Ausrollen
@@ -54,11 +60,15 @@ Es ändert sich nichts, bis Sie auf „Jetzt ausrollen“ klicken. Denselben Zei
 auszurollen legt nichts Neues an. Mit „Freie Termine ersetzen“ werden freie Termine im Zeitraum
 zuerst entfernt; belegte Termine und Termine in der Vergangenheit bleiben immer stehen.
 
+### Änderungen für die Zukunft übernehmen
+
+Nach einer Änderung von Terminarten oder Zeiten im Muster folgen die schon ausgerollten Termine noch dem alten Muster. „Änderungen für die Zukunft übernehmen“ ersetzt die freien Termine ab einem Tag Ihrer Wahl bis zum letzten geplanten Tag durch das Muster in seinem jetzigen Stand. Die Vorschau zeigt, was entfällt und neu entsteht. Belegte Termine bleiben; die, die nicht mehr zum Muster passen, werden aufgeführt und lassen sich einzeln zur Absage markieren. Der Schritt lässt sich im Protokoll rückgängig machen.
+
 ## Termine
 
 Lassen Sie die Termine eines Behandlers für einen Zeitraum anzeigen, dann können Sie:
 
-- **Belegen:** Name, Vorname, E-Mail, Telefon und den Wunsch nach einer SMS-Erinnerung eintragen.
+- **Belegen:** Name, Vorname, E-Mail, Telefon, den Wunsch nach einer SMS-Erinnerung und eine Anmerkung eintragen. Der Titel eines belegten Termins lautet „Kürzel: Vorname Name“.
 - Einzelne Termine **freigeben**, **zur Absage markieren** oder **löschen**.
 - **Die angezeigten freien Termine ändern oder löschen**, eingegrenzt nach Art, Zustand und Wochentag. Beim Wechsel auf eine Terminart anderer Dauer werden zusammenhängende freie Termine neu geschnitten.
 
@@ -72,6 +82,12 @@ Termine prüfen“ listet auf, was betroffen ist. Beim Speichern werden freie Te
 die belegten Termine, die Sie anhaken, zur Absage markiert. VisitPlan sagt selbst nichts ab; ein
 anderer Dienst liest die Markierung. Für einen kurzfristigen Ausfall, etwa bei Krankheit, tragen
 Sie heute als Beginn ein.
+
+## Reduzierte Besetzung
+
+Sind die Behandler da, aber weniger Unterstützungspersonal, dünnen Sie die Termine für einen Zeitraum aus: Von und Bis eintragen, „jeder n-te Termin entfällt“ wählen und bei Bedarf auf Behandler, Wochentage oder eine Terminart eingrenzen. Gezählt wird innerhalb jedes Blocks. Die Zeiten der übrigen Termine bleiben, wie sie sind.
+
+„Betroffene Termine prüfen“ zeigt, wie viele freie Termine entfallen. Belegte Termine, die unter die Regel fallen, werden mit je einer Option aufgeführt: belassen und stattdessen den nächsten freien Termin entfallen lassen, zur Absage markieren oder ohne Ausgleich belassen. Die Regel gilt auch, wenn der Zeitraum erneut ausgerollt wird. Das Speichern lässt sich im Protokoll rückgängig machen.
 
 ## Protokoll
 
