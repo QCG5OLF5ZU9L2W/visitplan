@@ -171,4 +171,23 @@ ok('reduced staffing', () => {
 	const slots = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ date: '2027-04-05', typeCode: 'KG', startMin: 480 + i * 20, endMin: 500 + i * 20 })).concat([{ date: '2027-04-05', typeCode: 'MT', startMin: 840, endMin: 870 }, { date: '2027-04-05', typeCode: 'MT', startMin: 870, endMin: 900 }]);
 	const t = C.thin(slots, 4); assert.deepEqual(t.map(x => x.slot.startMin), [540, 620]); assert.equal(t[0].run.length, 8); assert.deepEqual(C.thin(slots, 2).map(x => x.slot.startMin), [500, 540, 580, 620, 870]); assert.equal(C.thin(slots, 1).length, 0);
 });
+ok('foreign properties survive a rewrite', () => {
+	C.setOptions({ zone: 'Europe/Berlin' });
+	const base = C.buildIcs({ uid: 'u1', kind: 'slot', practId: 'p1', typeCode: 'KG', colorHex: '#FFB6C1', paid: true, state: 'free', start: new Date('2027-06-14T06:00:00Z'), end: new Date('2027-06-14T06:20:00Z') }, 'ABSAGEN');
+	const longCode = 'X-JOHM-ORIGINAL;X-FROM=mail:' + 'a'.repeat(120);
+	const foreign = ['X-JOHM-CODE:R-4711', longCode, 'SEQUENCE:3', 'ATTENDEE;CN="Erika Muster":mailto:erika@example.org', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Erinnerung', 'TRIGGER:-PT15M', 'END:VALARM'];
+	// a service books the slot through the template and adds its own properties
+	const booked = base.replace(/\r\n /g, '').replace('Name: \\nVorname: ', 'Name: Muster\\nVorname: Erika').replace('END:VEVENT', foreign.join('\r\n') + '\r\nEND:VEVENT');
+	const v = C.parseIcs(booked)[0], o = C.eventToObj(v, 'Europe/Berlin', 'ABSAGEN');
+	assert.equal(o.state, 'booked'); assert.ok(o.dirty, 'changed outside VisitPlan'); assert.deepEqual(o.extra, foreign);
+	assert.ok(/^Name: Muster/.test(o.description), 'the description of a reminder does not replace the one of the entry');
+	const again = C.buildIcs(o, 'ABSAGEN').replace(/\r\n /g, '');
+	foreign.forEach(line => assert.ok(again.includes('\r\n' + line + '\r\n'), 'kept: ' + line.slice(0, 30)));
+	assert.equal((again.match(/\r\nX-JOHM-CODE:/g) || []).length, 1); assert.equal((again.match(/\r\nDESCRIPTION:/g) || []).length, 2);
+	assert.ok(again.indexOf('X-JOHM-CODE') < again.indexOf('END:VEVENT')); assert.ok(/X-VISITPLAN-STATE:booked/.test(again)); assert.ok(/SUMMARY:KG: Erika Muster\r\n/.test(again));
+	// a second rewrite changes nothing more and does not double anything
+	const o2 = C.eventToObj(C.parseIcs(C.buildIcs(o, 'ABSAGEN'))[0], 'Europe/Berlin', 'ABSAGEN'); assert.deepEqual(o2.extra, foreign); assert.ok(!o2.dirty);
+	// VisitPlan's own properties are never taken as foreign, and an entry without foreign lines stays as it was
+	assert.deepEqual(C.eventToObj(C.parseIcs(base)[0], 'Europe/Berlin', 'ABSAGEN').extra, []);
+});
 console.log(n + ' tests passed');

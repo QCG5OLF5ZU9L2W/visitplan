@@ -304,5 +304,14 @@ const count = (f) => slotsIn().filter(f).length;
 	await click('Appointment types'); fire(all(n => n.tagName === 'button' && /Choose colour/.test(n.textContent))[0], 'click'); await flush();
 	assert.equal(all(n => /vp-swatch( |$)/.test(n.className)).length, 16, 'palette shown'); fire(all(n => /vp-swatch( |$)/.test(n.className))[0], 'click'); await flush(); await click('Save'); noError();
 	assert.equal(JSON.parse(stored.payload).types[0].color, '#FFB6C1');
+	// ----- 0.5.4: a service books through the template and adds its own properties; taking the change over keeps them -----
+	const svcHref = Object.keys(events).find(h => { const o = objOf(h); return o && o.kind === 'slot' && o.state === 'free' && o.practId === p1id && !o.dirty && o.date > '2027-06-01'; }); assert.ok(svcHref, 'a free slot for the service');
+	const svcDate = objOf(svcHref).date;
+	await click('Slots'); sels = all(n => n.tagName === 'select'); sels[0].value = p1id; fire(sels[0], 'change'); await flush();
+	await setVal(inputsOf('date')[0], svcDate); await setVal(inputsOf('date')[1], svcDate); await click('Show slots'); noError();
+	events[svcHref] = { etag: '"svc1"', ics: events[svcHref].ics.replace(/\r\n /g, '').replace('Name: \\nVorname: ', 'Name: Probe\\nVorname: Jana').replace('END:VEVENT', 'X-JOHM-CODE:R-4711\r\nX-JOHM-ORIGINAL:free\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Erinnerung\r\nTRIGGER:-PT15M\r\nEND:VALARM\r\nEND:VEVENT') };
+	await click('Show slots'); noError();
+	const svcIcs = events[svcHref].ics.replace(/\r\n /g, ''); assert.notEqual(events[svcHref].etag, '"svc1"', 'entry was written back');
+	assert.ok(/X-VISITPLAN-STATE:booked/.test(svcIcs)); assert.ok(/\r\nX-JOHM-CODE:R-4711\r\n/.test(svcIcs), 'foreign property kept'); assert.ok(/\r\nX-JOHM-ORIGINAL:free\r\n/.test(svcIcs)); assert.ok(/BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Erinnerung\r\nTRIGGER:-PT15M\r\nEND:VALARM/.test(svcIcs), 'reminder kept');
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message); process.exit(1); });

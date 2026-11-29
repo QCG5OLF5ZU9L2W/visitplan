@@ -50,6 +50,23 @@ Anmerkung:
 - Lines below the template are kept as a note.
 - The spellings Nachname, Telefonnummer, E-Mail/Email, SMS Reminder and the English labels (Name, First name, Email, Phone, SMS reminder, Remark; yes/no) are recognised too.
 
+## Foreign properties
+
+VisitPlan rewrites a slot when it is changed in the app or when a change made in the calendar is
+taken over (for example after the template was filled in). The rule:
+
+- Everything VisitPlan does not manage itself is kept unchanged and in the same order: properties
+  of other services (`X-…` that do not start with `X-VISITPLAN-`), and for example `ATTENDEE`,
+  `ORGANIZER`, `SEQUENCE`, `CREATED` and reminders (`VALARM`).
+- VisitPlan manages and overwrites: `UID`, `DTSTAMP`, `LAST-MODIFIED`, `DTSTART`, `DTEND`,
+  `DURATION`, `SUMMARY`, `STATUS`, `DESCRIPTION`, `LOCATION`, `CATEGORIES`, `COLOR`, `TRANSP` and
+  every `X-VISITPLAN-…`.
+- Services therefore keep their own data in `X-` properties with their own prefix, never under
+  `X-VISITPLAN-`.
+- When a free slot is removed and created again (vacation, bulk change to another duration,
+  "apply changes to the future", undo), the new entry is a different one. Foreign properties of
+  the old entry are lost. Booked slots are never replaced this way.
+
 ## Flows for services
 
 - **Find a free slot:** read entries with `X-VISITPLAN-KIND:slot` and `X-VISITPLAN-STATE:free` in the period you need. Also check that name and first name in the template are empty: a slot may have been filled in the Calendar app before VisitPlan updated its state.

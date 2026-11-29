@@ -48,6 +48,24 @@ Anmerkung:
 - Zeilen unter der Vorlage bleiben als Notiz erhalten.
 - Erkannt werden auch die Schreibweisen Nachname, Telefonnummer, E-Mail/Email, SMS Reminder sowie die englischen Bezeichnungen.
 
+## Fremde Eigenschaften
+
+VisitPlan schreibt einen Termin neu, wenn er in der App geändert wird oder wenn eine Änderung aus
+dem Kalender übernommen wird (zum Beispiel nach dem Ausfüllen der Vorlage). Dabei gilt:
+
+- Alles, was VisitPlan nicht selbst verwaltet, bleibt unverändert und in derselben Reihenfolge
+  erhalten: Eigenschaften anderer Dienste (`X-…`, die nicht mit `X-VISITPLAN-` beginnen), dazu
+  zum Beispiel `ATTENDEE`, `ORGANIZER`, `SEQUENCE`, `CREATED` und Erinnerungen (`VALARM`).
+- VisitPlan verwaltet und überschreibt: `UID`, `DTSTAMP`, `LAST-MODIFIED`, `DTSTART`, `DTEND`,
+  `DURATION`, `SUMMARY`, `STATUS`, `DESCRIPTION`, `LOCATION`, `CATEGORIES`, `COLOR`, `TRANSP` und
+  alle `X-VISITPLAN-…`.
+- Dienste legen eigene Angaben deshalb in eigenen `X-`Eigenschaften mit eigenem Präfix ab, nie
+  unter `X-VISITPLAN-`.
+- Wird ein freier Termin entfernt und neu angelegt (Urlaub, Sammeländerung mit anderer Dauer,
+  „Änderungen für die Zukunft übernehmen“, Rückgängig), ist der neue Eintrag ein anderer. Fremde
+  Eigenschaften des alten Eintrags gehen dabei verloren. Belegte Termine werden nie auf diese
+  Weise ersetzt.
+
 ## Abläufe für Dienste
 
 - **Freien Termin finden:** Einträge mit `X-VISITPLAN-KIND:slot` und `X-VISITPLAN-STATE:free` im gewünschten Zeitraum lesen. Zusätzlich prüfen, dass Name und Vorname in der Vorlage leer sind: Ein Termin kann in der Kalender-App ausgefüllt worden sein, bevor VisitPlan den Zustand nachgezogen hat.

@@ -370,19 +370,29 @@
 				if (ev.phone) { L.push('X-VISITPLAN-PHONE:' + esc(ev.phone)); }
 			}
 		}
+		// everything VisitPlan does not write itself stays as it was read: properties of other services, reminders, attendees
+		(ev.extra || []).forEach(function (line) { L.push(line); });
 		L.push('END:VEVENT', 'END:VCALENDAR');
 		return L.map(fold).join('\r\n') + '\r\n';
 	}
-	/** Parse VEVENTs into { NAME: { value, params } } maps. */
+	/** Properties VisitPlan writes itself. Every other line of an entry is foreign and is kept when the entry is rewritten. */
+	var OWN = { UID: 1, DTSTAMP: 1, 'LAST-MODIFIED': 1, DTSTART: 1, DTEND: 1, DURATION: 1, SUMMARY: 1, STATUS: 1, DESCRIPTION: 1, LOCATION: 1, CATEGORIES: 1, COLOR: 1, TRANSP: 1 };
+	function isOwn(name) { return OWN[name] === 1 || name.indexOf('X-VISITPLAN-') === 0; }
+	/**
+	 * Parse VEVENTs into { NAME: { value, params } } maps. `_extra` holds the unfolded lines VisitPlan does not own,
+	 * including nested components such as reminders (VALARM), in their original order.
+	 */
 	function parseIcs(text) {
-		var lines = String(text).replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '').split(/\r?\n/), evs = [], cur = null;
+		var lines = String(text).replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '').split(/\r?\n/), evs = [], cur = null, depth = 0;
 		lines.forEach(function (line) {
-			if (line === 'BEGIN:VEVENT') { cur = {}; return; }
-			if (line === 'END:VEVENT') { if (cur) { evs.push(cur); } cur = null; return; }
-			if (!cur) { return; }
+			if (!cur) { if (line === 'BEGIN:VEVENT') { cur = {}; Object.defineProperty(cur, '_extra', { value: [], enumerable: false }); depth = 0; } return; }
+			if (depth === 0 && line === 'END:VEVENT') { evs.push(cur); cur = null; return; }
+			if (/^BEGIN:/i.test(line)) { depth++; cur._extra.push(line); return; }
+			if (depth > 0) { cur._extra.push(line); if (/^END:/i.test(line)) { depth--; } return; }
 			var i = line.indexOf(':'); if (i < 0) { return; }
 			var head = line.substr(0, i).split(';'), name = head[0].toUpperCase(), params = {};
 			head.slice(1).forEach(function (p) { var k = p.indexOf('='); if (k > 0) { params[p.substr(0, k).toUpperCase()] = p.substr(k + 1).replace(/^"|"$/g, ''); } });
+			if (!isOwn(name)) { cur._extra.push(line); }
 			if (!cur[name]) { cur[name] = { value: line.substr(i + 1), params: params }; }
 		});
 		return evs;
@@ -406,7 +416,7 @@
 		var s = parseDt(v.DTSTART, tz), e = parseDt(v.DTEND, tz);
 		if (!s) { return null; }
 		var o = { uid: g('UID'), kind: g('X-VISITPLAN-KIND'), practId: g('X-VISITPLAN-PRACTITIONER'), ref: g('X-VISITPLAN-REF'), batch: g('X-VISITPLAN-BATCH'),
-			label: g('SUMMARY'), description: g('DESCRIPTION'), location: g('LOCATION') };
+			label: g('SUMMARY'), description: g('DESCRIPTION'), location: g('LOCATION'), extra: (v._extra || []).slice() };
 		if (o.kind === 'slot') {
 			if (s.allDay) { return null; }
 			o.start = s.utc; o.end = e && !e.allDay ? e.utc : new Date(s.utc.getTime() + 20 * 60000);

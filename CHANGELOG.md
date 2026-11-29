@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.4
+
+### Fixed
+- Properties that VisitPlan does not manage are kept when an entry is rewritten: properties of other services (`X-…`), attendees and reminders. Before, taking over a change from the calendar dropped them
+- The description of a reminder is no longer mistaken for the description of the entry
+
 ## 0.5.3
 
 ### Added
