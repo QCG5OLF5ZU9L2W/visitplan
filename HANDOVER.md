@@ -54,6 +54,13 @@ Diese Punkte hat der Auftraggeber entschieden. Sie sehen im Code wie Absicht aus
 - **Versionen bleiben vorerst bei 0.5.x.**
 - **Lizenz AGPL, Ziel ist der Nextcloud App Store.**
 
+## Dokumentation für den Alltag
+
+`docs/wiki/de/` enthält eine kurze Anleitung in einfacher Sprache für die Menschen am Tresen,
+eine Seite je Aufgabe. Sie ist für das Wiki in der Nextcloud (Collectives) gemacht. Wer Texte
+in der Oberfläche ändert, passt die Knopfnamen dort mit an. Ob Collectives die Tabellen und
+die Verweise zwischen den Seiten richtig zeigt, ist nicht geprüft.
+
 ## Stand der Prüfung
 
 | Was | Wie geprüft |
