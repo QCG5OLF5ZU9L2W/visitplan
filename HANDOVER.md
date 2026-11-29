@@ -53,6 +53,8 @@ Diese Punkte hat der Auftraggeber entschieden. Sie sehen im Code wie Absicht aus
 - **Keine eigenen Rollen, kein eigener Kalenderzugriff auf dem Server.** Rechte regelt Nextcloud.
   Einzige Ausnahme, entschieden am 29.11.2026: ein Abgleich beim Speichern, siehe
   „Abgleich beim Speichern“.
+- **Planen dürfen alle, ausrollen nur mit TOTP-Code** (entschieden am 29.11.2026, noch nicht
+  gebaut). Siehe „Ausrollen mit TOTP“.
 - **Manuelle Einträge werden nicht abgelehnt.** Einzelne Einträge, die in der Kalender-App von
   Hand angelegt oder kopiert werden, nimmt VisitPlan hin, auch mit kopierten Bot-Feldern.
 - **Versionen bleiben vorerst bei 0.5.x.**
@@ -100,6 +102,45 @@ sich gegenseitig umschreiben. Ein Update, gemeinsame Tests, ein Antrag im App St
 - Wie die Kalender-App reagiert, wenn der Server den Eintrag beim Speichern ändert und deshalb
   keinen ETag zurückgibt: ob sie den Eintrag neu lädt oder beim nächsten Speichern 412 meldet.
 - Ob CalDAV-Clients außer der Kalender-App (Handy, Thunderbird) damit zurechtkommen.
+
+## Ausrollen mit TOTP (geplant, entschieden am 29.11.2026)
+
+Noch nicht gebaut. Gebaut wird erst auf Weisung des Auftraggebers.
+
+**Entscheidung.** Planen dürfen alle mit Zugang zur App: Terminarten, Behandler, Wochenmuster,
+Urlaub und Besetzung bearbeiten und speichern. Den TOTP-Code braucht nur, wer ausrollt, also
+Einträge aus der Planung in den Kalender schreibt. `ConfigController` bleibt, wie er ist.
+
+**Geplanter Ablauf.**
+- Die Verwaltung legt in den Admin-Einstellungen ein TOTP-Geheimnis an. Es wird als
+  `otpauth://`-Adresse und als Base32-Text angezeigt, zum Eintragen in eine
+  Authenticator-App. Einen QR-Code gibt es nur, wenn er ohne neue Abhängigkeit machbar ist
+  (AGENTS.md, Regel 8).
+- Das Geheimnis liegt in der App-Konfiguration als sensibler Wert und geht nie an den Browser.
+- Vor dem Ausrollen fragt die App nach dem sechsstelligen Code. Der Server prüft ihn über einen
+  eigenen Endpunkt. Erst danach beginnt das Schreiben.
+- Ein Code gilt nur einmal: Der zuletzt verwendete Zeitschritt wird gespeichert. Falsche
+  Eingaben bremst Nextclouds Schutz gegen Durchprobieren.
+- Das Protokoll hält fest, welcher Nutzer ausgerollt hat.
+
+**Was der Code absichert und was nicht.** Ausgerollt wird über CalDAV direkt aus dem Browser,
+mit den Kalenderrechten des Nutzers. Der Server prüft den Code, aber er sieht die einzelnen
+Kalenderänderungen nicht. Der Code verhindert versehentliches oder unbefugtes Ausrollen über
+VisitPlan. Wer Schreibrechte am Kalender hat, kann Einträge weiter in der Kalender-App oder mit
+einem anderen CalDAV-Programm ändern. Eine echte Sperre auf dem Server ginge nur über das
+geplante Sabre-Plugin (siehe „Abgleich beim Speichern“): Es müsste neue Termine nur mit einer
+vorher per Code freigegebenen Batch-Kennung annehmen. Das widerspricht der Entscheidung, manuelle
+Einträge hinzunehmen, und ist deshalb nicht geplant.
+
+**Offen, vor dem Bau zu klären.**
+- Was zählt als Ausrollen? Sicher „Jetzt ausrollen“ im Wochenplan. Fraglich: „Änderungen
+  ausrollen“ in der Kalenderwoche, Urlaub und reduzierte Besetzung (setzen Termine auf
+  „entfällt“/„abzusagen“), Massenänderung, Massenlöschen, Aufräumen, Import, Rückgängig.
+- Ein gemeinsames Geheimnis für alle oder eines je Person. Ein gemeinsames ist einfacher; wer
+  ausscheidet, kennt es weiter, bis es neu angelegt wird.
+- Gilt der Code für einen einzigen Lauf oder für eine Zeit danach (zum Beispiel 15 Minuten)?
+- Was gilt, solange kein Geheimnis angelegt ist (Vorschlag: Ausrollen wie bisher, mit Hinweis
+  in den Einstellungen).
 
 ## Dokumentation für den Alltag
 
@@ -173,7 +214,14 @@ Nach Dringlichkeit, das Wichtigste zuerst.
    `appinfo/info.xml`, ein Screenshot, ein Befehl zum Bauen des `.tar.gz`.
 9. **Aufräumen in der Vergangenheit.** Bisher bleiben vergangene Termine unberührt. Der
    Auftraggeber wurde gefragt, ob er hier eine Ausnahme will.
-10. **Kleinere Fragen ohne Antwort:** überlappende Blöcke im Wochenplan sperren oder warnen;
+10. **Ausrollen mit TOTP bauen,** sobald der Auftraggeber die Weisung gibt und die offenen
+    Fragen geklärt sind. Siehe „Ausrollen mit TOTP“.
+11. **Gleichzeitiges Speichern der Planungsdaten absichern.** `ConfigController::set` prüft die
+    Revision und schreibt danach. Speichern zwei Planer im selben Moment, kann eine Änderung
+    verloren gehen. Der häufige Fall, ein veralteter Stand, wird schon mit 409 abgewiesen. Abhilfe:
+    eine Sperre über Prüfen und Schreiben (Nextclouds Locking). Kein Kalenderzugriff, kein
+    Konflikt mit Regel 3. Niedrige Dringlichkeit; vom Auftraggeber am 29.11.2026 angenommen.
+12. **Kleinere Fragen ohne Antwort:** überlappende Blöcke im Wochenplan sperren oder warnen;
    ist mit „john“ ein zweiter Dienst gemeint; sollen vergangene Termine auch für das Belegen
    gesperrt sein.
 

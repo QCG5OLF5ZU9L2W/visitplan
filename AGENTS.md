@@ -55,6 +55,8 @@ is not a dependency of the app; run them when you touch dragging in `src/ui.js`.
    saves a slot, derives the `X-VISITPLAN-…` fields from the description in the same write.
    It never reads or writes calendars on its own. See "Abgleich beim Speichern" in
    `HANDOVER.md`; build it only when the user says so.
+   Also decided, not built: everyone may edit planning data, but rolling out to the calendar
+   will need a TOTP code checked on the server. See "Ausrollen mit TOTP" in `HANDOVER.md`.
 4. **The past is never removed or replaced.** Every path that deletes or replaces entries goes
    through `removable()` in `src/ui.js`. A new feature that deletes entries has to use it too.
    Slots that do not take place are not deleted at all: vacation and reduced staffing set the
