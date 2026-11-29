@@ -12,7 +12,7 @@ Nextcloud, wer einen Kalender sehen oder ändern darf.
 
 ## Stand
 
-Version 0.5.6 ist eine Testversion. Die Planungslogik und der komplette Ablauf der Oberfläche
+Version 0.5.7 ist eine Testversion. Die Planungslogik und der komplette Ablauf der Oberfläche
 sind durch automatische Tests gegen einen Kalender im Speicher abgedeckt. In einer echten
 Nextcloud wurde die App bisher nur kurz ausprobiert. Bitte melden Sie Auffälligkeiten in der
 [Fehlerliste](https://github.com/QCG5OLF5ZU9L2W/visitplan/issues).
@@ -29,7 +29,7 @@ Nextcloud wurde die App bisher nur kurz ausprobiert. Bitte melden Sie Auffällig
 - **Feiertage und Brückentage** für Deutschland, Österreich und die Schweiz, je Bundesland oder Kanton
 - **Terminarten** mit Kürzel, Pastellfarbe oder eigener Farbe, Dauer und Kostenkennzeichen; je Behandler sind eigene Farben möglich, die Vorrang haben
 - **Belegen** in der App oder direkt in der Kalender-App, über eine Vorlage in der Beschreibung des Eintrags
-- **Urlaub und Betriebsferien**, ganztägig oder mit Uhrzeit: freie Termine werden entfernt, belegte lassen sich zur Absage markieren
+- **Urlaub und Betriebsferien**, ganztägig oder mit Uhrzeit: freie Termine bleiben als „entfällt“ im Kalender, belegte lassen sich zur Absage markieren; entfällt, abzusagen und abgesagt haben je einen eigenen Vorsatz und eine eigene Farbe
 - **Sammeländerungen** freier Termine, auch auf eine Terminart anderer Dauer
 - **Protokoll** mit Rückgängig für Massenaktionen
 - **Automatisches Weiterrollen** eines Musters um eine Anzahl Wochen im Voraus
@@ -92,7 +92,7 @@ App-Passwort abrufen: [docs/planungsdaten.md](docs/planungsdaten.md).
 - Die Kollisionsprüfung greift beim Ausrollen. Ganztägige und als „frei“ markierte Einträge zählen nicht.
 - Rückgängig gibt es für die letzten zehn Massenaktionen. Einzelne Belegungen stehen im Protokoll und werden von Hand zurückgenommen.
 - Überlappende Blöcke in einem Muster werden noch nicht verhindert.
-- Reduzierte Besetzung dünnt Termine aus; andere Termindauern für einen Zeitraum werden nicht unterstützt. Bleibt ein belegter Termin stehen und entfällt stattdessen der nächste freie, bringt ein erneutes Ausrollen des Zeitraums den entfallenen zurück.
+- Reduzierte Besetzung dünnt Termine aus; andere Termindauern für einen Zeitraum werden nicht unterstützt.
 - Ortszeit mit Zeitzone wird für Zonen mit der europäischen Sommerzeitregel geschrieben; andere Zonen bleiben bei UTC.
 - Schweizer Feiertage sind eine Auswahlliste und müssen je Kanton geprüft werden. Deutsche
   Feiertage, die nur in einzelnen Gemeinden gelten, lassen sich zu- oder abschalten.

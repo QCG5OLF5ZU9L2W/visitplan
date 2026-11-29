@@ -10,7 +10,14 @@
 
 	/** zone: write times in this time zone instead of UTC where its rules are known. noteInTitle: show the remark in the title. */
 	var opts = { zone: '', noteInTitle: false };
-	function setOptions(o) { opts.zone = (o && o.zone) || ''; opts.noteInTitle = !!(o && o.noteInTitle); }
+	/** How slots that do not take place are shown: free slot dropped (off), booked slot to be cancelled (cancel), cancellation done (cancelled). */
+	var DISPLAY = { offPrefix: 'ENTF\u00C4LLT', donePrefix: 'ABGESAGT', offColor: '#D3D3D3', cancelColor: '#FFA07A', doneColor: '#D8BFD8' };
+	function setOptions(o) {
+		o = o || {}; opts.zone = o.zone || ''; opts.noteInTitle = !!o.noteInTitle;
+		Object.keys(DISPLAY).forEach(function (k) { opts[k] = typeof o[k] === 'string' && o[k].trim() ? o[k].trim() : DISPLAY[k]; });
+	}
+	/** True when the slot carries a person: booked, to be cancelled or cancelled. */
+	function hasPerson(state) { return state === 'booked' || state === 'cancel' || state === 'cancelled'; }
 
 	// ---------- dates (local calendar dates as 'YYYY-MM-DD') ----------
 	function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -295,15 +302,17 @@
 		return dt.getUTCFullYear() + pad(dt.getUTCMonth() + 1) + pad(dt.getUTCDate()) + 'T' + pad(dt.getUTCHours()) + pad(dt.getUTCMinutes()) + pad(dt.getUTCSeconds()) + 'Z';
 	}
 	// ---------- person template in the description ----------
-	var FIELD_LABELS = { person: 'Name', firstName: 'Vorname', email: 'E-Mail', phone: 'Telefon', sms: 'SMS-Erinnerung', note: 'Anmerkung' };
+	var FIELD_LABELS = { person: 'Name', firstName: 'Vorname', email: 'E-Mail', phone: 'Telefon', sms: 'SMS-Erinnerung', note: 'Anmerkung', reason: 'Grund' };
 	var FIELD_ALIASES = { person: ['name', 'nachname', 'last name', 'surname'], firstName: ['vorname', 'first name', 'given name'], email: ['e-mail', 'email', 'mail'],
-		phone: ['telefon', 'telefonnummer', 'phone', 'tel', 'mobil'], sms: ['sms-erinnerung', 'sms erinnerung', 'sms-reminder', 'sms reminder', 'sms'], note: ['anmerkung', 'anmerkungen', 'bemerkung', 'notiz', 'note', 'remark', 'comment'] };
+		phone: ['telefon', 'telefonnummer', 'phone', 'tel', 'mobil'], sms: ['sms-erinnerung', 'sms erinnerung', 'sms-reminder', 'sms reminder', 'sms'], note: ['anmerkung', 'anmerkungen', 'bemerkung', 'notiz', 'note', 'remark', 'comment'], reason: ['grund', 'reason'] };
 	var YES = /^(ja|j|yes|y|x|1|true|oui|si|s\u00ED|tak)$/i;
 	/** First name, then name: the order used in the title and in lists. */
 	function fullName(ev) { return [ev.firstName, ev.person].filter(Boolean).join(' '); }
 	/** The template every slot carries in its description, so that it can be filled in right in the calendar. */
 	function describe(ev) {
 		var L = FIELD_LABELS, lines = [L.person + ': ' + (ev.person || ''), L.firstName + ': ' + (ev.firstName || ''), L.email + ': ' + (ev.email || ''), L.phone + ': ' + (ev.phone || ''), L.sms + ': ' + (ev.sms ? 'ja' : 'nein'), L.note + ': ' + (ev.note || '')];
+		// why the slot does not take place; only present on dropped and cancelled slots
+		if (ev.reason) { lines.push(L.reason + ': ' + ev.reason); }
 		if (ev.notes) { lines.push('', ev.notes); }
 		return lines.join('\n');
 	}
@@ -331,8 +340,9 @@
 	function summaryFor(ev, cancelPrefix) {
 		if (ev.kind !== 'slot') { return ev.label || ''; }
 		var name = fullName(ev), t = ev.typeCode || '';
-		if (ev.state !== 'free' && name) { t += ': ' + name; if (opts.noteInTitle && ev.note) { t += '; ' + ev.note; } }
-		return ev.state === 'cancel' ? (cancelPrefix || 'ABSAGEN') + ' \u00B7 ' + t : t;
+		if (hasPerson(ev.state) && name) { t += ': ' + name; if (opts.noteInTitle && ev.note) { t += '; ' + ev.note; } }
+		var pre = ev.state === 'cancel' ? (cancelPrefix || 'ABSAGEN') : ev.state === 'off' ? opts.offPrefix : ev.state === 'cancelled' ? opts.donePrefix : '';
+		return pre ? pre + ' \u00B7 ' + t : t;
 	}
 	/**
 	 * Build the calendar entry. Slots carry UTC start/end (ev.start, ev.end as Date);
@@ -359,7 +369,7 @@
 		}
 		L.push('SUMMARY:' + esc(summaryFor(ev, cancelPrefix)));
 		L.push('STATUS:CONFIRMED');
-		if (ev.kind === 'slot') { L.push('DESCRIPTION:' + esc(describe(ev.state === 'free' ? { notes: ev.notes } : ev))); } else if (ev.description) { L.push('DESCRIPTION:' + esc(ev.description)); }
+		if (ev.kind === 'slot') { L.push('DESCRIPTION:' + esc(describe(hasPerson(ev.state) ? ev : { notes: ev.notes, reason: ev.state === 'off' ? ev.reason : '' }))); } else if (ev.description) { L.push('DESCRIPTION:' + esc(ev.description)); }
 		if (ev.location) { L.push('LOCATION:' + esc(ev.location)); }
 		L.push('X-VISITPLAN-KIND:' + esc(ev.kind));
 		if (ev.practId) { L.push('X-VISITPLAN-PRACTITIONER:' + esc(ev.practId)); }
@@ -367,11 +377,17 @@
 		if (ev.batch) { L.push('X-VISITPLAN-BATCH:' + esc(ev.batch)); }
 		if (ev.kind === 'slot') {
 			L.push('CATEGORIES:' + esc(ev.typeCode || ''));
-			if (isHex(ev.colorHex)) { L.push('COLOR:' + nearestColorName(ev.colorHex)); L.push('X-VISITPLAN-COLOR:' + ev.colorHex.toUpperCase()); }
+			// shown colour: the one of the state when the slot does not take place, else the one of the type; the type colour is kept beside it
+			var shown = ev.state === 'off' ? opts.offColor : ev.state === 'cancel' ? opts.cancelColor : ev.state === 'cancelled' ? opts.doneColor : ev.colorHex;
+			if (!isHex(shown)) { shown = ev.colorHex; }
+			if (isHex(shown)) { L.push('COLOR:' + nearestColorName(shown)); }
+			if (isHex(ev.colorHex)) { L.push('X-VISITPLAN-COLOR:' + ev.colorHex.toUpperCase()); }
+			if (ev.state === 'off' || ev.state === 'cancelled') { L.push('TRANSP:TRANSPARENT'); }
+			if (ev.state !== 'free' && ev.state !== 'booked') { if (ev.reason) { L.push('X-VISITPLAN-REASON:' + esc(ev.reason)); } if (ev.offRef) { L.push('X-VISITPLAN-OFFREF:' + esc(ev.offRef)); } }
 			L.push('X-VISITPLAN-STATE:' + esc(ev.state || 'free'));
 			L.push('X-VISITPLAN-TYPE:' + esc(ev.typeCode || ''));
 			L.push('X-VISITPLAN-PAID:' + (ev.paid ? '1' : '0'));
-			if (ev.state !== 'free') {
+			if (hasPerson(ev.state)) {
 				if (ev.person) { L.push('X-VISITPLAN-PERSON:' + esc(ev.person)); }
 				if (ev.firstName) { L.push('X-VISITPLAN-FIRSTNAME:' + esc(ev.firstName)); }
 				L.push('X-VISITPLAN-SMS:' + (ev.sms ? '1' : '0'));
@@ -446,7 +462,7 @@
 			o.start = s.utc; o.end = e && !e.allDay ? e.utc : new Date(s.utc.getTime() + 20 * 60000);
 			o.state = g('X-VISITPLAN-STATE') || 'free'; o.typeCode = g('X-VISITPLAN-TYPE') || g('CATEGORIES');
 			o.paid = g('X-VISITPLAN-PAID') === '1'; o.colorHex = g('X-VISITPLAN-COLOR');
-			o.person = g('X-VISITPLAN-PERSON'); o.firstName = g('X-VISITPLAN-FIRSTNAME'); o.email = g('X-VISITPLAN-EMAIL'); o.phone = g('X-VISITPLAN-PHONE'); o.sms = g('X-VISITPLAN-SMS') === '1'; o.note = g('X-VISITPLAN-NOTE');
+			o.person = g('X-VISITPLAN-PERSON'); o.firstName = g('X-VISITPLAN-FIRSTNAME'); o.email = g('X-VISITPLAN-EMAIL'); o.phone = g('X-VISITPLAN-PHONE'); o.sms = g('X-VISITPLAN-SMS') === '1'; o.note = g('X-VISITPLAN-NOTE'); o.reason = g('X-VISITPLAN-REASON'); o.offRef = g('X-VISITPLAN-OFFREF');
 			// The description is what people edit in the calendar app, so it wins over the hidden fields.
 			var pd = parseDescription(o.description), changed = false, st = o.state;
 			o.notes = pd.found ? pd.notes : o.description;
@@ -454,6 +470,7 @@
 				['person', 'firstName', 'email', 'phone', 'note'].forEach(function (k) { var val = pd.fields[k] || ''; if (st !== 'free' || val) { if (val !== o[k]) { changed = true; } o[k] = val; } });
 				if (!('note' in pd.fields)) { changed = true; }
 				if (pd.fields.sms !== o.sms && (st !== 'free' || pd.fields.sms)) { changed = true; o.sms = pd.fields.sms; }
+				if ('reason' in pd.fields && pd.fields.reason !== o.reason) { changed = true; o.reason = pd.fields.reason; }
 			}
 			var has = !!(o.person || o.firstName);
 			// A free slot whose title was changed in the calendar: somebody typed the name there instead of into the template.
@@ -462,8 +479,10 @@
 				var tn = nameFromTitle(o.label, o.typeCode, cancelPrefix);
 				if (tn) { o.person = tn.person; o.firstName = tn.firstName; if (tn.note && !o.note) { o.note = tn.note; } has = true; changed = true; }
 			}
-			if (st === 'free' && has) { st = 'booked'; } else if (st !== 'free' && !has) { st = 'free'; }
-			if (st === 'free') { o.person = ''; o.firstName = ''; o.email = ''; o.phone = ''; o.sms = false; o.note = ''; }
+			// a name in a dropped slot: somebody booked it after all, so it has to be cancelled
+			if (st === 'free' && has) { st = 'booked'; } else if (st === 'off' && has) { st = 'cancel'; } else if (st !== 'free' && st !== 'off' && !has) { st = 'free'; }
+			if (!hasPerson(st)) { o.person = ''; o.firstName = ''; o.email = ''; o.phone = ''; o.sms = false; o.note = ''; }
+			if (st === 'free' || st === 'booked') { if (o.reason) { changed = true; } o.reason = ''; o.offRef = ''; }
 			/** dirty: the entry was changed outside VisitPlan (or predates the template) and should be written back in full. */
 			o.dirty = st !== o.state || changed || !pd.found; o.state = st;
 			if (cancelPrefix !== undefined && o.label !== summaryFor(o, cancelPrefix)) { o.dirty = true; }
@@ -500,7 +519,7 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle };
+		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, DISPLAY: DISPLAY };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /**
@@ -665,14 +684,14 @@
 	// ---------- state ----------
 	var S = { cfg: null, rev: 0, uid: '', tab: 'plan', cals: [], msg: null, progress: '', colorRow: null, setYear: new Date().getFullYear(),
 		plan: { practId: '', patternId: '', from: '', to: '', replace: false, skipConflicts: true, drawType: '', week: 1, preview: null, selBlock: null, also: {}, view: 'pattern', weekStart: '', weekRows: null, weekKey: '', weekLoading: null, futureFrom: '' }, log: null,
-		red: { practIds: {}, weekdays: {}, from: '', to: '', every: 4, typeCode: '', check: null },
+		red: { practIds: {}, weekdays: {}, from: '', to: '', every: 4, typeCode: '', label: '', check: null },
 		slots: { practId: '', from: today(), to: C.addDays(today(), 6), type: '', state: '', weekday: '', rows: null, bulkType: '' },
 		vac: { practId: '', from: '', to: '', label: '', allDay: true, fromTime: '12:00', toTime: '18:00', check: null }, modal: null };
 	var rootEl;
 
 	function defaultCfg() {
 		var tz = 'Europe/Berlin'; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch (e) { /* keep default */ }
-		return { settings: { country: 'DE', region: 'NW', tz: tz, cancelPrefix: 'ABSAGEN', holidayOverrides: {}, closedDays: [] },
+		return { settings: { country: 'DE', region: 'NW', tz: tz, cancelPrefix: 'ABSAGEN', offPrefix: C.DISPLAY.offPrefix, donePrefix: C.DISPLAY.donePrefix, offColor: C.DISPLAY.offColor, cancelColor: C.DISPLAY.cancelColor, doneColor: C.DISPLAY.doneColor, holidayOverrides: {}, closedDays: [] },
 			types: [{ id: rnd(4), code: 'KG', name: 'Krankengymnastik', color: '#98FB98', duration: 20, paid: true },
 				{ id: rnd(4), code: 'MT', name: 'Manuelle Therapie', color: '#FFDAB9', duration: 30, paid: true },
 				{ id: rnd(4), code: 'EB', name: 'Erstberatung', color: '#87CEFA', duration: 60, paid: false }],
@@ -724,7 +743,7 @@
 	function guard(promise) { return Promise.resolve(promise).catch(function (e) { progress(''); note(e && e.message ? e.message : String(e), 'error'); }); }
 	function tz() { return S.cfg.settings.tz || 'Europe/Berlin'; }
 	/** Hand the settings that shape a calendar entry to the core. */
-	function applyOptions() { if (S.cfg) { C.setOptions({ zone: tz(), noteInTitle: !!S.cfg.settings.noteInTitle }); } }
+	function applyOptions() { if (S.cfg) { var s = S.cfg.settings; C.setOptions({ zone: tz(), noteInTitle: !!s.noteInTitle, offPrefix: s.offPrefix, donePrefix: s.donePrefix, offColor: s.offColor, cancelColor: s.cancelColor, doneColor: s.doneColor }); } }
 	function pract(id) { return C.byId(S.cfg.practitioners, id); }
 	/** Colour of a type for a practitioner: the practitioner's own colour takes precedence over the colour of the type. */
 	function typeColor(t, practId) { var p = pract(practId), c = p && p.colors ? p.colors[t.id] : ''; return C.isHex(c) ? c : t.color; }
@@ -770,7 +789,7 @@
 		return chain.then(function () { return out; });
 	}
 	function mySlots(events, p) { return events.filter(function (e) { return e.kind === 'slot' && e.practId === p.id; }).sort(function (a, b) { return a.start - b.start; }); }
-	function putSlot(row, changes) { var o = Object.assign({}, row, changes); return D.updateEvent(row.href, row.etag, C.buildIcs(o, S.cfg.settings.cancelPrefix)); }
+	function putSlot(row, changes) { var o = Object.assign({}, row, changes); if (o.state === 'free' || o.state === 'booked') { o.reason = ''; o.offRef = ''; } return D.updateEvent(row.href, row.etag, C.buildIcs(o, S.cfg.settings.cancelPrefix)); }
 	function runJobs(jobs, label) {
 		progress(label, 0, jobs.length);
 		return D.pool(jobs, 4, function (done, total) { progress(label, done, total); }).then(function (errors) {
@@ -828,18 +847,20 @@
 		case 'autoRoll': return tr('Continued "{pattern}" for {name} automatically until {to}: {n} slots created', i);
 		case 'bulkChange': return tr('Changed {n} free slots of {name} to {code}', i);
 		case 'bulkDelete': return tr('Deleted {n} free slots of {name}', i);
-		case 'vacation': return tr('Vacation for {name}, {from} to {to}: {n} free slots removed, {m} marked for cancellation', i);
+		case 'vacation': return tr('Vacation for {name}, {from} to {to}: {n} free slots dropped, {m} marked for cancellation', i);
 		case 'vacationDelete': return tr('Deleted the vacation for {name}, {from} to {to}', i);
 		case 'book': return tr('Booked {code} on {date} at {time} ({name})', i);
 		case 'editBooking': return tr('Changed the booking of {code} on {date} at {time} ({name})', i);
 		case 'release': return tr('Released {code} on {date} at {time} ({name})', i);
+		case 'restoreSlot': return tr('Made {code} on {date} at {time} free again', i);
+		case 'cancelDone': return tr('Cancellation of {code} on {date} at {time} done ({name})', i);
 		case 'markCancel': return tr('Marked {code} on {date} at {time} for cancellation ({name})', i);
 		case 'unmarkCancel': return tr('Removed the cancellation mark from {code} on {date} at {time} ({name})', i);
 		case 'deleteSlot': return tr('Deleted the free slot {code} on {date} at {time} ({name})', i);
 		case 'applyFuture': return tr('Applied "{pattern}" to the future for {name}, {from} to {to}: {n} slots created, {r} replaced', i);
 		case 'editSlot': return tr('Changed the slot {code} on {date} at {time} ({name})', i);
 		case 'addSlots': return tr('Added {n} slots for {name} on {date}', i);
-		case 'reduction': return tr('Reduced staffing, {from} to {to}. {text}. {n} free slots removed, {m} marked for cancellation', i);
+		case 'reduction': return tr('Reduced staffing, {from} to {to}. {text}. {n} free slots dropped, {m} marked for cancellation', i);
 		case 'reductionDelete': return tr('Deleted the rule for reduced staffing, {from} to {to}. {text}', i);
 		case 'undo': return tr('Undone: {text}', i);
 		default: return e.action;
@@ -855,12 +876,13 @@
 				var del = [], upd = [], remaining = [];
 				events.forEach(function (e) {
 					var mine = u.batch && e.batch === u.batch;
-					if (mine && removable(e) && (e.kind !== 'slot' ? (e.kind !== 'vacation' || e.practId === p.id) : (e.practId === p.id && e.state === 'free'))) { del.push(e); return; }
+					if (mine && removable(e) && (e.kind !== 'slot' ? ((e.kind !== 'vacation' && e.kind !== 'reduction') || e.practId === p.id) : (e.practId === p.id && e.state === 'free'))) { del.push(e); return; }
 					if (mine && e.kind === 'slot' && e.practId === p.id) { stats.kept++; }
 					if (e.kind === 'slot' && e.practId === p.id) { remaining.push(e); }
 				});
 				(u.items || []).forEach(function (it) { var e = remaining.filter(function (x) { return x.uid === it.u; })[0]; if (e && e.state === 'free') { upd.push(function () { return putSlot(e, { typeCode: it.c, colorHex: it.h, paid: !!it.f }); }); } });
 				(u.marked || []).forEach(function (uid) { var e = remaining.filter(function (x) { return x.uid === uid; })[0]; if (e && e.state === 'cancel') { upd.push(function () { return putSlot(e, { state: 'booked' }); }); } });
+				(u.offed || []).forEach(function (uid) { var e = remaining.filter(function (x) { return x.uid === uid; })[0]; if (e && e.state === 'off') { stats.restored++; upd.push(function () { return putSlot(e, { state: 'free' }); }); } });
 				var back = (u.removed || []).filter(function (c) { return (!c.p || c.p === p.id) && !remaining.some(function (e) { return overlaps({ date: c.d, startMin: c.s, endMin: c.e }, e); }); });
 				stats.removed += del.length; stats.restored += back.length;
 				return calsFor(p, back.map(function (c) { return c.d; })).then(function (cals) {
@@ -1151,7 +1173,7 @@
 			// booked slots that the pattern as it is now would no longer produce: the user decides whether to cancel them
 			var misfit = replace ? slots.filter(function (e) { return e.state === 'booked' && removable(e) && !fits[e.date + '|' + e.startMin + '|' + e.endMin + '|' + e.typeCode]; }) : [];
 			misfit.forEach(function (e) { e.mark = false; });
-			return { plan: plan, create: create, remove: remove, kept: keep.length, days: days, conflicts: conflicts, from: from, to: to, misfit: misfit, booked: slots.filter(function (e) { return e.state !== 'free'; }) };
+			return { plan: plan, create: create, remove: remove, kept: keep.length, days: days, conflicts: conflicts, from: from, to: to, misfit: misfit, booked: slots.filter(function (e) { return C.hasPerson(e.state); }) };
 		});
 	}
 	function previewRollout(pat) {
@@ -1257,7 +1279,7 @@
 			});
 			en.rows.filter(function (r) { return r.date === date; }).forEach(function (r) {
 				var t = typeByCode(r.typeCode), hex = C.isHex(r.colorHex) ? r.colorHex : (t && C.isHex(t.color) ? t.color : '#D9DEE4'), name = C.fullName(r);
-				var label = C.fromMin(r.startMin) + ' ' + r.typeCode + (r.state !== 'free' && name ? ': ' + name : '');
+				var label = C.fromMin(r.startMin) + ' ' + r.typeCode + (C.hasPerson(r.state) && name ? ': ' + name : '');
 				col.appendChild(el('button', { type: 'button', class: 'vp-slot vp-slot-' + r.state + (removable(r) ? '' : ' vp-slot-past'), title: label + ' · ' + stateLabel(r.state) + (multi ? ' · ' + p.name : ''),
 					'aria-label': fmtDate(r.date) + ' ' + label + ', ' + stateLabel(r.state) + (multi ? ', ' + p.name : ''), style: 'top:' + ((r.startMin - lo) * px) + 'px;height:' + Math.max(8, (r.endMin - r.startMin) * px - 1) + 'px;background:' + hex + ';color:' + C.textColorFor(hex),
 					onclick: function () { openBooking(r, true, reloadWeek); } }, label));
@@ -1296,7 +1318,7 @@
 			kids.push(el('p', { class: 'vp-hint' }, tr('Loading …'))); return kids;
 		}
 		var entries = weekPracts().map(function (p) { return { p: p, rows: P.weekRows[p.id] || [] }; }), n = 0, booked = 0;
-		entries.forEach(function (en) { n += en.rows.length; booked += en.rows.filter(function (r) { return r.state !== 'free'; }).length; });
+		entries.forEach(function (en) { n += en.rows.length; booked += en.rows.filter(function (r) { return C.hasPerson(r.state); }).length; });
 		kids.push(el('p', { class: 'vp-hint' }, tr('{n} slots in this week, {b} of them booked. Click a slot to edit or book it. Drag on a free area to add slots of the chosen type. Past slots cannot be removed.', { n: n, b: booked })));
 		kids.push(realGrid(entries, ws));
 		return kids;
@@ -1318,10 +1340,18 @@
 				return runJobs(dirty.map(function (r) { return function () { return putSlot(r, {}); }; }), tr('Taking over changes from the calendar')).then(loadSlots, function (e) { F.syncing = false; render(); throw e; });
 			});
 	}
-	var FREE = { state: 'free', person: '', firstName: '', email: '', phone: '', sms: false, note: '' };
+	var FREE = { state: 'free', person: '', firstName: '', email: '', phone: '', sms: false, note: '', reason: '', offRef: '' };
 	/** A service reserved the slot until a moment that has passed and did not release it. */
-	function expired(r) { var u = r.state !== 'free' ? C.reservedUntil(r.note, tz()) : null; return !!u && u.getTime() < nowMs(); }
-	function stateLabel(s) { return s === 'booked' ? tr('booked') : s === 'cancel' ? tr('to be cancelled') : tr('free'); }
+	function expired(r) { var u = C.hasPerson(r.state) ? C.reservedUntil(r.note, tz()) : null; return !!u && u.getTime() < nowMs(); }
+	/** Why and when a cancellation was done, kept in the entry. */
+	function doneReason(r) { return (r.reason ? r.reason + '; ' : '') + tr('cancelled on {date} by {user}', { date: fmtDate(today()), user: S.uid || '?' }); }
+	/** Colours the Calendar app can show, for the states of slots that do not take place. */
+	function stateColor(key) {
+		var s = S.cfg.settings, cur = C.isHex(s[key]) ? s[key].toUpperCase() : C.DISPLAY[key], list = C.PASTELS.concat([['Salmon', '#FFA07A'], ['Silver', '#C0C0C0'], ['Gainsboro', '#DCDCDC']]);
+		if (!list.some(function (c) { return c[1] === cur; })) { list = list.concat([[cur, cur]]); }
+		return [select(list.map(function (c) { return [c[1], c[0]]; }), cur, function (v) { s[key] = v; render(); }), ' ', el('span', { class: 'vp-badge', style: 'background:' + cur + ';color:' + C.textColorFor(cur) }, '\u00A0\u00A0')];
+	}
+	function stateLabel(s) { return s === 'booked' ? tr('booked') : s === 'cancel' ? tr('to be cancelled') : s === 'cancelled' ? tr('cancelled') : s === 'off' ? tr('dropped') : tr('free'); }
 	/** One change to one slot, logged. */
 	function act(promise, action, r) { return guard(promise.then(function () { return logAdd(action, slotInfo(r)); }).then(loadSlots)); }
 	function tabSlots() {
@@ -1336,7 +1366,7 @@
 		if (!F.rows) { kids.push(el('p', { class: 'vp-hint' }, tr('Choose a period and show the slots. You can then book, release or change them.'))); return el('div', { class: 'vp-card' }, kids); }
 		kids.push(el('div', { class: 'vp-row' }, [
 			field(tr('Type'), select(typeOpts, F.type, function (v) { F.type = v; render(); })),
-			field(tr('State'), select([['', tr('All states')], ['free', tr('free')], ['booked', tr('booked')], ['cancel', tr('to be cancelled')]], F.state, function (v) { F.state = v; render(); })),
+			field(tr('State'), select([['', tr('All states')], ['free', tr('free')], ['booked', tr('booked')], ['cancel', tr('to be cancelled')], ['cancelled', tr('cancelled')], ['off', tr('dropped')]], F.state, function (v) { F.state = v; render(); })),
 			field(tr('Weekday'), select([['', tr('All weekdays')]].concat([1, 2, 3, 4, 5, 6, 7].map(function (d) { return [String(d), weekdayName(d)]; })), F.weekday, function (v) { F.weekday = v; render(); }))]));
 		var rows = visibleRows(), allFree = rows.filter(function (r) { return r.state === 'free'; }), free = allFree.filter(removable), next = free[0];
 		kids.push(el('p', { class: 'vp-hint' }, tr('{n} slots shown, {free} of them free.', { n: rows.length, free: allFree.length }) + (next ? ' ' + tr('Next free slot: {date}, {time}.', { date: fmtDate(next.date), time: C.fromMin(next.startMin) }) : '')
@@ -1352,14 +1382,17 @@
 		rows.forEach(function (r) {
 			if (r.date !== lastDate) { lastDate = r.date; body.push(el('tr', { class: 'vp-dayrow' }, el('td', { colspan: '5' }, fmtDate(r.date)))); }
 			var acts = [];
-			if (r.state === 'free') { acts.push(button(tr('Book'), function () { openBooking(r); }, 'primary')); if (removable(r)) { acts.push(button(tr('Delete'), function () { act(D.deleteEvent(r.href, r.etag), 'deleteSlot', r); })); } } else {
+			if (r.state === 'free') { acts.push(button(tr('Book'), function () { openBooking(r); }, 'primary')); if (removable(r)) { acts.push(button(tr('Delete'), function () { act(D.deleteEvent(r.href, r.etag), 'deleteSlot', r); })); } } else if (r.state === 'off') {
+				acts.push(button(tr('Make free again'), function () { act(putSlot(r, FREE), 'restoreSlot', r); }));
+			} else {
 				acts.push(button(tr('Edit'), function () { openBooking(r); }));
 				acts.push(button(tr('Release'), function () { if (root.confirm(tr('Remove {name} from this slot?', { name: C.fullName(r) }))) { act(putSlot(r, FREE), 'release', r); } }));
-				if (r.state === 'booked') { acts.push(button(tr('Mark for cancellation'), function () { act(putSlot(r, { state: 'cancel' }), 'markCancel', r); })); } else { acts.push(button(tr('Undo cancellation mark'), function () { act(putSlot(r, { state: 'booked' }), 'unmarkCancel', r); })); }
+				if (r.state === 'booked') { acts.push(button(tr('Mark for cancellation'), function () { act(putSlot(r, { state: 'cancel' }), 'markCancel', r); })); }
+				if (r.state === 'cancel') { acts.push(button(tr('Undo cancellation mark'), function () { act(putSlot(r, { state: 'booked' }), 'unmarkCancel', r); })); acts.push(button(tr('Cancellation done'), function () { act(putSlot(r, { state: 'cancelled', reason: doneReason(r) }), 'cancelDone', r); })); }
 			}
 			var t = typeByCode(r.typeCode), contact = [r.email, r.phone].filter(Boolean).join(' \u00B7 ');
 			body.push(el('tr', { class: 'vp-state-' + r.state }, [el('td', {}, C.fromMin(r.startMin) + '\u2013' + C.fromMin(r.endMin)), el('td', {}, badge(r.typeCode, r.colorHex || (t && t.color))),
-				el('td', {}, stateLabel(r.state)), el('td', {}, r.state === 'free' ? '' : [C.fullName(r), r.sms ? [' ', el('span', { class: 'vp-sms' }, tr('SMS'))] : null, contact ? el('div', { class: 'vp-hint' }, contact) : el('div', { class: 'vp-warn' }, tr('no contact details')), r.note ? el('div', { class: expired(r) ? 'vp-warn' : 'vp-hint' }, expired(r) ? r.note + ' \u00B7 ' + tr('reservation expired') : r.note) : null]), el('td', { class: 'vp-actions' }, acts)]));
+				el('td', {}, stateLabel(r.state)), el('td', {}, !C.hasPerson(r.state) ? (r.reason ? el('div', { class: 'vp-hint' }, r.reason) : '') : [C.fullName(r), r.sms ? [' ', el('span', { class: 'vp-sms' }, tr('SMS'))] : null, contact ? el('div', { class: 'vp-hint' }, contact) : el('div', { class: 'vp-warn' }, tr('no contact details')), r.note ? el('div', { class: expired(r) ? 'vp-warn' : 'vp-hint' }, expired(r) ? r.note + ' \u00B7 ' + tr('reservation expired') : r.note) : null, r.reason ? el('div', { class: 'vp-hint' }, r.reason) : null]), el('td', { class: 'vp-actions' }, acts)]));
 		});
 		kids.push(el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Time'), tr('Type'), tr('State'), tr('Person'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, body)]));
 		return el('div', { class: 'vp-card' }, kids);
@@ -1432,9 +1465,9 @@
 			}
 			var action;
 			if (has) {
-				Object.assign(ch, { state: r.state === 'cancel' ? 'cancel' : 'booked', person: name, firstName: first, email: M.email.trim(), phone: M.phone.trim(), sms: !!M.sms, note: M.note.trim() });
-				action = r.state === 'free' ? 'book' : 'editBooking';
-			} else if (r.state !== 'free') {
+				Object.assign(ch, { state: r.state === 'cancel' || r.state === 'cancelled' ? r.state : 'booked', person: name, firstName: first, email: M.email.trim(), phone: M.phone.trim(), sms: !!M.sms, note: M.note.trim() });
+				action = C.hasPerson(r.state) ? 'editBooking' : 'book';
+			} else if (C.hasPerson(r.state)) {
 				if (!root.confirm(tr('Remove {name} from this slot?', { name: C.fullName(r) }))) { return; }
 				Object.assign(ch, FREE); action = 'release';
 			} else { action = 'editSlot'; }
@@ -1467,7 +1500,7 @@
 					return loadEvents(p, V.from, V.to, false).then(function (ev) {
 						mySlots(ev, p).forEach(function (s) {
 							var w = C.vacWindow(v, s.date); if (!w || !(s.startMin < w[1] && s.endMin > w[0]) || !removable(s)) { return; }
-							s.practName = p.name; if (s.state === 'free') { free.push(s); } else { s.mark = s.state === 'booked'; booked.push(s); }
+							s.practName = p.name; if (s.state === 'free') { free.push(s); } else if (s.state === 'booked' || s.state === 'cancel') { s.mark = s.state === 'booked'; booked.push(s); }
 						});
 					});
 				});
@@ -1477,8 +1510,10 @@
 	}
 	function saveVacation() {
 		var V = S.vac, ck = V.check, v = ck.vac, id = rnd(5), batch = rnd(6), label = V.label.trim() || (V.practId ? tr('Vacation') : tr('Closed')), prefix = S.cfg.settings.cancelPrefix;
-		var jobs = ck.free.map(function (s) { return function () { return D.deleteEvent(s.href, s.etag); }; }), marked = [];
-		ck.booked.forEach(function (s) { if (s.mark && s.state === 'booked') { marked.push(s.uid); jobs.push(function () { return putSlot(s, { state: 'cancel' }); }); } });
+		// nothing is deleted: free slots stay as dropped, booked ones are marked, both with the reason
+		var reason = tr('{label} {period}, entered on {date} by {user}', { label: label, period: vacTimes(v), date: fmtDate(today()), user: S.uid || '?' });
+		var jobs = ck.free.map(function (s) { return function () { return putSlot(s, { state: 'off', reason: reason, offRef: id }); }; }), marked = [];
+		ck.booked.forEach(function (s) { if (s.mark && s.state === 'booked') { marked.push(s.uid); jobs.push(function () { return putSlot(s, { state: 'cancel', reason: reason, offRef: id }); }); } });
 		var chain = Promise.resolve(), y1 = C.parseYmd(v.from).y, y2 = C.parseYmd(v.to).y, targets = vacTargets(V.practId);
 		targets.forEach(function (p) {
 			if (!v.allDay) {
@@ -1500,15 +1535,19 @@
 		var saved = Object.assign({ id: id, label: label }, v);
 		return chain.then(function () { return runJobs(jobs, tr('Writing calendar entries')); }).then(function () { S.cfg.vacations.push(saved); return save(true); }).then(function () {
 			return logAdd('vacation', { name: V.practId ? pract(V.practId).name : tr('Everyone (closure)'), from: fmtDate(v.from), to: fmtDate(v.to), n: ck.free.length, m: marked.length },
-				{ practIds: targets.map(function (p) { return p.id; }), from: v.from, to: v.to, batch: batch, vacId: id, marked: marked, removed: ck.free.map(function (s) { return Object.assign(compact(s), { p: s.practId }); }) });
-		}).then(function () { var n = ck.free.length; V.check = null; V.from = ''; V.to = ''; V.label = ''; render(); note(tr('Vacation saved. {n} free slots were removed.', { n: n }), 'ok'); });
+				{ practIds: targets.map(function (p) { return p.id; }), from: v.from, to: v.to, batch: batch, vacId: id, marked: marked, offed: ck.free.map(function (s) { return s.uid; }) });
+		}).then(function () { var n = ck.free.length; V.check = null; V.from = ''; V.to = ''; V.label = ''; render(); note(tr('Vacation saved. {n} free slots stay in the calendar as dropped.', { n: n }), 'ok'); });
 	}
 	function deleteVacation(v) {
-		var chain = Promise.resolve(), jobs = [], p0 = pract(v.practitionerId);
-		vacTargets(v.practitionerId).forEach(function (p) { chain = chain.then(function () { return loadEvents(p, v.from, v.to, false).then(function (ev) { ev.forEach(function (e) { if (e.kind === 'vacation' && e.ref === v.id && removable(e)) { jobs.push(function () { return D.deleteEvent(e.href, e.etag); }); } }); }); }); });
+		var chain = Promise.resolve(), jobs = [], p0 = pract(v.practitionerId), back = 0;
+		vacTargets(v.practitionerId).forEach(function (p) { chain = chain.then(function () { return loadEvents(p, v.from, v.to, false).then(function (ev) { ev.forEach(function (e) {
+			if (e.kind === 'vacation' && e.ref === v.id && removable(e)) { jobs.push(function () { return D.deleteEvent(e.href, e.etag); }); }
+			// slots this vacation dropped or marked take place again
+			if (e.kind === 'slot' && e.offRef === v.id && removable(e) && (e.state === 'off' || e.state === 'cancel')) { back++; jobs.push(function () { return putSlot(e, { state: e.state === 'off' ? 'free' : 'booked' }); }); }
+		}); }); }); });
 		return chain.then(function () { return jobs.length ? runJobs(jobs, tr('Deleting')) : null; }).then(function () { S.cfg.vacations = S.cfg.vacations.filter(function (x) { return x.id !== v.id; }); return save(true); })
 			.then(function () { return logAdd('vacationDelete', { name: v.practitionerId ? (p0 ? p0.name : '?') : tr('Everyone (closure)'), from: fmtDate(v.from), to: fmtDate(v.to) }); })
-			.then(function () { render(); note(tr('Vacation deleted. Roll out the weekly pattern again to create slots for this period.'), 'ok'); });
+			.then(function () { render(); note(back ? tr('Vacation deleted. {n} slots take place again.', { n: back }) : tr('Vacation deleted. Roll out the weekly pattern again to create slots for this period.'), 'ok'); });
 	}
 	function tabVacation() {
 		var V = S.vac, ps = S.cfg.practitioners, ck = V.check;
@@ -1522,7 +1561,7 @@
 			el('label', { class: 'vp-check' }, [input('checkbox', V.allDay, reset(function (v) { V.allDay = v; })), tr('All day')]),
 			field(tr('Label (optional)'), input('text', V.label, function (v) { V.label = v; })), button(tr('Check affected slots'), function () { guard(checkVacation()); }, 'primary')])];
 		if (ck) {
-			kids.push(el('div', { class: 'vp-stats' }, [stat(ck.free.length, tr('free slots will be deleted')), stat(ck.booked.length, tr('booked slots are affected'))]));
+			kids.push(el('div', { class: 'vp-stats' }, [stat(ck.free.length, tr('free slots will be shown as dropped')), stat(ck.booked.length, tr('booked slots are affected'))]));
 			if (ck.booked.length) {
 				kids.push(el('p', {}, tr('Mark booked slots for cancellation? Another service does the cancelling itself. Slots you do not mark stay as they are.')));
 				kids.push(el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Cancel appointment'), tr('Slot'), tr('Type'), tr('Person'), tr('Contact')].map(function (h) { return el('th', {}, h); }))),
@@ -1555,6 +1594,27 @@
 		return { practitionerIds: Object.keys(R.practIds).filter(function (k) { return R.practIds[k]; }), from: R.from, to: R.to,
 			weekdays: Object.keys(R.weekdays).filter(function (k) { return R.weekdays[k]; }).map(Number), typeCode: R.typeCode || '', every: n };
 	}
+	/** Queue all-day entries of one kind for a practitioner over a period, one per calendar year. Returns the extended chain. */
+	function dayEntries(chain, jobs, p, kind, from, to, label, ref, batch) {
+		var y1 = C.parseYmd(from).y, y2 = C.parseYmd(to).y, prefix = S.cfg.settings.cancelPrefix;
+		for (var y = y1; y <= y2; y++) {
+			(function (y) {
+				chain = chain.then(function () { return ensureCal(p, y, true); }).then(function (cal) {
+					var a = from > y + '-01-01' ? from : y + '-01-01', b = to < y + '-12-31' ? to : y + '-12-31', uid = 'vp-' + kind.substr(0, 3) + '-' + rnd(8);
+					jobs.push(function () { return D.createEvent(cal.href, uid, C.buildIcs({ uid: uid, kind: kind, label: label, practId: p.id, ref: ref, batch: batch, date: a, endDate: b }, prefix)); });
+				});
+			})(y);
+		}
+		return chain;
+	}
+	/** Slots a vacation or a staffing rule dropped or marked take place again: dropped ones become free, marked ones booked. Future slots only. */
+	function restoreOff(ref, practs, from, to) {
+		var chain = Promise.resolve(), jobs = [];
+		practs.forEach(function (p) { chain = chain.then(function () { return loadEvents(p, from, to, false).then(function (ev) { mySlots(ev, p).forEach(function (e) {
+			if (e.offRef === ref && removable(e) && (e.state === 'off' || e.state === 'cancel')) { jobs.push(function () { return putSlot(e, { state: e.state === 'off' ? 'free' : 'booked' }); }); }
+		}); ev.forEach(function (e) { if (e.kind === 'reduction' && e.ref === ref && e.practId === p.id && removable(e)) { jobs.push(function () { return D.deleteEvent(e.href, e.etag); }); } }); }); }); });
+		return chain.then(function () { return jobs.length ? runJobs(jobs, tr('Writing calendar entries')) : null; }).then(function () { return jobs.length; });
+	}
 	function redText(r) {
 		var who = (r.practitionerIds || []).length ? r.practitionerIds.map(function (id) { var p = pract(id); return p ? p.name : '?'; }).join(', ') : tr('Everyone');
 		var days = (r.weekdays || []).length ? r.weekdays.map(function (d) { return weekdayName(d, 'short'); }).join(', ') : tr('every day');
@@ -1571,7 +1631,7 @@
 						var slots = mySlots(ev, p).filter(function (s) { return removable(s) && C.reductionN({ reductions: [rule] }, p.id, s.date, s.typeCode) > 0; });
 						C.thin(slots, rule.every).forEach(function (t) {
 							t.slot.practName = p.name;
-							if (t.slot.state === 'free') { free.push(t.slot); } else { t.slot.opt = 'next'; t.slot.run = t.run; booked.push(t.slot); }
+							if (t.slot.state === 'free') { free.push(t.slot); } else if (t.slot.state === 'booked' || t.slot.state === 'cancel') { t.slot.opt = 'next'; t.slot.run = t.run; booked.push(t.slot); }
 						});
 					});
 				});
@@ -1590,13 +1650,18 @@
 			for (var j = i - 1; j >= 0 && !sub; j--) { if (s.run[j].state === 'free' && del.indexOf(s.run[j]) < 0) { sub = s.run[j]; } }
 			if (sub) { del.push(sub); }
 		});
-		jobs = del.map(function (s) { return function () { return D.deleteEvent(s.href, s.etag); }; }).concat(marked.map(function (s) { return function () { return putSlot(s, { state: 'cancel' }); }; }));
-		return (jobs.length ? runJobs(jobs, tr('Thinning out slots')) : Promise.resolve()).then(function () {
-			S.cfg.reductions.push(Object.assign({ id: id }, ck.rule)); return save(true);
+		// nothing is deleted: free slots stay as dropped, booked ones are marked, both with the reason
+		var label = R.label.trim() || tr('Reduced staffing'), batch = rnd(6), targets = redTargets(), chain = Promise.resolve(), dayJobs = [];
+		var reason = tr('{label} {period}, entered on {date} by {user}', { label: label, period: fmtDate(ck.rule.from) + ' \u2013 ' + fmtDate(ck.rule.to), date: fmtDate(today()), user: S.uid || '?' });
+		// the cause is visible in the calendar as an all-day entry over the period, one per practitioner
+		targets.forEach(function (p) { chain = dayEntries(chain, dayJobs, p, 'reduction', ck.rule.from, ck.rule.to, label + ' \u00B7 ' + p.name, id, batch); });
+		jobs = del.map(function (s) { return function () { return putSlot(s, { state: 'off', reason: reason, offRef: id }); }; }).concat(marked.map(function (s) { return function () { return putSlot(s, { state: 'cancel', reason: reason, offRef: id }); }; }));
+		return chain.then(function () { jobs = jobs.concat(dayJobs); return jobs.length ? runJobs(jobs, tr('Thinning out slots')) : null; }).then(function () {
+			S.cfg.reductions.push(Object.assign({ id: id, label: label }, ck.rule)); return save(true);
 		}).then(function () {
 			return logAdd('reduction', { text: redText(ck.rule), from: fmtDate(ck.rule.from), to: fmtDate(ck.rule.to), n: del.length, m: marked.length },
-				{ practIds: redTargets().map(function (p) { return p.id; }), from: ck.rule.from, to: ck.rule.to, redId: id, marked: marked.map(function (s) { return s.uid; }), removed: del.map(function (s) { return Object.assign(compact(s), { p: s.practId }); }) });
-		}).then(function () { var n = del.length; R.check = null; render(); note(tr('Saved. {n} free slots were removed. The rule also applies when rolling out this period again.', { n: n }), 'ok'); });
+				{ practIds: targets.map(function (p) { return p.id; }), from: ck.rule.from, to: ck.rule.to, batch: batch, redId: id, marked: marked.map(function (s) { return s.uid; }), offed: del.map(function (s) { return s.uid; }) });
+		}).then(function () { var n = del.length; R.check = null; R.label = ''; render(); note(tr('Saved. {n} free slots stay in the calendar as dropped. The rule also applies when rolling out this period again.', { n: n }), 'ok'); });
 	}
 	function tabStaffing() {
 		var R = S.red, ps = S.cfg.practitioners, ck = R.check;
@@ -1604,7 +1669,8 @@
 		var kids = [el('h3', {}, tr('Enter reduced staffing')), el('p', { class: 'vp-hint' }, tr('When practitioners are there but less support staff, slots can be thinned out for a period: every n-th slot of a block is dropped. The times of the other slots stay as they are.')),
 			el('div', { class: 'vp-row' }, [field(tr('From'), input('date', R.from, reset(function (v) { R.from = v; }))), field(tr('To'), input('date', R.to, reset(function (v) { R.to = v; }))),
 				field(tr('Drop every n-th slot'), input('number', R.every, reset(function (v) { R.every = v; }), { min: '2', max: '20', step: '1', id: 'vp-red-every' })),
-				field(tr('Type'), select([['', tr('All types')]].concat(S.cfg.types.map(function (t) { return [t.code, t.code + ' \u2013 ' + t.name]; })), R.typeCode, reset(function (v) { R.typeCode = v; })))]),
+				field(tr('Type'), select([['', tr('All types')]].concat(S.cfg.types.map(function (t) { return [t.code, t.code + ' \u2013 ' + t.name]; })), R.typeCode, reset(function (v) { R.typeCode = v; }))),
+				field(tr('Label (optional)'), input('text', R.label, function (v) { R.label = v; }, { id: 'vp-red-label' }))]),
 			el('div', { class: 'vp-row vp-row-mid' }, [el('span', { class: 'vp-label' }, tr('For whom (none ticked = everyone):')), ps.map(function (p) { return el('label', { class: 'vp-check' }, [input('checkbox', !!R.practIds[p.id], reset(function (v) { R.practIds[p.id] = v; })), p.name]); })]),
 			el('div', { class: 'vp-row vp-row-mid' }, [el('span', { class: 'vp-label' }, tr('Weekdays (none ticked = every day):')), [1, 2, 3, 4, 5, 6, 7].map(function (d) { return el('label', { class: 'vp-check' }, [input('checkbox', !!R.weekdays[d], reset(function (v) { R.weekdays[d] = v; })), weekdayName(d, 'short')]); })]),
 			button(tr('Check affected slots'), function () { guard(checkReduction()); }, 'primary')];
@@ -1627,9 +1693,9 @@
 			card2.push(el('table', { class: 'vp-table' }, el('tbody', {}, list.map(function (r) {
 				return el('tr', {}, [el('td', {}, fmtDate(r.from) + ' \u2013 ' + fmtDate(r.to)), el('td', {}, redText(r)),
 					el('td', { class: 'vp-actions' }, r.to >= today() ? button(tr('Delete'), function () {
-						if (!root.confirm(tr('Delete this rule? Slots that were dropped do not come back by themselves; roll out the period again.'))) { return; }
-						S.cfg.reductions = S.cfg.reductions.filter(function (x) { return x.id !== r.id; });
-						guard(save(true).then(function () { return logAdd('reductionDelete', { text: redText(r), from: fmtDate(r.from), to: fmtDate(r.to) }); }).then(render));
+						if (!root.confirm(tr('Delete this rule? Slots it dropped take place again.'))) { return; }
+						var who = (r.practitionerIds || []).length ? r.practitionerIds.map(pract).filter(Boolean) : S.cfg.practitioners.slice();
+						guard(restoreOff(r.id, who, r.from, r.to).then(function () { S.cfg.reductions = S.cfg.reductions.filter(function (x) { return x.id !== r.id; }); return save(true); }).then(function () { return logAdd('reductionDelete', { text: redText(r), from: fmtDate(r.from), to: fmtDate(r.to) }); }).then(render));
 					}) : el('span', { class: 'vp-hint' }, tr('past')))]);
 			}))));
 		}
@@ -1717,8 +1783,13 @@
 			field(tr('Country'), select([['DE', 'Deutschland'], ['AT', 'Österreich'], ['CH', 'Schweiz']], s.country, function (v) { s.country = v; s.holidayOverrides = {}; render(); })),
 			regions.length > 1 ? field(s.country === 'CH' ? tr('Canton') : tr('Federal state'), select(regions, s.region, function (v) { s.region = v; s.holidayOverrides = {}; render(); })) : null,
 			field(tr('Time zone'), input('text', s.tz, function (v) { try { C.tzOffsetMin(v, new Date()); s.tz = v; } catch (e) { note(tr('Unknown time zone.'), 'error'); render(); } })),
-			field(tr('Title prefix for slots to be cancelled'), input('text', s.cancelPrefix, function (v) { s.cancelPrefix = v.trim() || 'ABSAGEN'; })),
 			el('label', { class: 'vp-check' }, [input('checkbox', s.noteInTitle, function (v) { s.noteInTitle = v; }), tr('Show the remark in the title of booked slots')])]),
+			el('h3', {}, tr('Slots that do not take place')),
+			el('p', { class: 'vp-hint' }, tr('Such slots stay in the calendar. Title prefix and colour show what happened. Changes apply to slots that are changed from now on.')),
+			el('div', { class: 'vp-row' }, [
+			field(tr('Dropped (free slot): prefix'), input('text', s.offPrefix, function (v) { s.offPrefix = v.trim() || C.DISPLAY.offPrefix; })), field(tr('Dropped: colour'), stateColor('offColor')),
+			field(tr('To be cancelled: prefix'), input('text', s.cancelPrefix, function (v) { s.cancelPrefix = v.trim() || 'ABSAGEN'; })), field(tr('To be cancelled: colour'), stateColor('cancelColor')),
+			field(tr('Cancelled: prefix'), input('text', s.donePrefix, function (v) { s.donePrefix = v.trim() || C.DISPLAY.donePrefix; })), field(tr('Cancelled: colour'), stateColor('doneColor'))]),
 			s.country === 'CH' ? el('p', { class: 'vp-warn' }, tr('Swiss holidays differ by canton and partly by municipality. Please check the list below for your canton and switch days on or off.')) : null,
 			button(tr('Save'), function () { guard(save()); }, 'primary')]);
 		var hrows = hs.map(function (h) {

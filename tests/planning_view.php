@@ -26,6 +26,7 @@ $data = [
 $out = PlanningView::build($data, 7);
 $json = json_encode($out, JSON_UNESCAPED_UNICODE);
 check($out['version'] === 1 && $out['rev'] === 7, 'version and revision');
+check($out['settings']['offPrefix'] === 'ENTFÄLLT' && $out['settings']['donePrefix'] === 'ABGESAGT', 'prefixes of slots that do not take place');
 check(array_keys($out) === ['version', 'rev', 'settings', 'types', 'practitioners', 'vacations'], 'no patterns, no staffing rules');
 check(strpos($json, 'Krankheit') === false && strpos($json, 'Fortbildung') === false, 'no absence labels');
 check(strpos($json, 'pat1') === false && strpos($json, '#DDA0DD') === false && strpos($json, 'internal') === false, 'nothing beyond the listed fields');

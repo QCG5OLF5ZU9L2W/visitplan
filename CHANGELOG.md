@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.7
+
+### Changed
+- Vacation and reduced staffing no longer delete free slots. They stay in the calendar as dropped (`off`), with the reason in the description, and become free again when the vacation or the rule is deleted or undone
+- A service that has cancelled an appointment sets the state `cancelled` instead of deleting the entry; the slot list has "Cancellation done" for doing so by hand
+
+### Added
+- Three looks for slots that do not take place: dropped, to be cancelled and cancelled, each with its own title prefix and colour in the settings
+- Label for reduced staffing; it appears as an all-day entry over the period and as the reason in the affected slots
+- "Make free again" for a dropped slot in the slot list
+
 ## 0.5.6
 
 ### Fixed

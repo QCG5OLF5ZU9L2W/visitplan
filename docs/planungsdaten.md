@@ -42,6 +42,8 @@ Die Daten stehen unter `ocs.data`:
     "region": "NW",
     "tz": "Europe/Berlin",
     "cancelPrefix": "ABSAGEN",
+    "offPrefix": "ENTFÄLLT",
+    "donePrefix": "ABGESAGT",
     "noteInTitle": false,
     "holidayOverrides": { "corpuschristi": false },
     "closedDays": [{ "date": "2027-05-07", "label": "Brückentag" }]
@@ -73,6 +75,7 @@ unbekannte Felder. Wird ein Feld umbenannt oder entfernt, steigt `version`.
 | `settings.country`, `settings.region` | Land (`DE`, `AT`, `CH`) und Bundesland oder Kanton für die Feiertage |
 | `settings.tz` | Zeitzone der Praxis; alle Uhrzeiten und Tage in diesen Daten sind Ortszeit in dieser Zone |
 | `settings.cancelPrefix` | Vorsatz im Titel von Terminen, die abzusagen sind |
+| `settings.offPrefix`, `settings.donePrefix` | Vorsatz im Titel von freien Terminen, die entfallen, und von Terminen, deren Absage erledigt ist |
 | `settings.noteInTitle` | `true`, wenn die Anmerkung im Titel belegter Termine steht |
 | `settings.holidayOverrides` | Abweichungen von den Feiertagen der Region: Schlüssel des Feiertags, `true` zusätzlich aktiv, `false` abgeschaltet |
 | `settings.closedDays` | Zusätzliche Schließtage der ganzen Praxis mit `date` (`JJJJ-MM-TT`) und `label` |

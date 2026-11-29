@@ -17,7 +17,9 @@ Die Planungsdaten dazu (Behandler, Kalender, Terminarten, Abwesenheiten) beschre
 | `CATEGORIES` | Kürzel der Terminart | `KG` |
 | `COLOR` | Nächstliegender CSS-Farbname (RFC 7986) | `lightgreen` |
 | `X-VISITPLAN-KIND` | Immer `slot` | `slot` |
-| `X-VISITPLAN-STATE` | `free`, `booked` oder `cancel` | `booked` |
+| `X-VISITPLAN-STATE` | `free`, `booked`, `cancel`, `cancelled` oder `off`, siehe „Zustände“ | `booked` |
+| `X-VISITPLAN-REASON` | Grund, warum der Termin nicht stattfindet; nur bei `off`, `cancel`, `cancelled` | `Urlaub 25.01.2027 – 25.01.2027, eingetragen am 29.11.2026 von anna` |
+| `X-VISITPLAN-OFFREF` | Kennung des Urlaubs oder der Besetzungsregel, die den Termin betrifft; Dienste lassen sie unverändert | `k3f9a` |
 | `X-VISITPLAN-TYPE` | Kürzel der Terminart | `KG` |
 | `X-VISITPLAN-PAID` | `1` kostenpflichtig, `0` kostenfrei | `1` |
 | `X-VISITPLAN-COLOR` | Genauer Farbwert | `#BFE3C6` |
@@ -30,6 +32,27 @@ Die Planungsdaten dazu (Behandler, Kalender, Terminarten, Abwesenheiten) beschre
 | `X-VISITPLAN-EMAIL` | E-Mail, optional | `erika@example.org` |
 | `X-VISITPLAN-PHONE` | Telefon, optional | `0221 5550101` |
 | `X-VISITPLAN-NOTE` | Anmerkung, optional | `MA Sono` |
+
+## Zustände
+
+Termine, die nicht stattfinden, werden nicht gelöscht. Sie bleiben im Kalender, damit
+nachvollziehbar ist, was geschehen ist. Jeder Zustand hat eine eigene Darstellung; Vorsatz und
+Farbe sind in den Einstellungen wählbar.
+
+| Zustand | Bedeutung | Titel (Vorgabe) | `COLOR` (Vorgabe) | Buchbar |
+| --- | --- | --- | --- | --- |
+| `free` | frei | `GYN` | Farbe der Terminart | ja |
+| `booked` | belegt | `GYN: Erika Muster` | Farbe der Terminart | nein |
+| `off` | freier Termin entfällt (Urlaub, reduzierte Besetzung) | `ENTFÄLLT · GYN` | `lightgray` | nein |
+| `cancel` | belegt, ist noch abzusagen | `ABSAGEN · GYN: Erika Muster` | `lightsalmon` | nein |
+| `cancelled` | belegt, Absage ist erledigt | `ABGESAGT · GYN: Erika Muster` | `thistle` | nein |
+
+- `off` und `cancelled` tragen `TRANSP:TRANSPARENT`, sie belegen also keine Zeit mehr.
+- `X-VISITPLAN-COLOR` behält immer die Farbe der Terminart, damit ein Termin, der wieder stattfindet, seine Farbe zurückbekommt.
+- Der Grund steht in `X-VISITPLAN-REASON` und als Zeile `Grund: …` unter der Vorlage.
+- Wird der Urlaub oder die Regel gelöscht oder rückgängig gemacht, werden künftige `off`-Termine wieder `free` und `cancel`-Termine wieder `booked`.
+- Steht in einem `off`-Termin doch ein Name in der Vorlage, wertet VisitPlan ihn als `cancel`.
+- Einträge früherer Versionen kennen nur `free`, `booked` und `cancel` und werden unverändert gelesen.
 
 ## Vorlage in der Beschreibung
 
@@ -76,14 +99,17 @@ dem Kalender übernommen wird (zum Beispiel nach dem Ausfüllen der Vorlage). Da
 - **Freigeben:** Name und Vorname in der Vorlage leeren. Vollständig: zusätzlich `X-VISITPLAN-STATE:free` setzen, Personenfelder entfernen, `SUMMARY` auf das Kürzel setzen.
 - **Reservieren:** Wie Belegen, mit dem Namen in der Vorlage und der Anmerkung in der festen Form `Reserviert bis TT.MM.JJJJ HH:MM` (Ortszeit der Praxis). Für VisitPlan ist der Termin damit belegt. Der Dienst, der reserviert hat, gibt eine abgelaufene Reservierung selbst wieder frei; VisitPlan gibt nichts von selbst frei, kennzeichnet abgelaufene Reservierungen in der Terminliste aber mit „Reservierung abgelaufen“.
 - **SMS-Erinnerung:** Dienste lesen die Zeile „SMS-Erinnerung“ in der Vorlage, nicht `X-VISITPLAN-SMS`. Das versteckte Feld zieht erst nach, wenn VisitPlan den Eintrag das nächste Mal schreibt.
-- **Absagen:** Einträge mit `X-VISITPLAN-STATE:cancel` lesen, absagen, den Eintrag danach löschen.
+- **Absagen:** Einträge mit `X-VISITPLAN-STATE:cancel` lesen, absagen und danach `X-VISITPLAN-STATE:cancelled` setzen. Der Eintrag wird nicht gelöscht; VisitPlan zieht Titel und Farbe beim nächsten Schreiben nach. Der Dienst kann an `X-VISITPLAN-REASON` anhängen, wann und wie abgesagt wurde. Löscht ein Dienst den Eintrag dennoch, kommt VisitPlan damit zurecht; nachvollziehbar ist die Absage dann aber nicht mehr.
+- **Nicht buchen:** Nur `free` ist buchbar. Einträge mit `off` sind keine freien Termine.
 
 ## Ganztägige Einträge
 
-Feiertage (`X-VISITPLAN-KIND:holiday`), Schließtage (`closed`) und Urlaub (`vacation`) sind
-ganztägige Einträge mit `DTSTART;VALUE=DATE`. Urlaub mit Uhrzeit ist ein Eintrag mit Beginn und
+Feiertage (`X-VISITPLAN-KIND:holiday`), Schließtage (`closed`), Urlaub (`vacation`) und
+reduzierte Besetzung (`reduction`) sind ganztägige Einträge mit `DTSTART;VALUE=DATE`. Urlaub mit Uhrzeit ist ein Eintrag mit Beginn und
 Ende in UTC. Urlaub trägt zusätzlich `X-VISITPLAN-PRACTITIONER` und in `X-VISITPLAN-REF` die
-Kennung des Urlaubs.
+Kennung des Urlaubs. Der Eintrag für reduzierte Besetzung reicht über den ganzen Zeitraum der
+Regel, trägt die Bezeichnung aus dem Feld „Bezeichnung“ im Titel und in `X-VISITPLAN-REF` die
+Kennung der Regel.
 
 ## Vergangene Einträge
 

@@ -81,8 +81,13 @@ Beschreibung. VisitPlan übernimmt solche Änderungen, sobald Sie die Termine da
 ## Urlaub
 
 Tragen Sie ein, wer abwesend ist, von wann bis wann, ganztägig oder mit Uhrzeit. „Betroffene
-Termine prüfen“ listet auf, was betroffen ist. Beim Speichern werden freie Termine gelöscht und
-die belegten Termine, die Sie anhaken, zur Absage markiert. VisitPlan sagt selbst nichts ab; ein
+Termine prüfen“ listet auf, was betroffen ist. Beim Speichern wird nichts gelöscht: Freie
+Termine bleiben als „ENTFÄLLT“ im Kalender, die belegten Termine, die Sie anhaken, werden zur
+Absage markiert („ABSAGEN“). Hat der Absagedienst abgesagt oder drücken Sie in der Terminliste
+„Absage erledigt“, steht dort „ABGESAGT“. Jeder der drei Zustände hat einen eigenen Vorsatz und
+eine eigene Farbe, einstellbar unter Einstellungen → „Termine, die nicht stattfinden“. Der Grund
+(Bezeichnung, Zeitraum, wer es wann eingetragen hat) steht in der Beschreibung des Termins.
+Löschen Sie den Urlaub wieder, finden die Termine wieder statt. VisitPlan sagt selbst nichts ab; ein
 anderer Dienst liest die Markierung. Für einen kurzfristigen Ausfall, etwa bei Krankheit, tragen
 Sie heute als Beginn ein.
 
@@ -90,7 +95,7 @@ Sie heute als Beginn ein.
 
 Sind die Behandler da, aber weniger Unterstützungspersonal, dünnen Sie die Termine für einen Zeitraum aus: Von und Bis eintragen, „jeder n-te Termin entfällt“ wählen und bei Bedarf auf Behandler, Wochentage oder eine Terminart eingrenzen. Gezählt wird innerhalb jedes Blocks. Die Zeiten der übrigen Termine bleiben, wie sie sind.
 
-„Betroffene Termine prüfen“ zeigt, wie viele freie Termine entfallen. Belegte Termine, die unter die Regel fallen, werden mit je einer Option aufgeführt: belassen und stattdessen den nächsten freien Termin entfallen lassen, zur Absage markieren oder ohne Ausgleich belassen. Die Regel gilt auch, wenn der Zeitraum erneut ausgerollt wird. Das Speichern lässt sich im Protokoll rückgängig machen.
+„Betroffene Termine prüfen“ zeigt, wie viele freie Termine entfallen. Belegte Termine, die unter die Regel fallen, werden mit je einer Option aufgeführt: belassen und stattdessen den nächsten freien Termin entfallen lassen, zur Absage markieren oder ohne Ausgleich belassen. Die Regel gilt auch, wenn der Zeitraum erneut ausgerollt wird. Auch hier wird nichts gelöscht: Entfallende Termine bleiben als „ENTFÄLLT“ im Kalender. Die Bezeichnung, die Sie eintragen, erscheint als ganztägiger Eintrag über den Zeitraum und als Grund in den betroffenen Terminen. Löschen Sie die Regel, finden die Termine wieder statt. Das Speichern lässt sich im Protokoll rückgängig machen.
 
 ## Protokoll
 

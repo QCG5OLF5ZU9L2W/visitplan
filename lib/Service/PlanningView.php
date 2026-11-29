@@ -93,6 +93,8 @@ class PlanningView {
 				'region' => self::str($settings['region'] ?? ''),
 				'tz' => self::str($settings['tz'] ?? ''),
 				'cancelPrefix' => self::str($settings['cancelPrefix'] ?? 'ABSAGEN'),
+				'offPrefix' => self::str($settings['offPrefix'] ?? 'ENTFÄLLT'),
+				'donePrefix' => self::str($settings['donePrefix'] ?? 'ABGESAGT'),
 				'noteInTitle' => !empty($settings['noteInTitle']),
 				'holidayOverrides' => $overrides === [] ? new \stdClass() : $overrides,
 				'closedDays' => $closed,

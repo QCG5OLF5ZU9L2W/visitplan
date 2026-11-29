@@ -211,4 +211,27 @@ ok('a name typed into the title books the slot', () => {
 	const both = read(free.replace('SUMMARY:SELF\r\n', 'SUMMARY:SELF: Jemand Anders\r\n').replace('Name: \\nVorname: ', 'Name: Probe\\nVorname: Jana')); assert.equal(both.person, 'Probe');
 	const released = read(back.replace('Name: Muster\\nVorname: Erika', 'Name: \\nVorname: ')); assert.equal(released.state, 'free'); assert.equal(released.person, '');
 });
+ok('dropped and cancelled slots', () => {
+	C.setOptions({ zone: 'Europe/Berlin' });
+	const base = { uid: 'u3', kind: 'slot', practId: 'p1', typeCode: 'GYN', colorHex: '#98FB98', paid: true, start: new Date('2027-01-25T07:15:00Z'), end: new Date('2027-01-25T07:30:00Z') };
+	const read = (ics) => C.eventToObj(C.parseIcs(ics)[0], 'Europe/Berlin', 'ABSAGEN');
+	const off = C.buildIcs(Object.assign({}, base, { state: 'off', reason: 'Urlaub 25.01.2027', offRef: 'v1' }), 'ABSAGEN').replace(/\r\n /g, '');
+	assert.ok(/SUMMARY:ENTF\u00C4LLT \u00B7 GYN\r\n/.test(off)); assert.ok(/\r\nCOLOR:lightgray\r\n/.test(off)); assert.ok(/X-VISITPLAN-COLOR:#98FB98/.test(off)); assert.ok(/TRANSP:TRANSPARENT/.test(off)); assert.ok(/Anmerkung: \\nGrund: Urlaub 25\.01\.2027/.test(off));
+	const o = read(off); assert.equal(o.state, 'off'); assert.equal(o.reason, 'Urlaub 25.01.2027'); assert.equal(o.offRef, 'v1'); assert.equal(o.colorHex, '#98FB98'); assert.ok(!o.dirty); assert.ok(!C.hasPerson('off'));
+	// back to free: reason, prefix and colour are gone
+	const free = C.buildIcs(Object.assign({}, o, { state: 'free', reason: '', offRef: '' }), 'ABSAGEN').replace(/\r\n /g, ''); assert.ok(/SUMMARY:GYN\r\n/.test(free)); assert.ok(/COLOR:palegreen/.test(free)); assert.ok(!/Grund|REASON|OFFREF|TRANSP/.test(free)); assert.ok(!read(free).dirty);
+	// a name written into a dropped slot: it has to be cancelled
+	const sneaked = read(off.replace('Name: \\nVorname: ', 'Name: Muster\\nVorname: Erika')); assert.equal(sneaked.state, 'cancel'); assert.equal(sneaked.person, 'Muster'); assert.equal(sneaked.reason, 'Urlaub 25.01.2027');
+	// the three looks
+	const booked = Object.assign({}, base, { person: 'Muster', firstName: 'Erika' });
+	const cancel = C.buildIcs(Object.assign({}, booked, { state: 'cancel', reason: 'Urlaub' }), 'ABSAGEN'); assert.ok(/SUMMARY:ABSAGEN \u00B7 GYN: Erika Muster\r\n/.test(cancel)); assert.ok(/COLOR:lightsalmon/.test(cancel)); assert.ok(!/TRANSP/.test(cancel), 'still busy until it is cancelled');
+	const done = C.buildIcs(Object.assign({}, booked, { state: 'cancelled', reason: 'Urlaub; abgesagt am 20.01.2027' }), 'ABSAGEN').replace(/\r\n /g, ''); assert.ok(/SUMMARY:ABGESAGT \u00B7 GYN: Erika Muster\r\n/.test(done)); assert.ok(/COLOR:thistle/.test(done)); assert.ok(/TRANSP:TRANSPARENT/.test(done));
+	const d = read(done); assert.equal(d.state, 'cancelled'); assert.equal(d.person, 'Muster'); assert.equal(d.reason, 'Urlaub; abgesagt am 20.01.2027'); assert.ok(!d.dirty);
+	// a service sets only the state: the entry is outdated and gets its look with the next write
+	const svc = read(C.buildIcs(Object.assign({}, booked, { state: 'cancel' }), 'ABSAGEN').replace('X-VISITPLAN-STATE:cancel', 'X-VISITPLAN-STATE:cancelled')); assert.equal(svc.state, 'cancelled'); assert.ok(svc.dirty);
+	// configurable
+	C.setOptions({ zone: 'Europe/Berlin', offPrefix: 'F\u00C4LLT AUS', offColor: '#C0C0C0' });
+	const own = C.buildIcs(Object.assign({}, base, { state: 'off' }), 'ABSAGEN'); assert.ok(/SUMMARY:F\u00C4LLT AUS \u00B7 GYN/.test(own)); assert.ok(/COLOR:silver/.test(own));
+	C.setOptions({ zone: 'Europe/Berlin' });
+});
 console.log(n + ' tests passed');

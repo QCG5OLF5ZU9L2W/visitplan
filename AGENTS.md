@@ -48,6 +48,9 @@ Run the build and all three test files before every commit. All of them must pas
    access. Nextcloud alone decides who may see or change a calendar; the app has no roles.
 4. **The past is never removed or replaced.** Every path that deletes or replaces entries goes
    through `removable()` in `src/ui.js`. A new feature that deletes entries has to use it too.
+   Slots that do not take place are not deleted at all: vacation and reduced staffing set the
+   state `off` (free) or `cancel` (booked) with a reason and `offRef`, so that the change stays
+   visible in the calendar and can be taken back.
 5. **The calendar entry is a public interface.** Other services read and write these entries, and
    people edit them in the Calendar app. When you change `buildIcs`, `eventToObj`, `describe` or
    `summaryFor` in `src/core.js`:

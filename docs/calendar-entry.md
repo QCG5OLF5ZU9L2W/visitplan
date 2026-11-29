@@ -17,7 +17,9 @@ types, absences) is described in [planning-data.md](planning-data.md).
 | `CATEGORIES` | Short code of the appointment type | `KG` |
 | `COLOR` | Nearest CSS colour name (RFC 7986) | `lightgreen` |
 | `X-VISITPLAN-KIND` | Always `slot` | `slot` |
-| `X-VISITPLAN-STATE` | `free`, `booked` or `cancel` | `booked` |
+| `X-VISITPLAN-STATE` | `free`, `booked`, `cancel`, `cancelled` or `off`, see "States" | `booked` |
+| `X-VISITPLAN-REASON` | Why the slot does not take place; only with `off`, `cancel`, `cancelled` | `Urlaub 25.01.2027 – 25.01.2027, eingetragen am 29.11.2026 von anna` |
+| `X-VISITPLAN-OFFREF` | Identifier of the vacation or staffing rule that affects the slot; services leave it unchanged | `k3f9a` |
 | `X-VISITPLAN-TYPE` | Short code of the appointment type | `KG` |
 | `X-VISITPLAN-PAID` | `1` paid, `0` free of charge | `1` |
 | `X-VISITPLAN-COLOR` | Exact colour value | `#BFE3C6` |
@@ -30,6 +32,26 @@ types, absences) is described in [planning-data.md](planning-data.md).
 | `X-VISITPLAN-EMAIL` | Email, optional | `erika@example.org` |
 | `X-VISITPLAN-PHONE` | Phone, optional | `0221 5550101` |
 | `X-VISITPLAN-NOTE` | Remark, optional | `MA Sono` |
+
+## States
+
+Slots that do not take place are not deleted. They stay in the calendar, so that it remains
+visible what happened. Every state has its own look; prefix and colour can be chosen in the settings.
+
+| State | Meaning | Title (default) | `COLOR` (default) | Bookable |
+| --- | --- | --- | --- | --- |
+| `free` | free | `GYN` | colour of the type | yes |
+| `booked` | booked | `GYN: Erika Muster` | colour of the type | no |
+| `off` | free slot dropped (vacation, reduced staffing) | `ENTFÄLLT · GYN` | `lightgray` | no |
+| `cancel` | booked, still to be cancelled | `ABSAGEN · GYN: Erika Muster` | `lightsalmon` | no |
+| `cancelled` | booked, cancellation done | `ABGESAGT · GYN: Erika Muster` | `thistle` | no |
+
+- `off` and `cancelled` carry `TRANSP:TRANSPARENT`, so they no longer block time.
+- `X-VISITPLAN-COLOR` always keeps the colour of the type, so that a slot that takes place again gets its colour back.
+- The reason is found in `X-VISITPLAN-REASON` and as a line `Grund: …` below the template.
+- When the vacation or the rule is deleted or undone, future `off` slots become `free` again and `cancel` slots `booked` again.
+- When an `off` slot has a name in its template after all, VisitPlan reads it as `cancel`.
+- Entries of earlier versions only know `free`, `booked` and `cancel` and are read unchanged.
 
 ## Template in the description
 
@@ -76,14 +98,17 @@ taken over (for example after the template was filled in). The rule:
 - **Release:** clear name and first name in the template. In full: also set `X-VISITPLAN-STATE:free`, remove the person fields, set `SUMMARY` to the short code.
 - **Reserve:** Like booking, with the name in the template and the remark in the fixed form `Reserviert bis DD.MM.YYYY HH:MM` (local time of the practice). For VisitPlan the slot is booked. The service that reserved releases an expired reservation itself; VisitPlan releases nothing on its own, but marks expired reservations in the slot list with "reservation expired".
 - **SMS reminder:** Services read the line "SMS-Erinnerung" in the template, not `X-VISITPLAN-SMS`. The hidden field only follows when VisitPlan writes the entry the next time.
-- **Cancel:** read entries with `X-VISITPLAN-STATE:cancel`, cancel the appointment, then delete the entry.
+- **Cancel:** read entries with `X-VISITPLAN-STATE:cancel`, cancel the appointment, then set `X-VISITPLAN-STATE:cancelled`. The entry is not deleted; VisitPlan updates title and colour with its next write. The service may append to `X-VISITPLAN-REASON` when and how it cancelled. If a service deletes the entry anyway, VisitPlan copes with it, but the cancellation can no longer be traced.
+- **Do not book:** only `free` is bookable. Entries with `off` are not free slots.
 
 ## All-day entries
 
-Public holidays (`X-VISITPLAN-KIND:holiday`), closed days (`closed`) and vacations (`vacation`)
-are all-day entries with `DTSTART;VALUE=DATE`. A vacation with clock times is an entry with
+Public holidays (`X-VISITPLAN-KIND:holiday`), closed days (`closed`), vacations (`vacation`)
+and reduced staffing (`reduction`) are all-day entries with `DTSTART;VALUE=DATE`. A vacation with clock times is an entry with
 start and end in UTC. Vacations also carry `X-VISITPLAN-PRACTITIONER` and, in
-`X-VISITPLAN-REF`, the identifier of the vacation.
+`X-VISITPLAN-REF`, the identifier of the vacation. The entry for reduced staffing spans the
+whole period of the rule, carries the text of the field "Label" in its title and, in
+`X-VISITPLAN-REF`, the identifier of the rule.
 
 ## Past entries
 

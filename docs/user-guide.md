@@ -81,15 +81,19 @@ description. VisitPlan takes such changes over the next time you show the slots.
 ## Vacation
 
 Enter who is away, from when to when, all day or with clock times. "Check affected slots"
-lists what is affected. On saving, free slots are deleted and the booked slots you tick are
-marked for cancellation. VisitPlan does not cancel anything itself; another service reads the
+lists what is affected. On saving, nothing is deleted: free slots stay in the
+calendar as "ENTFÄLLT" (dropped), the booked slots you tick are marked for cancellation
+("ABSAGEN"). Once the cancellation service has cancelled, or you press "Cancellation done" in
+the slot list, they read "ABGESAGT". Each of the three states has its own prefix and colour,
+set under Settings → "Slots that do not take place". The reason (label, period, who entered it
+and when) is found in the description of the slot. Delete the vacation and the slots take place again. VisitPlan does not cancel anything itself; another service reads the
 mark. For a short-notice absence such as illness, enter today as the start.
 
 ## Reduced staffing
 
 When the practitioners are there but less support staff, thin out the slots for a period: enter from and to, choose "drop every n-th slot", and narrow it down to practitioners, weekdays or one appointment type if needed. Counting runs within each block. The times of the other slots stay as they are.
 
-"Check affected slots" shows how many free slots are dropped. Booked slots that fall under the rule are listed with an option each: keep it and drop the next free slot instead, mark it for cancellation, or keep it and drop nothing. The rule also applies when the period is rolled out again. Saving can be undone in the log.
+"Check affected slots" shows how many free slots are dropped. Booked slots that fall under the rule are listed with an option each: keep it and drop the next free slot instead, mark it for cancellation, or keep it and drop nothing. The rule also applies when the period is rolled out again. Nothing is deleted here either: dropped slots stay in the calendar as "ENTFÄLLT". The label you enter appears as an all-day entry over the period and as the reason in the affected slots. Delete the rule and the slots take place again. Saving can be undone in the log.
 
 ## Log
 

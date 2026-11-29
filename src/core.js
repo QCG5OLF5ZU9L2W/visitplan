@@ -9,7 +9,14 @@
 
 	/** zone: write times in this time zone instead of UTC where its rules are known. noteInTitle: show the remark in the title. */
 	var opts = { zone: '', noteInTitle: false };
-	function setOptions(o) { opts.zone = (o && o.zone) || ''; opts.noteInTitle = !!(o && o.noteInTitle); }
+	/** How slots that do not take place are shown: free slot dropped (off), booked slot to be cancelled (cancel), cancellation done (cancelled). */
+	var DISPLAY = { offPrefix: 'ENTF\u00C4LLT', donePrefix: 'ABGESAGT', offColor: '#D3D3D3', cancelColor: '#FFA07A', doneColor: '#D8BFD8' };
+	function setOptions(o) {
+		o = o || {}; opts.zone = o.zone || ''; opts.noteInTitle = !!o.noteInTitle;
+		Object.keys(DISPLAY).forEach(function (k) { opts[k] = typeof o[k] === 'string' && o[k].trim() ? o[k].trim() : DISPLAY[k]; });
+	}
+	/** True when the slot carries a person: booked, to be cancelled or cancelled. */
+	function hasPerson(state) { return state === 'booked' || state === 'cancel' || state === 'cancelled'; }
 
 	// ---------- dates (local calendar dates as 'YYYY-MM-DD') ----------
 	function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -294,15 +301,17 @@
 		return dt.getUTCFullYear() + pad(dt.getUTCMonth() + 1) + pad(dt.getUTCDate()) + 'T' + pad(dt.getUTCHours()) + pad(dt.getUTCMinutes()) + pad(dt.getUTCSeconds()) + 'Z';
 	}
 	// ---------- person template in the description ----------
-	var FIELD_LABELS = { person: 'Name', firstName: 'Vorname', email: 'E-Mail', phone: 'Telefon', sms: 'SMS-Erinnerung', note: 'Anmerkung' };
+	var FIELD_LABELS = { person: 'Name', firstName: 'Vorname', email: 'E-Mail', phone: 'Telefon', sms: 'SMS-Erinnerung', note: 'Anmerkung', reason: 'Grund' };
 	var FIELD_ALIASES = { person: ['name', 'nachname', 'last name', 'surname'], firstName: ['vorname', 'first name', 'given name'], email: ['e-mail', 'email', 'mail'],
-		phone: ['telefon', 'telefonnummer', 'phone', 'tel', 'mobil'], sms: ['sms-erinnerung', 'sms erinnerung', 'sms-reminder', 'sms reminder', 'sms'], note: ['anmerkung', 'anmerkungen', 'bemerkung', 'notiz', 'note', 'remark', 'comment'] };
+		phone: ['telefon', 'telefonnummer', 'phone', 'tel', 'mobil'], sms: ['sms-erinnerung', 'sms erinnerung', 'sms-reminder', 'sms reminder', 'sms'], note: ['anmerkung', 'anmerkungen', 'bemerkung', 'notiz', 'note', 'remark', 'comment'], reason: ['grund', 'reason'] };
 	var YES = /^(ja|j|yes|y|x|1|true|oui|si|s\u00ED|tak)$/i;
 	/** First name, then name: the order used in the title and in lists. */
 	function fullName(ev) { return [ev.firstName, ev.person].filter(Boolean).join(' '); }
 	/** The template every slot carries in its description, so that it can be filled in right in the calendar. */
 	function describe(ev) {
 		var L = FIELD_LABELS, lines = [L.person + ': ' + (ev.person || ''), L.firstName + ': ' + (ev.firstName || ''), L.email + ': ' + (ev.email || ''), L.phone + ': ' + (ev.phone || ''), L.sms + ': ' + (ev.sms ? 'ja' : 'nein'), L.note + ': ' + (ev.note || '')];
+		// why the slot does not take place; only present on dropped and cancelled slots
+		if (ev.reason) { lines.push(L.reason + ': ' + ev.reason); }
 		if (ev.notes) { lines.push('', ev.notes); }
 		return lines.join('\n');
 	}
@@ -330,8 +339,9 @@
 	function summaryFor(ev, cancelPrefix) {
 		if (ev.kind !== 'slot') { return ev.label || ''; }
 		var name = fullName(ev), t = ev.typeCode || '';
-		if (ev.state !== 'free' && name) { t += ': ' + name; if (opts.noteInTitle && ev.note) { t += '; ' + ev.note; } }
-		return ev.state === 'cancel' ? (cancelPrefix || 'ABSAGEN') + ' \u00B7 ' + t : t;
+		if (hasPerson(ev.state) && name) { t += ': ' + name; if (opts.noteInTitle && ev.note) { t += '; ' + ev.note; } }
+		var pre = ev.state === 'cancel' ? (cancelPrefix || 'ABSAGEN') : ev.state === 'off' ? opts.offPrefix : ev.state === 'cancelled' ? opts.donePrefix : '';
+		return pre ? pre + ' \u00B7 ' + t : t;
 	}
 	/**
 	 * Build the calendar entry. Slots carry UTC start/end (ev.start, ev.end as Date);
@@ -358,7 +368,7 @@
 		}
 		L.push('SUMMARY:' + esc(summaryFor(ev, cancelPrefix)));
 		L.push('STATUS:CONFIRMED');
-		if (ev.kind === 'slot') { L.push('DESCRIPTION:' + esc(describe(ev.state === 'free' ? { notes: ev.notes } : ev))); } else if (ev.description) { L.push('DESCRIPTION:' + esc(ev.description)); }
+		if (ev.kind === 'slot') { L.push('DESCRIPTION:' + esc(describe(hasPerson(ev.state) ? ev : { notes: ev.notes, reason: ev.state === 'off' ? ev.reason : '' }))); } else if (ev.description) { L.push('DESCRIPTION:' + esc(ev.description)); }
 		if (ev.location) { L.push('LOCATION:' + esc(ev.location)); }
 		L.push('X-VISITPLAN-KIND:' + esc(ev.kind));
 		if (ev.practId) { L.push('X-VISITPLAN-PRACTITIONER:' + esc(ev.practId)); }
@@ -366,11 +376,17 @@
 		if (ev.batch) { L.push('X-VISITPLAN-BATCH:' + esc(ev.batch)); }
 		if (ev.kind === 'slot') {
 			L.push('CATEGORIES:' + esc(ev.typeCode || ''));
-			if (isHex(ev.colorHex)) { L.push('COLOR:' + nearestColorName(ev.colorHex)); L.push('X-VISITPLAN-COLOR:' + ev.colorHex.toUpperCase()); }
+			// shown colour: the one of the state when the slot does not take place, else the one of the type; the type colour is kept beside it
+			var shown = ev.state === 'off' ? opts.offColor : ev.state === 'cancel' ? opts.cancelColor : ev.state === 'cancelled' ? opts.doneColor : ev.colorHex;
+			if (!isHex(shown)) { shown = ev.colorHex; }
+			if (isHex(shown)) { L.push('COLOR:' + nearestColorName(shown)); }
+			if (isHex(ev.colorHex)) { L.push('X-VISITPLAN-COLOR:' + ev.colorHex.toUpperCase()); }
+			if (ev.state === 'off' || ev.state === 'cancelled') { L.push('TRANSP:TRANSPARENT'); }
+			if (ev.state !== 'free' && ev.state !== 'booked') { if (ev.reason) { L.push('X-VISITPLAN-REASON:' + esc(ev.reason)); } if (ev.offRef) { L.push('X-VISITPLAN-OFFREF:' + esc(ev.offRef)); } }
 			L.push('X-VISITPLAN-STATE:' + esc(ev.state || 'free'));
 			L.push('X-VISITPLAN-TYPE:' + esc(ev.typeCode || ''));
 			L.push('X-VISITPLAN-PAID:' + (ev.paid ? '1' : '0'));
-			if (ev.state !== 'free') {
+			if (hasPerson(ev.state)) {
 				if (ev.person) { L.push('X-VISITPLAN-PERSON:' + esc(ev.person)); }
 				if (ev.firstName) { L.push('X-VISITPLAN-FIRSTNAME:' + esc(ev.firstName)); }
 				L.push('X-VISITPLAN-SMS:' + (ev.sms ? '1' : '0'));
@@ -445,7 +461,7 @@
 			o.start = s.utc; o.end = e && !e.allDay ? e.utc : new Date(s.utc.getTime() + 20 * 60000);
 			o.state = g('X-VISITPLAN-STATE') || 'free'; o.typeCode = g('X-VISITPLAN-TYPE') || g('CATEGORIES');
 			o.paid = g('X-VISITPLAN-PAID') === '1'; o.colorHex = g('X-VISITPLAN-COLOR');
-			o.person = g('X-VISITPLAN-PERSON'); o.firstName = g('X-VISITPLAN-FIRSTNAME'); o.email = g('X-VISITPLAN-EMAIL'); o.phone = g('X-VISITPLAN-PHONE'); o.sms = g('X-VISITPLAN-SMS') === '1'; o.note = g('X-VISITPLAN-NOTE');
+			o.person = g('X-VISITPLAN-PERSON'); o.firstName = g('X-VISITPLAN-FIRSTNAME'); o.email = g('X-VISITPLAN-EMAIL'); o.phone = g('X-VISITPLAN-PHONE'); o.sms = g('X-VISITPLAN-SMS') === '1'; o.note = g('X-VISITPLAN-NOTE'); o.reason = g('X-VISITPLAN-REASON'); o.offRef = g('X-VISITPLAN-OFFREF');
 			// The description is what people edit in the calendar app, so it wins over the hidden fields.
 			var pd = parseDescription(o.description), changed = false, st = o.state;
 			o.notes = pd.found ? pd.notes : o.description;
@@ -453,6 +469,7 @@
 				['person', 'firstName', 'email', 'phone', 'note'].forEach(function (k) { var val = pd.fields[k] || ''; if (st !== 'free' || val) { if (val !== o[k]) { changed = true; } o[k] = val; } });
 				if (!('note' in pd.fields)) { changed = true; }
 				if (pd.fields.sms !== o.sms && (st !== 'free' || pd.fields.sms)) { changed = true; o.sms = pd.fields.sms; }
+				if ('reason' in pd.fields && pd.fields.reason !== o.reason) { changed = true; o.reason = pd.fields.reason; }
 			}
 			var has = !!(o.person || o.firstName);
 			// A free slot whose title was changed in the calendar: somebody typed the name there instead of into the template.
@@ -461,8 +478,10 @@
 				var tn = nameFromTitle(o.label, o.typeCode, cancelPrefix);
 				if (tn) { o.person = tn.person; o.firstName = tn.firstName; if (tn.note && !o.note) { o.note = tn.note; } has = true; changed = true; }
 			}
-			if (st === 'free' && has) { st = 'booked'; } else if (st !== 'free' && !has) { st = 'free'; }
-			if (st === 'free') { o.person = ''; o.firstName = ''; o.email = ''; o.phone = ''; o.sms = false; o.note = ''; }
+			// a name in a dropped slot: somebody booked it after all, so it has to be cancelled
+			if (st === 'free' && has) { st = 'booked'; } else if (st === 'off' && has) { st = 'cancel'; } else if (st !== 'free' && st !== 'off' && !has) { st = 'free'; }
+			if (!hasPerson(st)) { o.person = ''; o.firstName = ''; o.email = ''; o.phone = ''; o.sms = false; o.note = ''; }
+			if (st === 'free' || st === 'booked') { if (o.reason) { changed = true; } o.reason = ''; o.offRef = ''; }
 			/** dirty: the entry was changed outside VisitPlan (or predates the template) and should be written back in full. */
 			o.dirty = st !== o.state || changed || !pd.found; o.state = st;
 			if (cancelPrefix !== undefined && o.label !== summaryFor(o, cancelPrefix)) { o.dirty = true; }
@@ -499,5 +518,5 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle };
+		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, DISPLAY: DISPLAY };
 })(typeof window !== 'undefined' ? window : globalThis);

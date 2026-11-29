@@ -29,6 +29,8 @@
 .vp-actions .vp-btn { margin-left: 6px; min-height: 36px; padding: 0 12px; }
 .vp-dayrow td { font-weight: 700; background: var(--color-background-dark, #f4f6f8); }
 .vp-state-cancel td { background: #fdf1e0; color: #1b1f24; }
+.vp-state-off td, .vp-state-cancelled td { background: #f1f1f1; color: #55595e; }
+.vp-app .vp-daycol button.vp-slot-off, .vp-app .vp-daycol button.vp-slot-cancelled { background: #e4e4e4 !important; color: #55595e; text-decoration: line-through; border-style: dashed; }
 .vp-badge { display: inline-block; min-width: 28px; text-align: center; font-weight: 700; font-size: 13px; border-radius: 6px; padding: 3px 8px; border: 1px solid rgba(0, 0, 0, 0.25); }
 .vp-hint { font-size: 13px; color: var(--color-text-maxcontrast, #4a5560); margin: 4px 0; }
 .vp-warn { font-size: 13px; font-weight: 600; color: #8a4b00; background: #fdf1e0; border: 1px solid #c7651a; border-radius: 6px; padding: 2px 8px; display: inline-block; }

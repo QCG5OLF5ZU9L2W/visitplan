@@ -42,6 +42,8 @@ The data is found under `ocs.data`:
     "region": "NW",
     "tz": "Europe/Berlin",
     "cancelPrefix": "ABSAGEN",
+    "offPrefix": "ENTFÄLLT",
+    "donePrefix": "ABGESAGT",
     "noteInTitle": false,
     "holidayOverrides": { "corpuschristi": false },
     "closedDays": [{ "date": "2027-05-07", "label": "Brückentag" }]
@@ -73,6 +75,7 @@ know. When a field is renamed or removed, `version` is raised.
 | `settings.country`, `settings.region` | Country (`DE`, `AT`, `CH`) and state or canton for the public holidays |
 | `settings.tz` | Time zone of the practice; all times and days in this data are local time in this zone |
 | `settings.cancelPrefix` | Prefix in the title of slots that are to be cancelled |
+| `settings.offPrefix`, `settings.donePrefix` | Prefix in the title of free slots that are dropped, and of slots whose cancellation is done |
 | `settings.noteInTitle` | `true` when the remark is shown in the title of booked slots |
 | `settings.holidayOverrides` | Deviations from the holidays of the region: key of the holiday, `true` active in addition, `false` switched off |
 | `settings.closedDays` | Additional closed days of the whole practice with `date` (`YYYY-MM-DD`) and `label` |

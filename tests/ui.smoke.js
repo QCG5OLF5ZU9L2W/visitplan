@@ -126,15 +126,23 @@ const count = (f) => slotsIn().filter(f).length;
 	await click('Vacation');
 	sels = all(n => n.tagName === 'select'); sels[0].value = JSON.parse(stored.payload).practitioners[0].id; fire(sels[0], 'change'); await flush();
 	await setVal(inputsOf('date')[0], '2027-05-10'); await setVal(inputsOf('date')[1], '2027-05-14'); await click('Check affected slots'); noError();
-	assert.ok(rootEl.textContent.includes('75free slots will be deleted')); assert.ok(rootEl.textContent.includes('2booked slots are affected'));
+	assert.ok(rootEl.textContent.includes('75free slots will be shown as dropped')); assert.ok(rootEl.textContent.includes('2booked slots are affected'));
 	await click('Save vacation'); noError();
-	assert.equal(count(e => e.kind === 'slot'), 834 - 75); assert.equal(count(e => e.kind === 'slot' && e.state === 'cancel'), 2);
-	const cancelled = Object.values(events).find(e => /X-VISITPLAN-STATE:cancel/.test(e.ics)); assert.ok(/SUMMARY:ABSAGEN · KG: (Erika Muster|Max Beispiel)\r\n/.test(cancelled.ics.replace(/\r\n /g, '')));
+	// nothing is deleted: the free slots stay as dropped, the booked ones are marked, each with the reason and its own look
+	assert.equal(count(e => e.kind === 'slot'), 834); assert.equal(count(e => e.kind === 'slot' && e.state === 'off'), 75); assert.equal(count(e => e.kind === 'slot' && e.state === 'cancel'), 2);
+	const dropped = Object.values(events).find(e => /X-VISITPLAN-STATE:off/.test(e.ics)).ics.replace(/\r\n /g, '');
+	assert.ok(/SUMMARY:ENTF\u00C4LLT \u00B7 (KG|MT|EB)\r\n/.test(dropped), 'dropped slot has its prefix'); assert.ok(/\r\nCOLOR:lightgray\r\n/.test(dropped)); assert.ok(/\r\nTRANSP:TRANSPARENT\r\n/.test(dropped));
+	assert.ok(/Grund: Vacation .*entered on .* by anna/.test(dropped), 'reason in the description'); assert.ok(/X-VISITPLAN-OFFREF:/.test(dropped)); assert.ok(/X-VISITPLAN-COLOR:#/.test(dropped), 'type colour kept for the way back');
+	const cancelled = Object.values(events).find(e => /X-VISITPLAN-STATE:cancel/.test(e.ics)); assert.ok(/SUMMARY:ABSAGEN · KG: (Erika Muster|Max Beispiel)\r\n/.test(cancelled.ics.replace(/\r\n /g, ''))); assert.ok(/\r\nCOLOR:lightsalmon\r\n/.test(cancelled.ics));
 	// new rollout leaves the vacation week out and keeps the two marked slots
 	await click('Weekly pattern'); await click('Preview'); assert.ok(rootEl.textContent.includes('0slots will be created'), 'vacation week stays empty');
 	assert.ok(rootEl.textContent.includes('2booked slots in this period'), 'booked slots counted in the preview'); assert.ok(rootEl.textContent.includes('Booked slots in this period (2)')); assert.ok(rootEl.textContent.includes('Erika Muster') && rootEl.textContent.includes('Max Beispiel'), 'booked slots listed with names');
-	// delete the vacation, roll out again: free slots return around the two kept ones
+	// delete the vacation: the dropped slots are free again, the marked ones booked again
 	await click('Vacation'); await click('Delete', 1); noError();
+	assert.equal(count(e => e.kind === 'slot' && e.state === 'off'), 0); assert.equal(count(e => e.kind === 'slot' && e.state === 'cancel'), 0); assert.equal(count(e => e.kind === 'slot' && e.state === 'booked'), 2); assert.equal(count(e => e.kind === 'slot'), 834);
+	assert.ok(rootEl.textContent.includes('Vacation deleted. 77 slots take place again.')); assert.ok(!Object.values(events).some(e => /Grund:|X-VISITPLAN-REASON|X-VISITPLAN-OFFREF/.test(e.ics)), 'reason gone');
+	// for the steps below: the free slots of that week are removed by hand, so that a rollout has something to create
+	Object.keys(events).forEach(h => { const o = C.eventToObj(C.parseIcs(events[h].ics)[0], 'Europe/Berlin'); if (o && o.kind === 'slot' && o.state === 'free' && o.date >= '2027-05-10' && o.date <= '2027-05-14') { delete events[h]; } });
 	await click('Weekly pattern'); await click('Preview'); assert.ok(rootEl.textContent.includes('75slots will be created')); await click('Roll out now'); noError();
 	assert.equal(count(e => e.kind === 'slot'), 834);
 	// log and undo of the last rollout (75 slots re-created)
@@ -166,15 +174,15 @@ const count = (f) => slotsIn().filter(f).length;
 	await setVal(inputsOf('checkbox')[0], false);
 	// vacation over the same week only touches what is still ahead
 	await click('Vacation'); sels = all(n => n.tagName === 'select'); sels[0].value = JSON.parse(stored.payload).practitioners[0].id; fire(sels[0], 'change'); await flush();
-	await setVal(inputsOf('date')[0], '2027-04-05'); await setVal(inputsOf('date')[1], '2027-04-09'); await click('Check affected slots'); noError(); assert.ok(rootEl.textContent.includes('0free slots will be deleted')); await click('Discard');
+	await setVal(inputsOf('date')[0], '2027-04-05'); await setVal(inputsOf('date')[1], '2027-04-09'); await click('Check affected slots'); noError(); assert.ok(rootEl.textContent.includes('0free slots will be shown as dropped')); await click('Discard');
 	await click('Log'); await click('Undo', 0); noError(); assert.equal(count(e => e.kind === 'slot'), before, 'bulk delete undone');
 	Date.now = realNow;
 	// vacation with clock times: Mon 12 April 12:00-18:00 removes the six MT slots of the afternoon only
 	await click('Vacation'); sels = all(n => n.tagName === 'select'); sels[0].value = JSON.parse(stored.payload).practitioners[0].id; fire(sels[0], 'change'); await flush();
 	await setVal(inputsOf('date')[0], '2027-04-12'); await setVal(inputsOf('date')[1], '2027-04-12'); await setVal(inputsOf('checkbox')[0], false);
-	assert.equal(inputsOf('time').length, 2); await click('Check affected slots'); noError(); assert.ok(rootEl.textContent.includes('6free slots will be deleted'));
-	await click('Save vacation'); noError(); assert.equal(count(e => e.kind === 'slot'), before - 6); assert.equal(count(e => e.kind === 'vacation' && e.start), 1);
-	await click('Log'); await click('Undo', 0); noError(); assert.equal(count(e => e.kind === 'slot'), before); assert.equal(count(e => e.kind === 'vacation' && e.start), 0);
+	assert.equal(inputsOf('time').length, 2); await click('Check affected slots'); noError(); assert.ok(rootEl.textContent.includes('6free slots will be shown as dropped'));
+	await click('Save vacation'); noError(); assert.equal(count(e => e.kind === 'slot'), before); assert.equal(count(e => e.kind === 'slot' && e.state === 'off'), 6); assert.equal(count(e => e.kind === 'vacation' && e.start), 1);
+	await click('Log'); await click('Undo', 0); noError(); assert.equal(count(e => e.kind === 'slot'), before); assert.equal(count(e => e.kind === 'slot' && e.state === 'off'), 0, 'dropped slots are free again'); assert.equal(count(e => e.kind === 'vacation' && e.start), 0);
 	assert.ok(!JSON.parse(stored.payload).vacations.some(v => v.allDay === false), 'timed vacation removed from the data');
 	// collision with a foreign entry: Mon 5 July 2027, 08:00-09:00 local
 	events['/dav/calendars/anna/' + cals[1].uri + '/foreign.ics'] = { etag: '"f"', ics: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:foreign\r\nDTSTART:20270705T060000Z\r\nDTEND:20270705T070000Z\r\nSUMMARY:Teamsitzung\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' };
@@ -257,15 +265,16 @@ const count = (f) => slotsIn().filter(f).length;
 	await click('Log'); assert.equal(logEntries[0].action, 'addSlots'); await click('Undo', 0); noError(); assert.equal(count(e => e.kind === 'slot'), nBefore);
 	// reduced staffing: 7 to 11 June 2027, every fourth slot; the fourth slot on Monday (09:00) is booked
 	fillName(hrefAt('2027-06-07', 540), 'Regel', 'Rita'); const nRed = count(e => e.kind === 'slot');
-	await click('Reduced staffing'); await setVal(inputsOf('date')[0], '2027-06-07'); await setVal(inputsOf('date')[1], '2027-06-11'); await click('Check affected slots'); noError();
+	await click('Reduced staffing'); await setVal(inputsOf('date')[0], '2027-06-07'); await setVal(inputsOf('date')[1], '2027-06-11'); await setVal(byId('vp-red-label'), 'Team meeting'); await click('Check affected slots'); noError();
 	assert.ok(rootEl.textContent.includes('17free slots will be dropped'), 'staffing preview: ' + noteText()); assert.ok(rootEl.textContent.includes('1booked slots fall under the rule')); assert.ok(rootEl.textContent.includes('Rita Regel'));
 	await click('Save reduced staffing'); noError();
-	assert.equal(count(e => e.kind === 'slot'), nRed - 18, '17 free plus the substitute for the booked one'); assert.ok(!hrefAt('2027-06-07', 560), 'the next free slot (09:20) went instead'); assert.equal(objOf(hrefAt('2027-06-07', 540)).state, 'booked');
+	assert.equal(count(e => e.kind === 'slot'), nRed, 'nothing is deleted'); assert.equal(count(e => e.kind === 'slot' && e.state === 'off'), 18, '17 free plus the substitute for the booked one'); assert.equal(objOf(hrefAt('2027-06-07', 560)).state, 'off', 'the next free slot (09:20) is dropped instead'); assert.equal(objOf(hrefAt('2027-06-07', 540)).state, 'booked');
+	assert.ok(/Grund: Team meeting /.test(events[hrefAt('2027-06-07', 560)].ics.replace(/\r\n /g, '')), 'label is the reason'); assert.equal(count(e => e.kind === 'reduction'), 1, 'all-day entry with the cause'); assert.ok(Object.values(events).some(e => /SUMMARY:Team meeting \u00B7 Dr\. M\u00FCller\r\n/.test(e.ics) && /DTSTART;VALUE=DATE:20270607/.test(e.ics) && /DTEND;VALUE=DATE:20270612/.test(e.ics)));
 	assert.equal(JSON.parse(stored.payload).reductions.length, 1); assert.ok(rootEl.textContent.includes('every 4th slot is dropped'));
-	await click('Log'); assert.equal(logEntries[0].action, 'reduction'); await click('Undo', 0); noError(); assert.equal(count(e => e.kind === 'slot'), nRed, 'thinning undone'); assert.equal(JSON.parse(stored.payload).reductions.length, 0);
+	await click('Log'); assert.equal(logEntries[0].action, 'reduction'); await click('Undo', 0); noError(); assert.equal(count(e => e.kind === 'slot'), nRed, 'thinning undone'); assert.equal(count(e => e.kind === 'slot' && e.state === 'off'), 0); assert.equal(count(e => e.kind === 'reduction'), 0); assert.equal(JSON.parse(stored.payload).reductions.length, 0);
 	// option "mark for cancellation" for the booked slot
 	await click('Reduced staffing'); await click('Check affected slots'); const optSel = all(n => n.tagName === 'select' && n.attrs['aria-label'] === 'Option')[0]; optSel.value = 'cancel'; fire(optSel, 'change'); await click('Save reduced staffing'); noError();
-	assert.equal(count(e => e.kind === 'slot'), nRed - 17); assert.equal(objOf(hrefAt('2027-06-07', 540)).state, 'cancel');
+	assert.equal(count(e => e.kind === 'slot'), nRed); assert.equal(count(e => e.kind === 'slot' && e.state === 'off'), 17); assert.equal(objOf(hrefAt('2027-06-07', 540)).state, 'cancel'); assert.equal(count(e => e.kind === 'reduction'), 1);
 	await click('Weekly pattern'); await click('Pattern');
 	// own colours per practitioner take precedence over the colour of the type
 	await click('Practitioners'); fire(all(n => n.tagName === 'button' && /^Own colours/.test(n.textContent))[0], 'click'); await flush();
@@ -315,5 +324,29 @@ const count = (f) => slotsIn().filter(f).length;
 	assert.ok(/X-VISITPLAN-STATE:booked/.test(svcIcs)); assert.ok(/\r\nX-JOHM-CODE:R-4711\r\n/.test(svcIcs), 'foreign property kept'); assert.ok(/\r\nX-JOHM-ORIGINAL:free\r\n/.test(svcIcs)); assert.ok(/BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Erinnerung\r\nTRIGGER:-PT15M\r\nEND:VALARM/.test(svcIcs), 'reminder kept');
 	// ----- 0.5.5: a reservation that ran out is pointed out -----
 	assert.ok(/X-VISITPLAN-NOTE:Reserviert bis 01\.01\.2026 10:00/.test(svcIcs), 'remark taken over'); assert.ok(rootEl.textContent.includes('Reserviert bis 01.01.2026 10:00 \u00B7 reservation expired'), 'expired reservation shown');
+	// ----- 0.5.7: slots that do not take place stay in the calendar, each state with its own look -----
+	// deleting the staffing rule brings its dropped slots back and marks the booked one as booked again
+	await click('Reduced staffing'); await click('Delete', 0); noError();
+	assert.equal(count(e => e.kind === 'slot' && e.state === 'off'), 0, 'dropped slots are free again'); assert.equal(objOf(hrefAt('2027-06-07', 540)).state, 'booked'); assert.equal(count(e => e.kind === 'reduction'), 0); assert.equal(JSON.parse(stored.payload).reductions.length, 0);
+	// a service reports a cancellation as done: the entry stays, with the third look
+	const doneHref = hrefAt('2027-06-07', 540);
+	events[doneHref] = { etag: '"done1"', ics: events[doneHref].ics.replace('X-VISITPLAN-STATE:booked', 'X-VISITPLAN-STATE:cancelled') };
+	await click('Slots'); sels = all(n => n.tagName === 'select'); sels[0].value = p1id; fire(sels[0], 'change'); await flush();
+	await setVal(inputsOf('date')[0], '2027-06-07'); await setVal(inputsOf('date')[1], '2027-06-07'); await click('Show slots'); noError();
+	const doneIcs = events[doneHref].ics.replace(/\r\n /g, ''); assert.ok(/SUMMARY:ABGESAGT \u00B7 [A-Z]+: Rita Regel\r\n/.test(doneIcs), 'cancelled slot has its prefix'); assert.ok(/\r\nCOLOR:thistle\r\n/.test(doneIcs)); assert.ok(/Name: Regel/.test(doneIcs), 'the person stays in the entry');
+	assert.ok(rootEl.textContent.includes('cancelled'));
+	// by hand: mark another booked slot, then report the cancellation as done; and drop nothing by deleting
+	const nEnd = count(e => e.kind === 'slot'); fillName(hrefAt('2027-06-07', 600), 'Hand', 'Hanna'); await click('Show slots'); noError();
+	await click('Mark for cancellation', 0); noError(); await click('Cancellation done', 0); noError();
+	const hand = objOf(hrefAt('2027-06-07', 600)); assert.equal(hand.state, 'cancelled'); assert.ok(/cancelled on .* by anna/.test(hand.reason), 'who and when'); assert.equal(count(e => e.kind === 'slot'), nEnd);
+	assert.equal(logEntries[0].action, 'cancelDone');
+	// own prefix and colour for dropped slots apply to the next change
+	await click('Settings'); await setVal(all(n => n.tagName === 'input' && n.value === 'ENTF\u00C4LLT')[0], 'F\u00C4LLT AUS'); const offSel = all(n => n.tagName === 'select' && n.value === '#D3D3D3')[0]; offSel.value = '#C0C0C0'; fire(offSel, 'change'); await flush(); await click('Save'); noError();
+	await click('Vacation'); sels = all(n => n.tagName === 'select'); sels[0].value = p1id; fire(sels[0], 'change'); await flush();
+	await setVal(inputsOf('date')[0], '2027-06-08'); await setVal(inputsOf('date')[1], '2027-06-08'); await click('Check affected slots'); noError(); await click('Save vacation'); noError();
+	const off2 = Object.values(events).find(e => /X-VISITPLAN-STATE:off/.test(e.ics)).ics.replace(/\r\n /g, ''); assert.ok(/SUMMARY:F\u00C4LLT AUS \u00B7 /.test(off2), 'own prefix'); assert.ok(/\r\nCOLOR:silver\r\n/.test(off2), 'own colour');
+	// "Make free again" in the slot list
+	await click('Slots'); await setVal(inputsOf('date')[0], '2027-06-08'); await setVal(inputsOf('date')[1], '2027-06-08'); await click('Show slots'); noError();
+	const nOff = count(e => e.kind === 'slot' && e.state === 'off'); assert.ok(nOff > 0); assert.ok(rootEl.textContent.includes('dropped')); await click('Make free again', 0); noError(); assert.equal(count(e => e.kind === 'slot' && e.state === 'off'), nOff - 1);
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message); process.exit(1); });
