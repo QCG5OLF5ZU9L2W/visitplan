@@ -140,6 +140,9 @@
 .vp-app .vp-daycol button.vp-slot-booked { font-weight: 700; border-color: rgba(0, 0, 0, 0.55) !important; }
 .vp-app .vp-daycol button.vp-slot-cancel { font-weight: 700; text-decoration: line-through; outline: 2px dashed #c7651a; outline-offset: -2px; }
 .vp-app .vp-daycol button.vp-slot-past { opacity: 0.55; }
+.vp-app .vp-daycol button.vp-slot-grab { cursor: grab; touch-action: none; }
+.vp-app .vp-daycol button.vp-slot-pending { outline: 2px dashed #00679e; outline-offset: -2px; font-weight: 700; }
+.vp-app .vp-pending { background: #fff6d6; border: 1px solid #e0c060; border-radius: 8px; padding: 8px 12px; color: #1b1f24; }
 .vp-owncolors .vp-row { margin: 6px 0; }
 .vp-owncolor-name { min-width: 160px; }
 

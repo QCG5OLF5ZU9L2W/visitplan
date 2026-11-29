@@ -348,5 +348,38 @@ const count = (f) => slotsIn().filter(f).length;
 	// "Make free again" in the slot list
 	await click('Slots'); await setVal(inputsOf('date')[0], '2027-06-08'); await setVal(inputsOf('date')[1], '2027-06-08'); await click('Show slots'); noError();
 	const nOff = count(e => e.kind === 'slot' && e.state === 'off'); assert.ok(nOff > 0); assert.ok(rootEl.textContent.includes('dropped')); await click('Make free again', 0); noError(); assert.equal(count(e => e.kind === 'slot' && e.state === 'off'), nOff - 1);
+	// ----- 0.5.8: move slots and change their type by dragging in the calendar week; nothing is written before the roll out -----
+	const dayOf = (date) => Object.keys(events).map(h => Object.assign(objOf(h) || {}, { h })).filter(o => o.kind === 'slot' && o.practId === p1id && o.date === date).sort((x, y) => x.startMin - y.startMin);
+	const p1dates = [...new Set(Object.keys(events).map(objOf).filter(o => o && o.kind === 'slot' && o.practId === p1id && o.date > '2027-06-12').map(o => o.date))].sort();
+	const wkDate = p1dates.find(d => { const r = dayOf(d); return r.length >= 3 && r.every(o => o.state === 'free') && r[1].startMin === r[0].endMin; }); assert.ok(wkDate, 'a day with free slots only');
+	await click('Weekly pattern'); await click('Calendar week'); await setVal(byId('vp-week-date'), wkDate); await flush();
+	const btnOf = (uid) => all(n => n.attrs['data-uid'] === uid)[0], colOf = () => all(n => n.attrs['data-date'] === wkDate && n.attrs['data-pract'] === p1id)[0];
+	const dragSlot = async (uid, dMin) => { const b = btnOf(uid); fire2(b, 'pointerdown', { button: 0, clientY: 300 }); fire2(b, 'pointermove', { clientY: 300 + dMin * 1.4 }); fire2(b, 'pointerup', { clientY: 300 + dMin * 1.4 }); await flush(); };
+	const day0 = dayOf(wkDate), lastSlot = day0[day0.length - 1], firstSlot = day0[0], w0 = writes;
+	await dragSlot(lastSlot.uid, 30); noError();
+	assert.ok(rootEl.textContent.includes('1 changes are not rolled out yet.'), 'move is noted'); assert.equal(writes, w0, 'nothing written yet'); assert.equal(objOf(lastSlot.h).startMin, lastSlot.startMin);
+	assert.ok(/vp-slot-pending/.test(btnOf(lastSlot.uid).className)); assert.ok(btnOf(lastSlot.uid).textContent.includes(C.fromMin(lastSlot.startMin + 30)));
+	// onto a neighbour: refused
+	await dragSlot(firstSlot.uid, 15); assert.ok(noteText().includes('There is another slot at that time.')); assert.ok(rootEl.textContent.includes('1 changes are not rolled out yet.'));
+	// back to where it was: the change is gone; then move it again
+	await dragSlot(lastSlot.uid, -30); assert.ok(!byId('vp-pending'), 'no change left'); await dragSlot(lastSlot.uid, 30);
+	// change the type of the first slots by dragging across them, to a type of another length
+	const other = JSON.parse(stored.payload).types.find(t => t.code !== firstSlot.typeCode && +t.duration !== firstSlot.endMin - firstSlot.startMin && +t.duration <= 2 * (firstSlot.endMin - firstSlot.startMin));
+	assert.ok(other, 'a type of another length'); assert.equal(day0[1].startMin, firstSlot.endMin, 'two adjoining slots');
+	await click('Change type'); fire(all(n => /vp-typepick/.test(n.className) && n.textContent.startsWith(other.code))[0], 'click'); await flush();
+	const col = colOf(); fire2(col, 'pointerdown', { target: col, button: 0, clientY: yr(firstSlot.startMin) }); fire2(col, 'pointermove', { clientY: yr(day0[1].endMin) }); fire2(col, 'pointerup', { clientY: yr(day0[1].endMin) }); await flush(); noError();
+	const span = day0[1].endMin - firstSlot.startMin, nNew = Math.floor(span / other.duration);
+	assert.ok(rootEl.textContent.includes((1 + 2 + nNew) + ' changes are not rolled out yet.'), 'two slots go, ' + nNew + ' come: ' + noteText()); assert.equal(writes, w0, 'still nothing written');
+	assert.equal(all(n => n.attrs['data-new']).length, nNew); assert.ok(!btnOf(firstSlot.uid), 'replaced slots are not shown any more');
+	// roll out after confirmation
+	const nDay = day0.length; await click('Roll out changes'); noError();
+	const day1 = dayOf(wkDate); assert.equal(day1.length, nDay - 2 + nNew); assert.ok(day1.some(o => o.uid === lastSlot.uid && o.startMin === lastSlot.startMin + 30), 'moved in the calendar');
+	assert.equal(day1.filter(o => o.typeCode === other.code && o.startMin >= firstSlot.startMin && o.endMin <= day0[1].endMin).length, nNew, 'new type in the calendar'); assert.ok(!byId('vp-pending'));
+	assert.ok(noteText().includes((3 + nNew) + ' changes were rolled out.')); assert.equal(logEntries[0].action, 'weekEdit');
+	// and back
+	await click('Log'); await click('Undo', 0); noError(); const day2 = dayOf(wkDate);
+	assert.deepEqual(day2.map(o => o.startMin + ' ' + o.typeCode), day0.map(o => o.startMin + ' ' + o.typeCode), 'roll out undone');
+	// discarding leaves the calendar alone
+	await click('Weekly pattern'); await click('Move and add'); await dragSlot(dayOf(wkDate).slice(-1)[0].uid, 15); assert.ok(byId('vp-pending')); const w1 = writes; await click('Discard changes'); assert.ok(!byId('vp-pending')); assert.equal(writes, w1);
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message); process.exit(1); });

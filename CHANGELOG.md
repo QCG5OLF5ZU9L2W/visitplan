@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.8
+
+### Added
+- Calendar week: drag a free slot to move it, or drag across free slots to give them another appointment type (their time is cut anew when the type has another length). Such changes are only noted and reach the calendar with "Roll out changes" after a confirmation; the roll out is logged and can be undone
+
 ## 0.5.7
 
 ### Changed
