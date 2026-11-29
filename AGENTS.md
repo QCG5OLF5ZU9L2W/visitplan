@@ -51,6 +51,10 @@ is not a dependency of the app; run them when you touch dragging in `src/ui.js`.
 3. **Calendar access is CalDAV with the user's own session.** The only endpoint for services is
    the read-only planning data (`PlanningController`). Do not add server-side calendar
    access. Nextcloud alone decides who may see or change a calendar; the app has no roles.
+   One exception has been decided but not built yet: a Sabre DAV plugin that, while a user
+   saves a slot, derives the `X-VISITPLAN-…` fields from the description in the same write.
+   It never reads or writes calendars on its own. See "Abgleich beim Speichern" in
+   `HANDOVER.md`; build it only when the user says so.
 4. **The past is never removed or replaced.** Every path that deletes or replaces entries goes
    through `removable()` in `src/ui.js`. A new feature that deletes entries has to use it too.
    Slots that do not take place are not deleted at all: vacation and reduced staffing set the

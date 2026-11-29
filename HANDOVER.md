@@ -51,8 +51,55 @@ Diese Punkte hat der Auftraggeber entschieden. Sie sehen im Code wie Absicht aus
 - **Nur Farben, die die Kalender-App darstellen kann.**
 - **Die Vergangenheit bleibt unberührt.**
 - **Keine eigenen Rollen, kein eigener Kalenderzugriff auf dem Server.** Rechte regelt Nextcloud.
+  Einzige Ausnahme, entschieden am 29.11.2026: ein Abgleich beim Speichern, siehe
+  „Abgleich beim Speichern“.
+- **Manuelle Einträge werden nicht abgelehnt.** Einzelne Einträge, die in der Kalender-App von
+  Hand angelegt oder kopiert werden, nimmt VisitPlan hin, auch mit kopierten Bot-Feldern.
 - **Versionen bleiben vorerst bei 0.5.x.**
 - **Lizenz AGPL, Ziel ist der Nextcloud App Store.**
+
+## Abgleich beim Speichern (geplant, entschieden am 29.11.2026)
+
+Noch nicht gebaut. Gebaut wird erst auf Weisung des Auftraggebers.
+
+**Problem.** Die Beschreibung hat Vorrang vor den `X-VISITPLAN-…`-Feldern. Übertragen wird sie
+aber nur im Browser (`eventToObj` in `src/core.js`), wenn jemand VisitPlan öffnet. Trägt der
+Empfang in der Kalender-App einen Namen in die Beschreibung ein, steht bis dahin weiter
+`X-VISITPLAN-STATE:free` im Kalender. johm kann den Termin dann ein zweites Mal vergeben.
+
+**Lösung.** Ein Sabre-DAV-Plugin in VisitPlan selbst, keine eigene App. Gründe: Oberfläche und
+Plugin müssen dieselbe Beschreibung gleich lesen; zwei Apps in verschiedenen Versionen würden
+sich gegenseitig umschreiben. Ein Update, gemeinsame Tests, ein Antrag im App Store.
+
+- Das Plugin wirkt nur, wenn ein Nutzer einen Eintrag speichert (`PUT`), und nur auf Einträge mit
+  `X-VISITPLAN-KIND:slot`. Es liest und schreibt keine Kalender von sich aus. Rechte regelt
+  weiter Nextcloud.
+- Es leitet im selben Speichervorgang aus der Beschreibung ab: `X-VISITPLAN-STATE`, die
+  Personenfelder und `SUMMARY`. Die Regeln sind dieselben wie in `eventToObj`: Vorlage vor
+  Feldern, Name im Titel eines freien Termins, Name in `off` wird `cancel`, leere Vorlage in
+  `booked` wird `free`.
+- Fremde Zeilen bleiben unverändert (AGENTS.md, Regel 5).
+- Vergangene Einträge fasst das Plugin nicht an.
+- Manuell angelegte oder kopierte Einträge werden wie alle anderen abgeglichen, nicht
+  abgelehnt. Ein kopierter freier Termin bleibt ein freier Termin.
+- Ein Schalter in den Einstellungen schaltet den Abgleich ab. VisitPlan arbeitet dann wie bisher.
+- johm bucht weiter mit `If-Match` und dem gelesenen ETag. Das Plugin ersetzt das nicht: Es sorgt
+  dafür, dass der Status stimmt; `If-Match` fängt eine Änderung zwischen Lesen und Buchen ab
+  (dann HTTP 412, johm sucht neu).
+
+**Beim Bauen beachten.**
+- Die Regeln gibt es dann in JS und PHP. Gemeinsame Testfälle (Beschreibung rein, Felder raus)
+  prüfen beide; weichen sie ab, schlägt der Test fehl.
+- `docs/kalendereintrag.md` und `docs/calendar-entry.md` erst mit dem Bau anpassen: Status gilt
+  dann sofort nach dem Speichern, nicht erst nach dem nächsten Öffnen von VisitPlan.
+- Version und CHANGELOG wie üblich.
+
+**Nur in der echten Nextcloud zu klären.**
+- Wie das Plugin angemeldet wird (`<sabre>` in `appinfo/info.xml`) und ob Nextcloud 30 bis 36
+  das gleich behandeln.
+- Wie die Kalender-App reagiert, wenn der Server den Eintrag beim Speichern ändert und deshalb
+  keinen ETag zurückgibt: ob sie den Eintrag neu lädt oder beim nächsten Speichern 412 meldet.
+- Ob CalDAV-Clients außer der Kalender-App (Handy, Thunderbird) damit zurechtkommen.
 
 ## Dokumentation für den Alltag
 
@@ -107,22 +154,26 @@ Nach Dringlichkeit, das Wichtigste zuerst.
    in 0.5.9 nicht. In Chrome ließ sich das nicht nachstellen. Browser und Fehlermeldung fehlen.
 2. **Verschwundene Termine klären.** In der Woche vom 04.01.2027 fehlten am Dienstag zwei
    Termine (09:45 und 15:15). Ursache unbekannt. Im Reiter „Protokoll“ nachsehen lassen.
-3. **johm umstellen.** Nach einer Absage `X-VISITPLAN-STATE:cancelled` setzen statt löschen.
+3. **Abgleich beim Speichern bauen,** sobald der Auftraggeber die Weisung gibt. Siehe
+   „Abgleich beim Speichern“.
+4. **johm umstellen.** Nach einer Absage `X-VISITPLAN-STATE:cancelled` setzen statt löschen.
    `off` ist kein freier Termin. Lesezugang und Adresse freigegebener Kalender gegen die
-   Testinstanz prüfen. Das ist Arbeit am Dienst johm, nicht an VisitPlan.
-4. **Einfache Sprache in den übrigen Reitern.** Bisher nur die Kalenderwoche und die
+   Testinstanz prüfen. Vor jeder Zusage den Eintrag neu lesen, die Beschreibung auswerten und
+   mit dem gerade gelesenen ETag (`If-Match`) buchen; bei 412 neu suchen. Das gilt auch nach
+   dem Abgleich beim Speichern. Das ist Arbeit am Dienst johm, nicht an VisitPlan.
+5. **Einfache Sprache in den übrigen Reitern.** Bisher nur die Kalenderwoche und die
    Einstellungen. Der Auftraggeber wurde gefragt, ob die ganze App so durchgegangen werden soll.
-5. **Nur darstellbare Farben für Terminarten und Behandler-Farben.** Für die drei Zustände
+6. **Nur darstellbare Farben für Terminarten und Behandler-Farben.** Für die drei Zustände
    umgesetzt. Ein angefangener Stand liegt im Zweig `wip/named-colours` (Tests dort rot, nicht
    zusammenführen, nur als Vorlage).
-6. **Einmalige Ressourcen.** Ressourcen, die es nur einmal gibt, hängen an Terminarten und
+7. **Einmalige Ressourcen.** Ressourcen, die es nur einmal gibt, hängen an Terminarten und
    dürfen nicht doppelt belegt werden. Offen: sperren oder nur warnen.
-7. **App Store.** Schlüssel und Zertifikatsanfrage hat der Auftraggeber erzeugt. Es fehlen: der
+8. **App Store.** Schlüssel und Zertifikatsanfrage hat der Auftraggeber erzeugt. Es fehlen: der
    Antrag bei `nextcloud/app-certificate-requests`, Autor und Mailadresse in
    `appinfo/info.xml`, ein Screenshot, ein Befehl zum Bauen des `.tar.gz`.
-8. **Aufräumen in der Vergangenheit.** Bisher bleiben vergangene Termine unberührt. Der
+9. **Aufräumen in der Vergangenheit.** Bisher bleiben vergangene Termine unberührt. Der
    Auftraggeber wurde gefragt, ob er hier eine Ausnahme will.
-9. **Kleinere Fragen ohne Antwort:** überlappende Blöcke im Wochenplan sperren oder warnen;
+10. **Kleinere Fragen ohne Antwort:** überlappende Blöcke im Wochenplan sperren oder warnen;
    ist mit „john“ ein zweiter Dienst gemeint; sollen vergangene Termine auch für das Belegen
    gesperrt sein.
 
