@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+### Changed
+- Refined look: underlined tabs, clearly marked selection, week view as a framed timetable with fine hour lines, smaller controls on blocks
+
 ## 0.5.0
 
 ### Added

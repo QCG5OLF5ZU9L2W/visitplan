@@ -12,7 +12,7 @@ Nextcloud, wer einen Kalender sehen oder ändern darf.
 
 ## Stand
 
-Version 0.5.0 ist eine Testversion. Die Planungslogik und der komplette Ablauf der Oberfläche
+Version 0.5.1 ist eine Testversion. Die Planungslogik und der komplette Ablauf der Oberfläche
 sind durch automatische Tests gegen einen Kalender im Speicher abgedeckt. In einer echten
 Nextcloud wurde die App bisher nur kurz ausprobiert. Bitte melden Sie Auffälligkeiten in der
 [Fehlerliste](https://github.com/QCG5OLF5ZU9L2W/visitplan/issues).

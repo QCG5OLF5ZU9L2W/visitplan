@@ -75,3 +75,54 @@
 .vp-sms { display: inline-block; font-size: 11px; font-weight: 700; border: 1px solid var(--color-border-dark, #aeb7c0); border-radius: 6px; padding: 1px 6px; vertical-align: middle; }
 .vp-details { margin: 12px 0; }
 .vp-details summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+
+/* ---------- refinement: closer to the look of Nextcloud's own apps ---------- */
+/* Nextcloud styles every <button>; the selectors below are specific enough to win where the app needs its own shape. */
+.vp-app { font-size: 15px; line-height: 1.45; }
+.vp-card { padding: 20px 24px; border-color: var(--color-border, #e3e6ea); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
+.vp-card h3 { font-size: 16px; }
+.vp-label { font-weight: 500; }
+.vp-row-mid { align-items: center; }
+
+/* top navigation as underlined tabs */
+.vp-tabs { gap: 0; border-bottom: 1px solid var(--color-border, #e3e6ea); margin-bottom: 20px; }
+.vp-app button.vp-tab { min-height: 44px; padding: 0 16px; margin: 0 0 -1px; border: 0 !important; border-bottom: 3px solid transparent !important; border-radius: 0 !important; background: transparent !important; color: var(--color-text-maxcontrast, #5b6672) !important; font-weight: 600; }
+.vp-app button.vp-tab:hover { color: var(--color-main-text, #1b1f24) !important; background: var(--color-background-hover, #f3f5f7) !important; }
+.vp-app button.vp-tab.vp-tab-active { color: var(--color-main-text, #1b1f24) !important; border-bottom-color: var(--color-primary-element, #0b5cad) !important; background: transparent !important; }
+
+/* choice chips: unselected are plain outlines, the selected one is unmistakable */
+.vp-app button.vp-typepick { min-height: 36px; padding: 0 12px 0 6px; border: 1px solid var(--color-border-dark, #c3cad1) !important; border-radius: 18px !important; background: var(--color-main-background, #fff) !important; color: var(--color-main-text, #1b1f24) !important; font-weight: 500; }
+.vp-app button.vp-typepick:hover { background: var(--color-background-hover, #f3f5f7) !important; }
+.vp-app button.vp-typepick.vp-typepick-sel { border: 2px solid var(--color-primary-element, #0b5cad) !important; background: var(--color-primary-element-light, #e6eff7) !important; font-weight: 700; padding: 0 11px 0 5px; }
+.vp-app .vp-typepick .vp-badge { border-radius: 12px; }
+
+/* weeks of the cycle as one segmented control */
+.vp-seg { display: inline-flex; border: 1px solid var(--color-border-dark, #c3cad1); border-radius: 18px; overflow: hidden; }
+.vp-app .vp-seg button.vp-weektab { min-height: 36px; padding: 0 16px !important; border: 0 !important; border-radius: 0 !important; margin: 0; font-weight: 600; }
+.vp-app .vp-seg button.vp-weektab + button.vp-weektab { border-left: 1px solid var(--color-border-dark, #c3cad1) !important; }
+.vp-app .vp-seg button.vp-weektab.vp-typepick-sel { background: var(--color-primary-element, #0b5cad) !important; color: var(--color-primary-element-text, #fff) !important; border-top: 0 !important; border-right: 0 !important; border-bottom: 0 !important; }
+.vp-app button.vp-btn-quiet { min-height: 36px; border: 0 !important; background: transparent !important; color: var(--color-primary-element, #0b5cad) !important; font-weight: 600; padding: 0 10px; text-decoration: underline; text-underline-offset: 3px; }
+.vp-app button.vp-btn-quiet:hover { background: var(--color-background-hover, #f3f5f7) !important; }
+
+/* week view: a framed timetable with fine hour lines instead of grey slabs */
+.vp-week { gap: 0; margin-top: 12px; border: 1px solid var(--color-border, #e3e6ea); border-radius: var(--border-radius-large, 10px); padding: 4px 0 0; background: var(--color-main-background, #fff); }
+.vp-hours { min-width: 56px; margin-top: 32px; }
+.vp-hours span { left: auto; right: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.vp-day { min-width: 112px; border-left: 1px solid var(--color-border, #e3e6ea); }
+.vp-dayhead { height: 32px; line-height: 32px; text-align: center; font-size: 13px; font-weight: 600; color: var(--color-text-maxcontrast, #5b6672); border-bottom: 1px solid var(--color-border, #e3e6ea); }
+.vp-daycol { border-radius: 0; background: repeating-linear-gradient(to bottom, transparent 0, transparent 41px, var(--color-border, #e9ecef) 41px, var(--color-border, #e9ecef) 42px); }
+.vp-daycol:hover { background-color: var(--color-background-hover, #f8f9fa); }
+.vp-block { left: 4px; right: 4px; border-radius: 6px; border: 1px solid rgba(0, 0, 0, 0.16); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); padding: 4px 26px 4px 8px; font-size: 12.5px; line-height: 1.35; }
+.vp-ghost { border: 1px dashed var(--color-primary-element, #0b5cad); background: var(--color-primary-element-light, #e6eff7); color: var(--color-main-text, #1b1f24); opacity: 0.95; box-shadow: none; }
+.vp-app .vp-block button.vp-block-x { top: 3px; right: 3px; width: 20px; height: 20px; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; margin: 0; border: 0 !important; border-radius: 50% !important; background: transparent !important; color: inherit !important; font-size: 15px; line-height: 18px; opacity: 0.5; }
+.vp-app .vp-block:hover button.vp-block-x, .vp-app .vp-block button.vp-block-x:focus-visible { opacity: 1; background: rgba(255, 255, 255, 0.75) !important; }
+.vp-block-resize { height: 9px; background: none; }
+.vp-block-resize::after { content: ''; position: absolute; left: 50%; bottom: 2px; width: 22px; height: 3px; margin-left: -11px; border-radius: 2px; background: rgba(0, 0, 0, 0.28); }
+
+/* tables and tiles: quieter lines, numbers aligned */
+.vp-table th { font-weight: 600; border-bottom-color: var(--color-border, #e3e6ea); }
+.vp-table td { border-bottom-color: var(--color-border, #eef0f2); }
+.vp-table tr:last-child td { border-bottom: 0; }
+.vp-stat { border: 1px solid var(--color-border, #e3e6ea); background: var(--color-main-background, #fff); }
+.vp-stat-n { font-variant-numeric: tabular-nums; }
+.vp-badge { border-color: rgba(0, 0, 0, 0.16); }

@@ -359,21 +359,20 @@
 			var tabs = [], copies = [];
 			for (var w = 1; w <= cyc; w++) {
 				(function (w) {
-					tabs.push(el('button', { type: 'button', class: 'vp-typepick' + (P.week === w ? ' vp-typepick-sel' : ''), 'aria-pressed': String(P.week === w), onclick: function () { P.week = w; render(); } }, weekName(w) + ' (' + inWeek(w).length + ')'));
+					tabs.push(el('button', { type: 'button', class: 'vp-typepick vp-weektab' + (P.week === w ? ' vp-typepick-sel' : ''), 'aria-pressed': String(P.week === w), onclick: function () { P.week = w; render(); } }, weekName(w) + ' (' + inWeek(w).length + ')'));
 					if (w !== P.week) {
-						copies.push(button(tr('Copy this week to {week}', { week: weekName(w) }), function () {
+						copies.push(el('button', { type: 'button', class: 'vp-btn vp-btn-quiet', onclick: function () {
 							if (inWeek(w).length && !root.confirm(tr('Replace the {n} blocks of {week}?', { n: inWeek(w).length, week: weekName(w) }))) { return; }
 							pat.blocks = pat.blocks.filter(function (b) { return (+b.week || 1) !== w; }).concat(inWeek(P.week).map(function (b) { return Object.assign({}, b, { id: rnd(4), week: w }); }));
 							P.week = w; P.preview = null; render();
-						}));
+						} }, tr('Copy this week to {week}', { week: weekName(w) })));
 					}
 				})(w);
 			}
-			kids.push(el('div', { class: 'vp-row' }, [el('span', { class: 'vp-label' }, tr('Week of the cycle:')), tabs]));
-			kids.push(el('div', { class: 'vp-row' }, copies));
+			kids.push(el('div', { class: 'vp-row vp-row-mid' }, [el('span', { class: 'vp-label' }, tr('Week of the cycle:')), el('div', { class: 'vp-seg' }, tabs), copies]));
 			kids.push(el('p', { class: 'vp-hint' }, tr('The weeks follow each other in turn, counted from the week of {date}. This calendar week is {week}. Holidays and vacations do not shift the rhythm.', { date: fmtDate(C.mondayOf(pat.cycleStart || '2024-01-01')), week: weekName(C.cycleWeek(pat, today())) })));
 		}
-		kids.push(el('div', { class: 'vp-row' }, [el('span', { class: 'vp-label' }, tr('Draw with:')),
+		kids.push(el('div', { class: 'vp-row vp-row-mid' }, [el('span', { class: 'vp-label' }, tr('Draw with:')),
 			S.cfg.types.map(function (t) { return el('button', { type: 'button', class: 'vp-typepick' + (P.drawType === t.id ? ' vp-typepick-sel' : ''), 'aria-pressed': String(P.drawType === t.id), onclick: function () { P.drawType = t.id; render(); } }, [badge(t.code, t.color), ' ' + t.name]); })]));
 		kids.push(el('p', { class: 'vp-hint' }, tr('Drag on a day to draw a block. Drag a block to move it, also to another day, or drag its lower edge to change its length. Times snap to 15 minutes. You can also enter blocks in the table below.')));
 		kids.push(weekGrid(pat));
