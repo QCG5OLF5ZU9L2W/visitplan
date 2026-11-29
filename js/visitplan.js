@@ -318,6 +318,15 @@
 		if (found) { fields.sms = YES.test(fields.sms || ''); }
 		return { found: found, fields: fields, notes: notes.join('\n').trim() };
 	}
+	/**
+	 * End of a reservation a service has put into the remark: "Reserviert bis DD.MM.YYYY HH:MM" (local time of the practice).
+	 * Returns the moment as a Date, or null when the remark is not a reservation.
+	 */
+	function reservedUntil(note, zone) {
+		var m = /^\s*(?:Reserviert bis|Reserved until)\s+(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})\b/i.exec(note || '');
+		if (!m || +m[2] < 1 || +m[2] > 12 || +m[1] < 1 || +m[1] > 31 || +m[4] > 23 || +m[5] > 59) { return null; }
+		try { return zonedToUtc(m[3] + '-' + m[2] + '-' + m[1], (+m[4]) * 60 + (+m[5]), zone || opts.zone); } catch (e) { return null; }
+	}
 	/** Title: code when free, "code: first name name" when booked, with the cancel prefix in front when marked. */
 	function summaryFor(ev, cancelPrefix) {
 		if (ev.kind !== 'slot') { return ev.label || ''; }
@@ -471,7 +480,7 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp };
+		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, reservedUntil: reservedUntil };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /**
@@ -1290,6 +1299,8 @@
 			});
 	}
 	var FREE = { state: 'free', person: '', firstName: '', email: '', phone: '', sms: false, note: '' };
+	/** A service reserved the slot until a moment that has passed and did not release it. */
+	function expired(r) { var u = r.state !== 'free' ? C.reservedUntil(r.note, tz()) : null; return !!u && u.getTime() < nowMs(); }
 	function stateLabel(s) { return s === 'booked' ? tr('booked') : s === 'cancel' ? tr('to be cancelled') : tr('free'); }
 	/** One change to one slot, logged. */
 	function act(promise, action, r) { return guard(promise.then(function () { return logAdd(action, slotInfo(r)); }).then(loadSlots)); }
@@ -1328,7 +1339,7 @@
 			}
 			var t = typeByCode(r.typeCode), contact = [r.email, r.phone].filter(Boolean).join(' \u00B7 ');
 			body.push(el('tr', { class: 'vp-state-' + r.state }, [el('td', {}, C.fromMin(r.startMin) + '\u2013' + C.fromMin(r.endMin)), el('td', {}, badge(r.typeCode, r.colorHex || (t && t.color))),
-				el('td', {}, stateLabel(r.state)), el('td', {}, r.state === 'free' ? '' : [C.fullName(r), r.sms ? [' ', el('span', { class: 'vp-sms' }, tr('SMS'))] : null, contact ? el('div', { class: 'vp-hint' }, contact) : el('div', { class: 'vp-warn' }, tr('no contact details')), r.note ? el('div', { class: 'vp-hint' }, r.note) : null]), el('td', { class: 'vp-actions' }, acts)]));
+				el('td', {}, stateLabel(r.state)), el('td', {}, r.state === 'free' ? '' : [C.fullName(r), r.sms ? [' ', el('span', { class: 'vp-sms' }, tr('SMS'))] : null, contact ? el('div', { class: 'vp-hint' }, contact) : el('div', { class: 'vp-warn' }, tr('no contact details')), r.note ? el('div', { class: expired(r) ? 'vp-warn' : 'vp-hint' }, expired(r) ? r.note + ' \u00B7 ' + tr('reservation expired') : r.note) : null]), el('td', { class: 'vp-actions' }, acts)]));
 		});
 		kids.push(el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Time'), tr('Type'), tr('State'), tr('Person'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, body)]));
 		return el('div', { class: 'vp-card' }, kids);

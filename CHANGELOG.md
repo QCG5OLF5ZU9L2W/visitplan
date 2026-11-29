@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.5
+
+### Added
+- Read-only endpoint for other services: practitioners with their calendars, appointment types, location settings and absences (without labels), usable with an app password; described in `docs/planning-data.md`
+- Reservations by a service (`Reserviert bis DD.MM.YYYY HH:MM` in the remark) that have run out are pointed out in the slot list
+- Flows for reserving and for the SMS reminder in the description of the calendar entry
+
 ## 0.5.4
 
 ### Fixed

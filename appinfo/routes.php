@@ -13,4 +13,8 @@ return [
 		['name' => 'log#add', 'url' => '/api/log', 'verb' => 'POST'],
 		['name' => 'log#undone', 'url' => '/api/log/{id}/undone', 'verb' => 'POST'],
 	],
+	// read-only, for other services: /ocs/v2.php/apps/visitplan/api/v1/planning
+	'ocs' => [
+		['name' => 'planning#show', 'url' => '/api/v1/planning', 'verb' => 'GET'],
+	],
 ];

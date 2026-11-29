@@ -317,6 +317,15 @@
 		if (found) { fields.sms = YES.test(fields.sms || ''); }
 		return { found: found, fields: fields, notes: notes.join('\n').trim() };
 	}
+	/**
+	 * End of a reservation a service has put into the remark: "Reserviert bis DD.MM.YYYY HH:MM" (local time of the practice).
+	 * Returns the moment as a Date, or null when the remark is not a reservation.
+	 */
+	function reservedUntil(note, zone) {
+		var m = /^\s*(?:Reserviert bis|Reserved until)\s+(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})\b/i.exec(note || '');
+		if (!m || +m[2] < 1 || +m[2] > 12 || +m[1] < 1 || +m[1] > 31 || +m[4] > 23 || +m[5] > 59) { return null; }
+		try { return zonedToUtc(m[3] + '-' + m[2] + '-' + m[1], (+m[4]) * 60 + (+m[5]), zone || opts.zone); } catch (e) { return null; }
+	}
 	/** Title: code when free, "code: first name name" when booked, with the cancel prefix in front when marked. */
 	function summaryFor(ev, cancelPrefix) {
 		if (ev.kind !== 'slot') { return ev.label || ''; }
@@ -470,5 +479,5 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp };
+		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, reservedUntil: reservedUntil };
 })(typeof window !== 'undefined' ? window : globalThis);

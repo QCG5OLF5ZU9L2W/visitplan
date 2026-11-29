@@ -2,8 +2,10 @@
 
 English: [calendar-entry.md](calendar-entry.md)
 
-VisitPlan hat keine eigene Schnittstelle. Agent, Absagedienst und andere Dienste arbeiten über
+VisitPlan hat keine eigene Schnittstelle für Termine. Agent, Absagedienst und andere Dienste arbeiten über
 die CalDAV-Schnittstelle von Nextcloud direkt auf den Kalendereinträgen. Verbindlich ist dieser Aufbau.
+Die Planungsdaten dazu (Behandler, Kalender, Terminarten, Abwesenheiten) beschreibt
+[planungsdaten.md](planungsdaten.md).
 
 ## Termin
 
@@ -71,6 +73,8 @@ dem Kalender übernommen wird (zum Beispiel nach dem Ausfüllen der Vorlage). Da
 - **Freien Termin finden:** Einträge mit `X-VISITPLAN-KIND:slot` und `X-VISITPLAN-STATE:free` im gewünschten Zeitraum lesen. Zusätzlich prüfen, dass Name und Vorname in der Vorlage leer sind: Ein Termin kann in der Kalender-App ausgefüllt worden sein, bevor VisitPlan den Zustand nachgezogen hat.
 - **Belegen:** Am einfachsten die Vorlage in `DESCRIPTION` ausfüllen. Vollständig: zusätzlich `X-VISITPLAN-STATE:booked`, die Personenfelder und `SUMMARY` auf „Kürzel: Vorname Name“ setzen. Mit `If-Match` und dem gelesenen ETag schreiben, damit kein Termin doppelt belegt wird.
 - **Freigeben:** Name und Vorname in der Vorlage leeren. Vollständig: zusätzlich `X-VISITPLAN-STATE:free` setzen, Personenfelder entfernen, `SUMMARY` auf das Kürzel setzen.
+- **Reservieren:** Wie Belegen, mit dem Namen in der Vorlage und der Anmerkung in der festen Form `Reserviert bis TT.MM.JJJJ HH:MM` (Ortszeit der Praxis). Für VisitPlan ist der Termin damit belegt. Der Dienst, der reserviert hat, gibt eine abgelaufene Reservierung selbst wieder frei; VisitPlan gibt nichts von selbst frei, kennzeichnet abgelaufene Reservierungen in der Terminliste aber mit „Reservierung abgelaufen“.
+- **SMS-Erinnerung:** Dienste lesen die Zeile „SMS-Erinnerung“ in der Vorlage, nicht `X-VISITPLAN-SMS`. Das versteckte Feld zieht erst nach, wenn VisitPlan den Eintrag das nächste Mal schreibt.
 - **Absagen:** Einträge mit `X-VISITPLAN-STATE:cancel` lesen, absagen, den Eintrag danach löschen.
 
 ## Ganztägige Einträge

@@ -18,11 +18,12 @@ ordinary entries in the Nextcloud calendar ("slots"), which are then booked, cha
 node tests/core.test.js   # planning logic
 node tests/ui.smoke.js    # whole interface against an in-memory calendar and a minimal fake DOM
 node tools/build.js       # writes js/visitplan.js and l10n/ from src/ and tools/de.json
-php -l lib/Controller/*.php
+php -d zend.assertions=1 tests/planning_view.php   # what other services may read
+php -l lib/Controller/*.php lib/Service/*.php
 xmllint --noout appinfo/info.xml
 ```
 
-Run the build and both test files before every commit. All of them must pass.
+Run the build and all three test files before every commit. All of them must pass.
 
 ## Layout
 
@@ -42,7 +43,8 @@ Run the build and both test files before every commit. All of them must pass.
 2. **Every text has a German translation.** Interface texts are English in the code, wrapped in
    `tr('…')`. Add the German text to `tools/de.json`. The build fails on a missing or unused text
    and on mismatched `{placeholders}`.
-3. **Calendar access is CalDAV with the user's own session.** Do not add server-side calendar
+3. **Calendar access is CalDAV with the user's own session.** The only endpoint for services is
+   the read-only planning data (`PlanningController`). Do not add server-side calendar
    access. Nextcloud alone decides who may see or change a calendar; the app has no roles.
 4. **The past is never removed or replaced.** Every path that deletes or replaces entries goes
    through `removable()` in `src/ui.js`. A new feature that deletes entries has to use it too.
@@ -51,7 +53,11 @@ Run the build and both test files before every commit. All of them must pass.
    `summaryFor` in `src/core.js`:
    - keep reading entries written by earlier versions,
    - let `eventToObj` mark outdated entries as `dirty` so they are rewritten when slots are shown,
-   - update `docs/calendar-entry.md` and `docs/kalendereintrag.md`.
+   - update `docs/calendar-entry.md` and `docs/kalendereintrag.md`,
+   - keep every line VisitPlan does not own (`extra` from `parseIcs`) when an entry is rewritten.
+   The same holds for `lib/Service/PlanningView.php`, the read-only planning data for services:
+   add fields, never rename or remove one without raising `VERSION`, never add patterns or
+   absence labels, and update `docs/planning-data.md` and `docs/planungsdaten.md`.
 6. **The description wins over the hidden fields.** People fill in the template in the
    description; `X-VISITPLAN-…` fields follow from it, not the other way round.
 7. **Bulk actions are logged with undo data.** Rollout, bulk change, bulk delete, vacation and

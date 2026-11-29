@@ -70,6 +70,7 @@ After you changed types or times in a pattern, the slots that are already rolled
 Show the slots of a practitioner for a period, then:
 
 - **Book:** enter name, first name, email, phone, whether an SMS reminder is wanted, and a remark. The title of a booked slot reads "code: first name name".
+- **Reservations by services:** A service can hold a slot for a while. The remark then reads "Reserviert bis DD.MM.YYYY HH:MM". When that moment has passed and the slot is still booked, "reservation expired" is shown next to it. The app does not release the slot on its own. Whatever a service has added to the entry is kept when the slot is changed.
 - **Release**, **mark for cancellation** or **delete** single slots.
 - **Change or delete the free slots shown**, narrowed down by type, state and weekday. Changing to a type of another length cuts adjoining free slots anew.
 

@@ -12,7 +12,7 @@ see or change a calendar.
 
 ## Status
 
-Version 0.5.4 is a test version. The planning logic and the complete flow of the interface
+Version 0.5.5 is a test version. The planning logic and the complete flow of the interface
 are covered by automated tests against an in-memory calendar. In a real Nextcloud the app has
 only been tried briefly so far. Please report what you find in the
 [issue tracker](https://github.com/QCG5OLF5ZU9L2W/visitplan/issues).
@@ -78,6 +78,10 @@ More detail: [docs/user-guide.md](docs/user-guide.md)
 Booking agents, cancellation services and HR systems work directly on the calendar entries
 through Nextcloud's CalDAV interface. The layout of an entry is described in
 [docs/calendar-entry.md](docs/calendar-entry.md).
+
+The planning data a service needs for that (practitioners with their calendars, appointment
+types, location settings, absences) can be read through a read-only endpoint with an app
+password: [docs/planning-data.md](docs/planning-data.md).
 
 ## Known limits
 

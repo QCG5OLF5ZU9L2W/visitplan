@@ -2,9 +2,10 @@
 
 Deutsch: [kalendereintrag.md](kalendereintrag.md)
 
-VisitPlan has no interface of its own. Booking agents, cancellation services and other
+VisitPlan has no interface of its own for slots. Booking agents, cancellation services and other
 services work directly on the calendar entries through Nextcloud's CalDAV interface. This
-layout is binding.
+layout is binding. The planning data that goes with it (practitioners, calendars, appointment
+types, absences) is described in [planning-data.md](planning-data.md).
 
 ## Slot
 
@@ -72,6 +73,8 @@ taken over (for example after the template was filled in). The rule:
 - **Find a free slot:** read entries with `X-VISITPLAN-KIND:slot` and `X-VISITPLAN-STATE:free` in the period you need. Also check that name and first name in the template are empty: a slot may have been filled in the Calendar app before VisitPlan updated its state.
 - **Book:** the simplest way is to fill in the template in `DESCRIPTION`. In full: also set `X-VISITPLAN-STATE:booked`, the person fields and `SUMMARY` to "code: first name name". Write with `If-Match` and the ETag you read, so that no slot is booked twice.
 - **Release:** clear name and first name in the template. In full: also set `X-VISITPLAN-STATE:free`, remove the person fields, set `SUMMARY` to the short code.
+- **Reserve:** Like booking, with the name in the template and the remark in the fixed form `Reserviert bis DD.MM.YYYY HH:MM` (local time of the practice). For VisitPlan the slot is booked. The service that reserved releases an expired reservation itself; VisitPlan releases nothing on its own, but marks expired reservations in the slot list with "reservation expired".
+- **SMS reminder:** Services read the line "SMS-Erinnerung" in the template, not `X-VISITPLAN-SMS`. The hidden field only follows when VisitPlan writes the entry the next time.
 - **Cancel:** read entries with `X-VISITPLAN-STATE:cancel`, cancel the appointment, then delete the entry.
 
 ## All-day entries

@@ -12,7 +12,7 @@ Nextcloud, wer einen Kalender sehen oder ändern darf.
 
 ## Stand
 
-Version 0.5.4 ist eine Testversion. Die Planungslogik und der komplette Ablauf der Oberfläche
+Version 0.5.5 ist eine Testversion. Die Planungslogik und der komplette Ablauf der Oberfläche
 sind durch automatische Tests gegen einen Kalender im Speicher abgedeckt. In einer echten
 Nextcloud wurde die App bisher nur kurz ausprobiert. Bitte melden Sie Auffälligkeiten in der
 [Fehlerliste](https://github.com/QCG5OLF5ZU9L2W/visitplan/issues).
@@ -79,6 +79,10 @@ Ausführlicher: [docs/benutzerhandbuch.md](docs/benutzerhandbuch.md)
 Buchungsagenten, Absagedienste und HR-Systeme arbeiten über die CalDAV-Schnittstelle von
 Nextcloud direkt auf den Kalendereinträgen. Den Aufbau eines Eintrags beschreibt
 [docs/kalendereintrag.md](docs/kalendereintrag.md).
+
+Die Planungsdaten, die ein Dienst dafür braucht (Behandler mit ihren Kalendern, Terminarten,
+Standort-Einstellungen, Abwesenheiten), lassen sich über einen nur lesenden Endpunkt mit
+App-Passwort abrufen: [docs/planungsdaten.md](docs/planungsdaten.md).
 
 ## Bekannte Grenzen
 

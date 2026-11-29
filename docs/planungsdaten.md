@@ -1,0 +1,113 @@
+# Planungsdaten für Dienste
+
+English: [planning-data.md](planning-data.md)
+
+Andere Dienste können die Planungsdaten lesen, die sie zum Buchen brauchen: Behandler mit ihren
+Kalendern, Terminarten, Standort-Einstellungen und Abwesenheiten. Der Zugang ist nur lesend.
+Termine selbst liegen im Kalender und werden über CalDAV gelesen und geschrieben, siehe
+[kalendereintrag.md](kalendereintrag.md).
+
+## Abruf
+
+```
+GET /ocs/v2.php/apps/visitplan/api/v1/planning?format=json
+OCS-APIRequest: true
+Authorization: Basic <Benutzername:App-Passwort, Base64>
+```
+
+- Der Dienst bekommt einen eigenen Nextcloud-Benutzer. Für diesen Benutzer wird unter
+  „Einstellungen → Sicherheit → Geräte & Sitzungen“ ein App-Passwort angelegt.
+- Der Kopf `OCS-APIRequest: true` ist Pflicht. Eine Browser-Sitzung oder ein CSRF-Token ist nicht nötig.
+- Lesen darf jeder angemeldete Nextcloud-Benutzer, so wie die App selbst. Eigene Rollen gibt es nicht.
+- Der Endpunkt schreibt nie und gibt keinen Zugriff auf Kalender. Was der Dienst in einem
+  Kalender darf, bestimmt allein die Freigabe des Kalenders in Nextcloud.
+
+Beispiel mit erfundenen Zugangsdaten:
+
+```bash
+curl -u 'dienst:xxxxx-xxxxx-xxxxx-xxxxx-xxxxx' -H 'OCS-APIRequest: true' \
+  'https://cloud.example.org/ocs/v2.php/apps/visitplan/api/v1/planning?format=json'
+```
+
+## Antwort
+
+Die Daten stehen unter `ocs.data`:
+
+```json
+{
+  "version": 1,
+  "rev": 42,
+  "settings": {
+    "country": "DE",
+    "region": "NW",
+    "tz": "Europe/Berlin",
+    "cancelPrefix": "ABSAGEN",
+    "noteInTitle": false,
+    "holidayOverrides": { "corpuschristi": false },
+    "closedDays": [{ "date": "2027-05-07", "label": "Brückentag" }]
+  },
+  "types": [
+    { "id": "a1b2", "code": "KG", "name": "Krankengymnastik", "color": "#98FB98", "duration": 20, "paid": true }
+  ],
+  "practitioners": [
+    { "id": "c3d4", "name": "Dr. Erika Muster", "calendarMode": "yearly", "calendar": "",
+      "calendars": { "2027": "anna/visitplan-c3d4-2027" } },
+    { "id": "e5f6", "name": "Max Beispiel", "calendarMode": "fixed", "calendar": "max/sprechzeiten", "calendars": {} }
+  ],
+  "vacations": [
+    { "practitionerId": "c3d4", "from": "2027-07-05", "to": "2027-07-09", "allDay": true },
+    { "practitionerId": "", "from": "2027-08-02", "to": "2027-08-02", "allDay": false, "fromMin": 720, "toMin": 1080 }
+  ]
+}
+```
+
+## Felder
+
+Alle hier genannten Felder sind stabil. Neue Felder können dazukommen; Dienste ignorieren
+unbekannte Felder. Wird ein Feld umbenannt oder entfernt, steigt `version`.
+
+| Feld | Inhalt |
+| --- | --- |
+| `version` | Fassung dieses Aufbaus, derzeit `1` |
+| `rev` | Zähler, der mit jedem Speichern der Planungsdaten steigt. Gleicher Wert heißt: nichts geändert |
+| `settings.country`, `settings.region` | Land (`DE`, `AT`, `CH`) und Bundesland oder Kanton für die Feiertage |
+| `settings.tz` | Zeitzone der Praxis; alle Uhrzeiten und Tage in diesen Daten sind Ortszeit in dieser Zone |
+| `settings.cancelPrefix` | Vorsatz im Titel von Terminen, die abzusagen sind |
+| `settings.noteInTitle` | `true`, wenn die Anmerkung im Titel belegter Termine steht |
+| `settings.holidayOverrides` | Abweichungen von den Feiertagen der Region: Schlüssel des Feiertags, `true` zusätzlich aktiv, `false` abgeschaltet |
+| `settings.closedDays` | Zusätzliche Schließtage der ganzen Praxis mit `date` (`JJJJ-MM-TT`) und `label` |
+| `types[]` | Terminarten: `id`, `code` (Kürzel, steht im Kalendereintrag), `name`, `color` (Hex), `duration` (Minuten), `paid` |
+| `practitioners[]` | Behandler: `id` (steht als `X-VISITPLAN-PRACTITIONER` im Eintrag), `name`, Kalender siehe unten |
+| `vacations[]` | Abwesenheiten: `practitionerId` (leer = ganze Praxis), `from`, `to` (einschließlich), `allDay`; bei `allDay: false` zusätzlich `fromMin` am ersten und `toMin` am letzten Tag, in Minuten seit Mitternacht |
+
+Nicht enthalten sind Wochenmuster, Regeln für reduzierte Besetzung, eigene Farben der Behandler,
+das Protokoll und die Bezeichnung einer Abwesenheit. Warum jemand abwesend ist, geht aus den
+Daten nicht hervor.
+
+Die Feiertage selbst stehen nicht in den Daten. Sie liegen als ganztägige Einträge mit
+`X-VISITPLAN-KIND:holiday` im Kalender, sobald für das Jahr ausgerollt wurde.
+
+## Kalender eines Behandlers
+
+- `calendarMode: "yearly"`: je Jahr ein Kalender. `calendars` ordnet dem Jahr den Schlüssel zu.
+  Ein Jahr fehlt, solange dafür noch nichts ausgerollt wurde.
+- `calendarMode: "fixed"`: ein bestehender Kalender für alle Jahre, Schlüssel in `calendar`.
+
+Der Schlüssel hat die Form `Eigentümer/Kalenderkennung`, zum Beispiel `anna/visitplan-c3d4-2027`.
+Er ist für alle Benutzer derselbe. Die CalDAV-Adresse hängt davon ab, wer zugreift:
+
+| Wer greift zu | Adresse |
+| --- | --- |
+| Eigentümer `anna` | `/remote.php/dav/calendars/anna/visitplan-c3d4-2027/` |
+| Benutzer `dienst`, dem der Kalender freigegeben ist | `/remote.php/dav/calendars/dienst/visitplan-c3d4-2027_shared_by_anna/` |
+
+Sicherer als das Zusammensetzen ist das Nachschlagen: ein `PROPFIND` mit `Depth: 1` auf
+`/remote.php/dav/calendars/<Benutzer>/` liefert alle Kalender des Benutzers mit Adresse und
+Eigentümer (`owner-principal`). So findet VisitPlan die Kalender selbst. Der Anzeigename eines
+Kalenders ist nicht stabil; er kann in der Kalender-App geändert werden.
+
+## Nicht in einer echten Nextcloud geprüft
+
+Der Aufbau der Antwort ist getestet. Der Abruf mit App-Passwort und die Adresse freigegebener
+Kalender sind so gebaut, wie Nextcloud es für Dienste vorsieht, aber noch nicht gegen eine echte
+Nextcloud bestätigt.

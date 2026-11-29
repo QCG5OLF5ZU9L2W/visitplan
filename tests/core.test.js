@@ -190,4 +190,9 @@ ok('foreign properties survive a rewrite', () => {
 	// VisitPlan's own properties are never taken as foreign, and an entry without foreign lines stays as it was
 	assert.deepEqual(C.eventToObj(C.parseIcs(base)[0], 'Europe/Berlin', 'ABSAGEN').extra, []);
 });
+ok('reservation in the remark', () => {
+	assert.equal(C.reservedUntil('Reserviert bis 14.06.2027 08:30', 'Europe/Berlin').toISOString(), '2027-06-14T06:30:00.000Z');
+	assert.equal(C.reservedUntil('Reserviert bis 14.01.2027 08:30 (johm)', 'Europe/Berlin').toISOString(), '2027-01-14T07:30:00.000Z');
+	assert.equal(C.reservedUntil('MA Sono', 'Europe/Berlin'), null); assert.equal(C.reservedUntil('', 'Europe/Berlin'), null); assert.equal(C.reservedUntil('Reserviert bis 14.13.2027 08:30', 'Europe/Berlin'), null);
+});
 console.log(n + ' tests passed');

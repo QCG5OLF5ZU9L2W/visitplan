@@ -70,6 +70,7 @@ Nach einer Änderung von Terminarten oder Zeiten im Muster folgen die schon ausg
 Lassen Sie die Termine eines Behandlers für einen Zeitraum anzeigen, dann können Sie:
 
 - **Belegen:** Name, Vorname, E-Mail, Telefon, den Wunsch nach einer SMS-Erinnerung und eine Anmerkung eintragen. Der Titel eines belegten Termins lautet „Kürzel: Vorname Name“.
+- **Reservierungen von Diensten:** Ein Dienst kann einen Termin vorläufig belegen. Die Anmerkung lautet dann „Reserviert bis TT.MM.JJJJ HH:MM“. Ist der Zeitpunkt vorbei und der Termin noch belegt, steht daneben „Reservierung abgelaufen“. Die App gibt den Termin nicht von selbst frei. Was ein Dienst zusätzlich am Eintrag vermerkt hat, bleibt beim Ändern erhalten.
 - Einzelne Termine **freigeben**, **zur Absage markieren** oder **löschen**.
 - **Die angezeigten freien Termine ändern oder löschen**, eingegrenzt nach Art, Zustand und Wochentag. Beim Wechsel auf eine Terminart anderer Dauer werden zusammenhängende freie Termine neu geschnitten.
 
