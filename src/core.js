@@ -523,8 +523,8 @@
 	}
 	/**
 	 * What an entry that is not VisitPlan's own would become when it is imported as a slot.
-	 * rules: [{ text, typeCode }], tried in order; a rule fits when the title starts with its text (case ignored) and
-	 * no letter or digit follows. The rest of the title is the person. Without a fitting rule the default type is used
+	 * rules: [{ text, typeCode }], tried in order; a rule fits when the title starts with its text (case ignored,
+	 * a separator at the end of the text does not count) and no letter or digit follows. The rest of the title is the person. Without a fitting rule the default type is used
 	 * and the whole title is the person. Returns null for VisitPlan's own entries, all-day and cancelled entries.
 	 */
 	function importEntry(v, tz, rules, defaultCode) {
@@ -535,7 +535,8 @@
 		if (!(end > s.utc)) { return null; }
 		var title = v.SUMMARY ? unesc(v.SUMMARY.value).replace(/\s+/g, ' ').trim() : '', low = title.toLowerCase(), code = '', rest = title, matched = false;
 		(rules || []).some(function (r) {
-			var t = String(r.text || '').trim().toLowerCase(); if (!t || low.indexOf(t) !== 0 || /^[a-z0-9\u00C0-\u024F]/i.test(title.substr(t.length))) { return false; }
+			// the rule counts without its own separator, so "KV:" fits "KV:Muster", "KV: Muster" and "KV Muster" alike
+			var t = String(r.text || '').toLowerCase().replace(/[\s:\-\u2013\u00B7,.;]+$/, '').trim(); if (!t || low.indexOf(t) !== 0 || /^[a-z0-9\u00C0-\u024F]/i.test(title.substr(t.length))) { return false; }
 			code = r.typeCode; rest = title.substr(t.length); matched = true; return true;
 		});
 		if (!matched) { code = defaultCode || ''; }

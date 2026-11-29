@@ -420,5 +420,12 @@
 "Without a fitting rule": "Ohne passende Regel",
 "Left out, a slot is already there": "Bleiben weg, dort steht schon ein Termin",
 "Import now": "Jetzt importieren",
-"Import {n} entries into the calendar of {name}?": "{n} Einträge in den Kalender von {name} importieren?"
+"Import {n} entries into the calendar of {name}?": "{n} Einträge in den Kalender von {name} importieren?",
+"overlap another old entry and are imported too": "überschneiden sich mit einem anderen alten Eintrag und werden mit importiert",
+"are left out: they overlap another old entry": "bleiben weg: Sie überschneiden sich mit einem anderen alten Eintrag",
+"Slot that is already there": "Termin, der schon da ist",
+"Overlaps with": "Überschneidet sich mit",
+"Overlap another old entry and are imported too": "Überschneiden sich mit einem anderen alten Eintrag und werden mit importiert",
+"Left out, they overlap another old entry": "Bleiben weg, sie überschneiden sich mit einem anderen alten Eintrag",
+"Also import entries that overlap another old entry": "Auch Einträge importieren, die sich mit einem anderen alten Eintrag überschneiden"
 }

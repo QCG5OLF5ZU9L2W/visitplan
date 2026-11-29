@@ -106,11 +106,11 @@ Sind die Behandler da, aber weniger Unterstützungspersonal, dünnen Sie die Ter
 Stehen in einem alten Kalender schon Termine, kopiert der Reiter „Import“ sie als VisitPlan-Termine in den Kalender des Behandlers. Der alte Kalender wird dabei nicht geändert.
 
 1. Den alten Kalender, den Behandler und den Zeitraum wählen. Importiert werden nur Einträge in der Zukunft.
-2. Die Regeln prüfen. Eine Regel passt, wenn der Titel eines Eintrags mit ihrem Text beginnt, zum Beispiel „GYN“. Der Rest des Titels ist der Name: „GYN Müller, Anna“ oder „GYN: Anna Müller“. Text nach einem Semikolon wird zur Anmerkung. Vorbelegt ist je Terminart eine Regel mit ihrem Kürzel.
+2. Die Regeln prüfen. Eine Regel passt, wenn der Titel eines Eintrags mit ihrem Text beginnt, zum Beispiel „GYN“. Der Rest des Titels ist der Name: „GYN Müller, Anna“ oder „GYN: Anna Müller“. Text nach einem Semikolon wird zur Anmerkung. Ein Trennzeichen am Ende der Regel zählt nicht mit: Die Regel „KV:“ passt auf „KV:Müller“, „KV: Müller“ und „KV Müller“. Vorbelegt ist je Terminart eine Regel mit ihrem Kürzel.
 3. Die Terminart für Einträge wählen, auf die keine Regel passt. Bei ihnen gilt der ganze Titel als Name.
 4. „Vorschau zeigen“ listet, was importiert würde, was ohne passende Regel ist und was wegbleibt, weil dort schon ein Termin steht. Geschrieben wird erst mit „Jetzt importieren“.
 
-Ein Eintrag mit Namen wird ein belegter Termin, ein Eintrag ohne Namen ein freier. Beginn und Ende kommen vom alten Eintrag, die alte Beschreibung steht unter der Vorlage. Steht zur selben Zeit schon ein freier VisitPlan-Termin, wird dieser belegt, statt einen zweiten anzulegen. Ganztägige und abgesagte Einträge werden übersprungen. Ein zweiter Lauf legt nichts doppelt an. Der Import lässt sich im Protokoll als Ganzes rückgängig machen. Die Regeln werden mit den Planungsdaten gespeichert.
+Ein Eintrag mit Namen wird ein belegter Termin, ein Eintrag ohne Namen ein freier. Beginn und Ende kommen vom alten Eintrag, die alte Beschreibung steht unter der Vorlage. Steht zur selben Zeit schon ein freier VisitPlan-Termin, wird dieser belegt, statt einen zweiten anzulegen. Überschneiden sich zwei Einträge des alten Kalenders, zeigt die Vorschau sie eigens und lässt den zweiten weg; mit dem Haken „Auch Einträge importieren, die sich mit einem anderen alten Eintrag überschneiden“ kommt er mit. Ganztägige und abgesagte Einträge werden übersprungen. Ein zweiter Lauf legt nichts doppelt an. Der Import lässt sich im Protokoll als Ganzes rückgängig machen. Die Regeln werden mit den Planungsdaten gespeichert.
 
 ## Protokoll
 

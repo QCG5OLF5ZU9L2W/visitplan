@@ -104,11 +104,11 @@ When the practitioners are there but less support staff, thin out the slots for 
 When an old calendar already holds appointments, the tab "Import" copies them into the calendar of the practitioner as VisitPlan slots. The old calendar is not changed.
 
 1. Choose the old calendar, the practitioner and the period. Only entries in the future are imported.
-2. Check the rules. A rule fits when the title of an entry starts with its text, for example "GYN". The rest of the title is the name: "GYN Müller, Anna" or "GYN: Anna Müller". Text after a semicolon becomes the remark. One rule per appointment type, with its short code, is filled in to start with.
+2. Check the rules. A rule fits when the title of an entry starts with its text, for example "GYN". The rest of the title is the name: "GYN Müller, Anna" or "GYN: Anna Müller". Text after a semicolon becomes the remark. A separator at the end of the rule does not count: the rule "KV:" fits "KV:Müller", "KV: Müller" and "KV Müller". One rule per appointment type, with its short code, is filled in to start with.
 3. Choose the type for entries no rule fits. For those the whole title counts as the name.
 4. "Show preview" lists what would be imported, what has no fitting rule and what is left out because a slot is already there. Nothing is written before "Import now".
 
-An entry with a name becomes a booked slot, an entry without a name a free one. Start and end come from the old entry, the old description is kept below the template. When a free VisitPlan slot already stands at the same time, it is booked instead of adding a second one. All-day and cancelled entries are skipped. A second run does not create anything twice. The import can be undone as a whole in the log. The rules are stored with the planning data.
+An entry with a name becomes a booked slot, an entry without a name a free one. Start and end come from the old entry, the old description is kept below the template. When a free VisitPlan slot already stands at the same time, it is booked instead of adding a second one. When two entries of the old calendar overlap, the preview shows them apart and leaves the second one out; tick "Also import entries that overlap another old entry" to take it along. All-day and cancelled entries are skipped. A second run does not create anything twice. The import can be undone as a whole in the log. The rules are stored with the planning data.
 
 ## Log
 

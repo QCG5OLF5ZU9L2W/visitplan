@@ -254,6 +254,11 @@ ok('import of old entries by rules', () => {
 	assert.equal(C.importEntry(ev(['DTSTART;VALUE=DATE:20270114', 'SUMMARY:Urlaub']), 'Europe/Berlin', rules, 'AKUT'), null);
 	assert.equal(C.importEntry(ev(at.concat(['SUMMARY:GYN', 'STATUS:CANCELLED'])), 'Europe/Berlin', rules, 'AKUT'), null);
 	assert.equal(C.importEntry(ev(at.concat(['SUMMARY:GYN', 'X-VISITPLAN-KIND:slot'])), 'Europe/Berlin', rules, 'AKUT'), null);
+	// the separator of a rule is optional in the title, with or without a blank after it
+	const kv = [{ text: 'KV:', typeCode: 'KV' }, { text: 'Schw:', typeCode: 'SCHW' }];
+	['KV:Muster', 'KV: Muster', 'KV Muster', 'kv :Muster', 'KV-Muster', 'KV:  Muster'].forEach(t => { const x = C.importEntry(ev(at.concat(['SUMMARY:' + t])), 'Europe/Berlin', kv, 'AKUT'); assert.ok(x.matched, t); assert.equal(x.typeCode, 'KV'); assert.equal(x.person, 'Muster', t); });
+	it = C.importEntry(ev(at.concat(['SUMMARY:Schw:Erika Muster'])), 'Europe/Berlin', kv, 'AKUT'); assert.equal(it.typeCode, 'SCHW'); assert.equal(it.firstName, 'Erika');
+	assert.ok(!C.importEntry(ev(at.concat(['SUMMARY:KVMuster'])), 'Europe/Berlin', kv, 'AKUT').matched);
 	assert.deepEqual(C.personFromText('  von der Heide ,  Eva '), { person: 'von der Heide', firstName: 'Eva' });
 });
 console.log(n + ' tests passed');

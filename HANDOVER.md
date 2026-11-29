@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 29.11.2026, Version 0.5.12, Zweig `main`.
+Stand: 29.11.2026, Version 0.5.13, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.13
+
+### Changed
+- Import: a rule fits with or without a blank after its separator ("KV:" fits "KV:Muster")
+- Import: the preview tells entries that overlap another old entry apart from those where a slot is already there, names what they overlap, and can import them too
+
 ## 0.5.12
 
 ### Added

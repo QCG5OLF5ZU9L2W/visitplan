@@ -418,6 +418,11 @@ const count = (f) => slotsIn().filter(f).length;
 	events[oldCal + 'o5.ics'] = { etag: '"oldo5"', ics: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:o5\r\nDTSTART;VALUE=DATE:20280306\r\nDTEND;VALUE=DATE:20280307\r\nSUMMARY:Geburtstag\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' };
 	const oldBefore = JSON.stringify(Object.keys(events).filter(h => h.startsWith(oldCal)).map(h => events[h].ics)), day28 = () => Object.keys(events).filter(h => !h.startsWith(oldCal)).map(objOf).filter(o => o && o.kind === 'slot' && o.date === '2028-03-06').sort((x, y) => x.startMin - y.startMin);
 	await click('Import'); await setVal(byId('vp-imp-cal'), 'anna/personal'); await setVal(inputsOf('date')[0], '2028-03-06'); await setVal(inputsOf('date')[1], '2028-03-06'); await setVal(byId('vp-imp-default'), tps[2].id);
+	// a double booking in the old calendar is shown apart and left out unless asked for
+	oldEv('o6', tps[0].code + ' Doppelt\\, Dora', '0910', '0930'); await click('Show preview'); noError();
+	assert.ok(rootEl.textContent.includes('1are left out: they overlap another old entry')); assert.ok(rootEl.textContent.includes('4entries will be imported')); assert.ok(rootEl.textContent.includes('Jana'), 'the entry it overlaps is named');
+	await setVal(byId('vp-imp-overlap'), true); await click('Show preview'); noError(); assert.ok(rootEl.textContent.includes('5entries will be imported')); assert.ok(rootEl.textContent.includes('1overlap another old entry and are imported too'));
+	await setVal(byId('vp-imp-overlap'), false); delete events[oldCal + 'o6.ics'];
 	const w5 = writes; await click('Show preview'); noError();
 	assert.ok(rootEl.textContent.includes('4entries will be imported'), 'preview: ' + noteText()); assert.ok(rootEl.textContent.includes('1of them without a fitting rule')); assert.ok(rootEl.textContent.includes('1 all-day, cancelled or VisitPlan entries are skipped')); assert.equal(writes, w5, 'the preview writes nothing');
 	await click('Import now'); noError(); const got = day28();

@@ -47,7 +47,7 @@
 		red: { practIds: {}, weekdays: {}, from: '', to: '', every: 4, typeCode: '', label: '', check: null },
 		slots: { practId: '', from: today(), to: C.addDays(today(), 6), type: '', state: '', weekday: '', rows: null, bulkType: '' },
 		vac: { practId: '', from: '', to: '', label: '', allDay: true, fromTime: '12:00', toTime: '18:00', check: null }, modal: null,
-		imp: { practId: '', calKey: '', from: '', to: '', check: null } };
+		imp: { practId: '', calKey: '', from: '', to: '', overlap: false, check: null } };
 	var rootEl;
 
 	function defaultCfg() {
@@ -1393,7 +1393,7 @@
 			progress(tr('Reading the calendar \u2026'));
 			return Promise.all([D.query(cal.href, C.zonedToUtc(I.from, 0, tz()), C.zonedToUtc(C.addDays(I.to, 1), 0, tz()), true), loadEvents(p, I.from, I.to, false)]);
 		}).then(function (res) {
-			var own = mySlots(res[1], p), done = {}, ck = { create: [], fill: [], conflicts: [], past: 0, already: 0, other: 0, unmatched: [], byType: {}, cal: cal, from: I.from, to: I.to, practId: p.id };
+			var own = mySlots(res[1], p), done = {}, ck = { create: [], fill: [], conflicts: [], doubles: [], overlap: !!I.overlap, past: 0, already: 0, other: 0, unmatched: [], byType: {}, cal: cal, from: I.from, to: I.to, practId: p.id };
 			own.forEach(function (s) { if (s.ref && s.ref.indexOf('imp:') === 0) { done[s.ref] = 1; } });
 			res[0].forEach(function (r) {
 				C.parseIcs(r.ics).forEach(function (v) {
@@ -1405,8 +1405,13 @@
 					var hit = own.filter(function (s) { return overlaps(it, s); });
 					// a free slot at exactly this time is booked instead of doubled
 					if (hit.length === 1 && hit[0].state === 'free' && hit[0].startMin === it.startMin && hit[0].endMin === it.endMin && (it.person || it.firstName) && !hit[0].taken) { hit[0].taken = true; it.slot = hit[0]; ck.fill.push(it); }
-					else if (hit.length || ck.create.some(function (x) { return overlaps(it, x); })) { ck.conflicts.push(it); return; }
-					else { ck.create.push(it); }
+					else if (hit.length) { it.other = C.fromMin(hit[0].startMin) + '\u2013' + C.fromMin(hit[0].endMin) + ' ' + hit[0].typeCode + (C.fullName(hit[0]) ? ': ' + C.fullName(hit[0]) : ''); ck.conflicts.push(it); return; }
+					else {
+						// two entries of the old calendar at the same time: a double booking there, or a note beside an appointment
+						var twin = ck.create.filter(function (x) { return overlaps(it, x); })[0];
+						if (twin) { it.other = C.fromMin(twin.startMin) + '\u2013' + C.fromMin(twin.endMin) + ' ' + (twin.title || '\u2013'); ck.doubles.push(it); if (!I.overlap) { return; } }
+						ck.create.push(it);
+					}
 					if (!it.matched) { ck.unmatched.push(it); }
 					var code = it.slot ? it.slot.typeCode : it.typeCode; ck.byType[code] = (ck.byType[code] || 0) + 1;
 				});
@@ -1459,22 +1464,24 @@
 				}))]),
 			el('div', { class: 'vp-row vp-row-mid' }, [button(tr('Add rule'), function () { cfg.importRules.push({ id: rnd(4), text: '', typeId: cfg.types.length ? cfg.types[0].id : '' }); I.check = null; render(); }),
 				field(tr('Entries no rule fits get the type'), select(typeOpts, cfg.importDefault, reset(function (v) { cfg.importDefault = v; }), { id: 'vp-imp-default' })),
+				el('label', { class: 'vp-check' }, [input('checkbox', I.overlap, reset(function (v) { I.overlap = v; }), { id: 'vp-imp-overlap' }), tr('Also import entries that overlap another old entry')]),
 				button(tr('Show preview'), function () { guard(checkImport()); }, 'primary')])];
 		if (ck) {
 			var n = ck.create.length + ck.fill.length;
-			kids.push(el('div', { class: 'vp-stats' }, [stat(n, tr('entries will be imported')), stat(ck.unmatched.length, tr('of them without a fitting rule')), stat(ck.conflicts.length, tr('are left out: a slot is already there')), stat(ck.already, tr('were imported before'))]));
+			kids.push(el('div', { class: 'vp-stats' }, [stat(n, tr('entries will be imported')), stat(ck.unmatched.length, tr('of them without a fitting rule')), stat(ck.conflicts.length, tr('are left out: a slot is already there')), stat(ck.doubles.length, ck.overlap ? tr('overlap another old entry and are imported too') : tr('are left out: they overlap another old entry')), stat(ck.already, tr('were imported before'))]));
 			kids.push(el('p', { class: 'vp-hint' }, Object.keys(ck.byType).sort().map(function (c) { return c + ': ' + ck.byType[c]; }).join(' \u00B7 ') + (ck.fill.length ? ' \u00B7 ' + tr('{n} of them go into free slots that are already there', { n: ck.fill.length }) : '')
 				+ (ck.past ? ' \u00B7 ' + tr('{n} entries lie in the past and stay out', { n: ck.past }) : '') + (ck.other ? ' \u00B7 ' + tr('{n} all-day, cancelled or VisitPlan entries are skipped', { n: ck.other }) : '')));
-			var sample = function (list, title) {
+			var sample = function (list, title, third) {
 				if (!list.length) { return; }
 				kids.push(el('h3', {}, title + ' (' + list.length + ')'));
-				kids.push(el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Slot'), tr('Title in the old calendar'), tr('Becomes')].map(function (h) { return el('th', {}, h); }))),
-					el('tbody', {}, list.slice(0, 30).map(function (it) { return el('tr', {}, [el('td', {}, fmtDate(it.date) + ' ' + C.fromMin(it.startMin) + '\u2013' + C.fromMin(it.endMin)), el('td', {}, it.title || '\u2013'), el('td', {}, (it.slot ? it.slot.typeCode : it.typeCode) + (C.fullName(it) ? ': ' + C.fullName(it) : ''))]); }))]));
+				kids.push(el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Slot'), tr('Title in the old calendar'), third || tr('Becomes')].map(function (h) { return el('th', {}, h); }))),
+					el('tbody', {}, list.slice(0, 30).map(function (it) { return el('tr', {}, [el('td', {}, fmtDate(it.date) + ' ' + C.fromMin(it.startMin) + '\u2013' + C.fromMin(it.endMin)), el('td', {}, it.title || '\u2013'), el('td', {}, third ? it.other : (it.slot ? it.slot.typeCode : it.typeCode) + (C.fullName(it) ? ': ' + C.fullName(it) : ''))]); }))]));
 				if (list.length > 30) { kids.push(el('p', { class: 'vp-hint' }, tr('{n} more are not shown.', { n: list.length - 30 }))); }
 			};
 			sample(ck.create.concat(ck.fill).filter(function (it) { return it.matched; }).slice(0, 10), tr('Examples'));
 			sample(ck.unmatched, tr('Without a fitting rule'));
-			sample(ck.conflicts, tr('Left out, a slot is already there'));
+			sample(ck.conflicts, tr('Left out, a slot is already there'), tr('Slot that is already there'));
+			sample(ck.doubles, ck.overlap ? tr('Overlap another old entry and are imported too') : tr('Left out, they overlap another old entry'), tr('Overlaps with'));
 			kids.push(el('div', { class: 'vp-row vp-end' }, [button(tr('Discard'), function () { I.check = null; render(); }), n ? button(tr('Import now'), function () { if (root.confirm(tr('Import {n} entries into the calendar of {name}?', { n: n, name: pract(ck.practId).name }))) { guard(runImport()); } }, 'primary') : null]));
 		}
 		return el('div', { class: 'vp-card' }, kids);
