@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.15
+
+### Changed
+- Import: entries that overlap another old entry have the same tick and choice as entries without a rule; they are left out until ticked. This replaces the single switch for all of them
+- Calendar week: slots at the same time stand side by side instead of covering each other
+
 ## 0.5.14
 
 ### Added

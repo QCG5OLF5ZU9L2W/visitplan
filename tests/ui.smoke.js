@@ -418,11 +418,11 @@ const count = (f) => slotsIn().filter(f).length;
 	events[oldCal + 'o5.ics'] = { etag: '"oldo5"', ics: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:o5\r\nDTSTART;VALUE=DATE:20280306\r\nDTEND;VALUE=DATE:20280307\r\nSUMMARY:Geburtstag\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' };
 	const oldBefore = JSON.stringify(Object.keys(events).filter(h => h.startsWith(oldCal)).map(h => events[h].ics)), day28 = () => Object.keys(events).filter(h => !h.startsWith(oldCal)).map(objOf).filter(o => o && o.kind === 'slot' && o.date === '2028-03-06').sort((x, y) => x.startMin - y.startMin);
 	await click('Import'); await setVal(byId('vp-imp-cal'), 'anna/personal'); await setVal(inputsOf('date')[0], '2028-03-06'); await setVal(inputsOf('date')[1], '2028-03-06'); await setVal(byId('vp-imp-default'), tps[2].id);
-	// a double booking in the old calendar is shown apart and left out unless asked for
+	// a double booking in the old calendar is listed apart, with a tick that is off to start with
 	oldEv('o6', tps[0].code + ' Doppelt\\, Dora', '0910', '0930'); await click('Show preview'); noError();
-	assert.ok(rootEl.textContent.includes('1are left out: they overlap another old entry')); assert.ok(rootEl.textContent.includes('4entries will be imported')); assert.ok(rootEl.textContent.includes('Jana'), 'the entry it overlaps is named');
-	await setVal(byId('vp-imp-overlap'), true); await click('Show preview'); noError(); assert.ok(rootEl.textContent.includes('5entries will be imported')); assert.ok(rootEl.textContent.includes('1overlap another old entry and are imported too'));
-	await setVal(byId('vp-imp-overlap'), false); delete events[oldCal + 'o6.ics'];
+	assert.ok(rootEl.textContent.includes('1overlap another old entry: tick below what to import')); assert.ok(rootEl.textContent.includes('4entries will be imported')); assert.ok(rootEl.textContent.includes('Overlap another old entry (1)')); assert.ok(rootEl.textContent.includes('Jana'), 'the entry it overlaps is named');
+	assert.equal(all(n => n.attrs['data-imp-on'] === 'o6')[0].checked, false);
+	delete events[oldCal + 'o6.ics'];
 	const w5 = writes; await click('Show preview'); noError();
 	assert.ok(rootEl.textContent.includes('4entries will be imported'), 'preview: ' + noteText()); assert.ok(rootEl.textContent.includes('1of them without a fitting rule')); assert.ok(rootEl.textContent.includes('1 all-day, cancelled or VisitPlan entries are skipped')); assert.equal(writes, w5, 'the preview writes nothing');
 	await click('Import now'); noError(); const got = day28();
@@ -438,11 +438,14 @@ const count = (f) => slotsIn().filter(f).length;
 	oldEv('o7', 'Ferien - nichts eintragen', '1300', '1400'); await click('Import'); await click('Show preview'); noError();
 	assert.ok(rootEl.textContent.includes('5entries will be imported')); assert.ok(rootEl.textContent.includes('Without a fitting rule (2)'));
 	await setVal(all(n => n.attrs['data-imp-as'] === 'o3')[0], 'note'); await setVal(all(n => n.attrs['data-imp-on'] === 'o7')[0], false);
-	await click('Import now'); noError(); assert.ok(noteText().includes('4 entries were imported'), noteText());
-	assert.deepEqual(day28().map(o => C.fromMin(o.startMin) + ' ' + o.typeCode), ['09:00 ' + tps[0].code, '10:00 ' + tps[1].code, '12:00 ' + tps[0].code], 'no slot for the note and none for the unticked entry');
+	// an entry that overlaps another old entry is taken along once it is ticked, with the type chosen for it
+	oldEv('o6', tps[0].code + ' Doppelt\\, Dora', '0910', '0930'); await click('Show preview'); noError(); assert.equal(all(n => n.attrs['data-imp-as'] === 'o3')[0].value, 'note', 'choices survive a new preview');
+	await setVal(all(n => n.attrs['data-imp-on'] === 'o6')[0], true); await setVal(all(n => n.attrs['data-imp-as'] === 'o6')[0], tps[1].id);
+	await click('Import now'); noError(); assert.ok(noteText().includes('5 entries were imported'), noteText());
+	assert.deepEqual(day28().map(o => C.fromMin(o.startMin) + ' ' + o.typeCode + ' ' + C.fullName(o)), ['09:00 ' + tps[0].code + ' Jana Probe', '09:10 ' + tps[1].code + ' Dora Doppelt', '10:00 ' + tps[1].code + ' Max Beispiel', '12:00 ' + tps[0].code + ' '], 'no slot for the note and none for the unticked entry; the ticked double is there');
 	const noteEv = Object.keys(events).filter(h => !h.startsWith(oldCal)).map(h => events[h].ics).filter(x => /X-VISITPLAN-KIND:note/.test(x)); assert.equal(noteEv.length, 1); assert.ok(/SUMMARY:Holle\r\n/.test(noteEv[0])); assert.ok(/DTSTART;TZID=Europe\/Berlin:20280306T110000/.test(noteEv[0]));
 	// the note counts as imported; the unticked entry is offered again
-	await click('Show preview'); noError(); assert.ok(rootEl.textContent.includes('4were imported before')); assert.ok(rootEl.textContent.includes('1entries will be imported'));
+	await click('Show preview'); noError(); assert.ok(rootEl.textContent.includes('5were imported before')); assert.ok(rootEl.textContent.includes('1entries will be imported'));
 	await click('Log'); await click('Undo', 0); noError(); assert.equal(day28().length, 0); assert.equal(Object.values(events).filter(e => /X-VISITPLAN-KIND:note/.test(e.ics)).length, 0, 'undo removes the note too');
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message); process.exit(1); });

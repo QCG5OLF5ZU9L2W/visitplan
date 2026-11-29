@@ -47,7 +47,7 @@
 		red: { practIds: {}, weekdays: {}, from: '', to: '', every: 4, typeCode: '', label: '', check: null },
 		slots: { practId: '', from: today(), to: C.addDays(today(), 6), type: '', state: '', weekday: '', rows: null, bulkType: '' },
 		vac: { practId: '', from: '', to: '', label: '', allDay: true, fromTime: '12:00', toTime: '18:00', check: null }, modal: null,
-		imp: { practId: '', calKey: '', from: '', to: '', overlap: false, check: null, choice: {}, bulkAs: '' } };
+		imp: { practId: '', calKey: '', from: '', to: '', check: null, choice: {}, bulkAs: {} } };
 	var rootEl;
 
 	function defaultCfg() {
@@ -795,12 +795,17 @@
 				var a = Math.min(drag.a, drag.b), b = Math.max(drag.a, drag.b); stop();
 				if (b - a >= GRID.snap) { addWeekSlots(p, date, a, b); }
 			});
+			// slots at the same time stand side by side instead of covering each other
+			var lanes = [], laneOf = [], order = shown.map(function (r, i) { return i; }).sort(function (a, b) { return shown[a].startMin - shown[b].startMin || shown[a].endMin - shown[b].endMin; });
+			order.forEach(function (i) { var k = 0; while (k < lanes.length && lanes[k] > shown[i].startMin) { k++; } lanes[k] = shown[i].endMin; laneOf[i] = k; });
+			var nLanes = Math.max(1, lanes.length);
+			function laneCss(i) { return nLanes < 2 ? '' : ';left:calc(' + (laneOf[i] * 100 / nLanes) + '% + 2px);right:auto;width:calc(' + (100 / nLanes) + '% - 4px)'; }
 			shown.forEach(function (r, idx) {
 				var r0 = dayRows[idx], pe = P.pend[r0.uid], t = typeByCode(r.typeCode), name = C.fullName(r);
 				var hex = pe && pe.typeCode && t ? typeColor(t, p.id) : (C.isHex(r.colorHex) ? r.colorHex : (t && C.isHex(t.color) ? t.color : '#D9DEE4'));
 				var label = C.fromMin(r.startMin) + ' ' + r.typeCode + (C.hasPerson(r.state) && name ? ': ' + name : '');
 				var mv = null, btn = el('button', { type: 'button', 'data-uid': r0.uid, class: 'vp-slot vp-slot-' + r.state + (removable(r) ? '' : ' vp-slot-past') + (pe ? ' vp-slot-pending' : '') + (editable(r0) ? ' vp-slot-grab' : ''), title: label + ' · ' + stateLabel(r.state) + (multi ? ' · ' + p.name : ''),
-					'aria-label': fmtDate(r.date) + ' ' + label + ', ' + stateLabel(r.state) + (multi ? ', ' + p.name : ''), style: 'top:' + ((r.startMin - lo) * px) + 'px;height:' + Math.max(8, (r.endMin - r.startMin) * px - 1) + 'px;background:' + hex + ';color:' + C.textColorFor(hex),
+					'aria-label': fmtDate(r.date) + ' ' + label + ', ' + stateLabel(r.state) + (multi ? ', ' + p.name : ''), style: 'top:' + ((r.startMin - lo) * px) + 'px;height:' + Math.max(8, (r.endMin - r.startMin) * px - 1) + 'px;background:' + hex + ';color:' + C.textColorFor(hex) + laneCss(idx),
 					onclick: function () { if (Date.now() - lastDrag < 400) { return; } openBooking(r0, true, reloadWeek); } }, (pe ? '\u270E ' : '') + label);
 				// drag a slot up or down to move it; the change waits until it is rolled out
 				btn.addEventListener('pointerdown', function (e) { if (e.button) { return; } if (P.tool === 'paint') { paintStart(btn, e); return; } mv = { y: e.clientY, d: 0 }; capture(btn, e); });
@@ -1393,7 +1398,7 @@
 			progress(tr('Reading the calendar \u2026'));
 			return Promise.all([D.query(cal.href, C.zonedToUtc(I.from, 0, tz()), C.zonedToUtc(C.addDays(I.to, 1), 0, tz()), true), loadEvents(p, I.from, I.to, false)]);
 		}).then(function (res) {
-			var own = mySlots(res[1], p), done = {}, ck = { create: [], fill: [], conflicts: [], doubles: [], overlap: !!I.overlap, past: 0, already: 0, other: 0, unmatched: [], byType: {}, cal: cal, from: I.from, to: I.to, practId: p.id };
+			var own = mySlots(res[1], p), done = {}, ck = { create: [], fill: [], conflicts: [], doubles: [], past: 0, already: 0, other: 0, unmatched: [], byType: {}, cal: cal, from: I.from, to: I.to, practId: p.id };
 			// slots and notes of an earlier import
 			res[1].forEach(function (s) { if (s.ref && s.ref.indexOf('imp:') === 0) { done[s.ref] = 1; } });
 			res[0].forEach(function (r) {
@@ -1410,7 +1415,7 @@
 					else {
 						// two entries of the old calendar at the same time: a double booking there, or a note beside an appointment
 						var twin = ck.create.filter(function (x) { return overlaps(it, x); })[0];
-						if (twin) { it.other = C.fromMin(twin.startMin) + '\u2013' + C.fromMin(twin.endMin) + ' ' + (twin.title || '\u2013'); ck.doubles.push(it); if (!I.overlap) { return; } }
+						if (twin) { it.other = C.fromMin(twin.startMin) + '\u2013' + C.fromMin(twin.endMin) + ' ' + (twin.title || '\u2013'); it.double = true; ck.doubles.push(it); return; }
 						ck.create.push(it);
 					}
 					if (!it.matched) { ck.unmatched.push(it); }
@@ -1424,9 +1429,10 @@
 	function runImport() {
 		var I = S.imp, ck = I.check, p = pract(ck.practId), batch = rnd(6), prefix = S.cfg.settings.cancelPrefix;
 		// entries without a rule: left out, turned into a note, or given the type chosen for them
-		function ch(it) { return (!it.matched && I.choice[it.ref]) || {}; }
-		var all = ck.create.concat(ck.fill).filter(function (it) { return !ch(it).skip; }), notes = all.filter(function (it) { return ch(it).as === 'note'; });
-		var fills = ck.fill.filter(function (it) { return all.indexOf(it) >= 0 && notes.indexOf(it) < 0; }), slots = ck.create.filter(function (it) { return all.indexOf(it) >= 0 && notes.indexOf(it) < 0; });
+		// entries the preview lets the user decide on: without a rule, or overlapping another old entry (those stay out unless ticked)
+		function ch(it) { return ((!it.matched || it.double) && I.choice[it.ref]) || (it.double ? { skip: true } : {}); }
+		var all = ck.create.concat(ck.fill).concat(ck.doubles).filter(function (it) { return !ch(it).skip; }), notes = all.filter(function (it) { return ch(it).as === 'note'; });
+		var fills = ck.fill.filter(function (it) { return all.indexOf(it) >= 0 && notes.indexOf(it) < 0; }), slots = ck.create.concat(ck.doubles).filter(function (it) { return all.indexOf(it) >= 0 && notes.indexOf(it) < 0; });
 		return save(true).then(function () { return calsFor(p, slots.concat(notes).map(function (x) { return x.date; })); }).then(function (cals) {
 			var jobs = slots.map(function (it) {
 				return function () {
@@ -1473,11 +1479,10 @@
 				}))]),
 			el('div', { class: 'vp-row vp-row-mid' }, [button(tr('Add rule'), function () { cfg.importRules.push({ id: rnd(4), text: '', typeId: cfg.types.length ? cfg.types[0].id : '' }); I.check = null; render(); }),
 				field(tr('Entries no rule fits get the type'), select(typeOpts, cfg.importDefault, reset(function (v) { cfg.importDefault = v; }), { id: 'vp-imp-default' })),
-				el('label', { class: 'vp-check' }, [input('checkbox', I.overlap, reset(function (v) { I.overlap = v; }), { id: 'vp-imp-overlap' }), tr('Also import entries that overlap another old entry')]),
 				button(tr('Show preview'), function () { guard(checkImport()); }, 'primary')])];
 		if (ck) {
 			var n = ck.create.length + ck.fill.length;
-			kids.push(el('div', { class: 'vp-stats' }, [stat(n, tr('entries will be imported')), stat(ck.unmatched.length, tr('of them without a fitting rule')), stat(ck.conflicts.length, tr('are left out: a slot is already there')), stat(ck.doubles.length, ck.overlap ? tr('overlap another old entry and are imported too') : tr('are left out: they overlap another old entry')), stat(ck.already, tr('were imported before'))]));
+			kids.push(el('div', { class: 'vp-stats' }, [stat(n, tr('entries will be imported')), stat(ck.unmatched.length, tr('of them without a fitting rule')), stat(ck.conflicts.length, tr('are left out: a slot is already there')), stat(ck.doubles.length, tr('overlap another old entry: tick below what to import')), stat(ck.already, tr('were imported before'))]));
 			kids.push(el('p', { class: 'vp-hint' }, Object.keys(ck.byType).sort().map(function (c) { return c + ': ' + ck.byType[c]; }).join(' \u00B7 ') + (ck.fill.length ? ' \u00B7 ' + tr('{n} of them go into free slots that are already there', { n: ck.fill.length }) : '')
 				+ (ck.past ? ' \u00B7 ' + tr('{n} entries lie in the past and stay out', { n: ck.past }) : '') + (ck.other ? ' \u00B7 ' + tr('{n} all-day, cancelled or VisitPlan entries are skipped', { n: ck.other }) : '')));
 			var sample = function (list, title, third) {
@@ -1488,29 +1493,32 @@
 				if (list.length > 30) { kids.push(el('p', { class: 'vp-hint' }, tr('{n} more are not shown.', { n: list.length - 30 }))); }
 			};
 			sample(ck.create.concat(ck.fill).filter(function (it) { return it.matched; }).slice(0, 10), tr('Examples'));
-			if (ck.unmatched.length) {
-				// every entry without a rule can be left out or get its own target
-				var asOpts = typeOpts.concat([['note', tr('Note in the calendar (no slot)')]]), defId = cfg.importDefault, shown = ck.unmatched.slice(0, 1000);
-				var pick = function (it) { return I.choice[it.ref] || (I.choice[it.ref] = { skip: false, as: defId }); };
-				if (!I.bulkAs) { I.bulkAs = defId; }
-				kids.push(el('h3', {}, tr('Without a fitting rule') + ' (' + ck.unmatched.length + ')'));
-				kids.push(el('p', { class: 'vp-hint' }, tr('Tick what is to be imported and choose what it becomes. A note is copied as an ordinary calendar entry with its old title.')));
-				kids.push(el('div', { class: 'vp-row vp-row-mid' }, [button(tr('Tick all'), function () { ck.unmatched.forEach(function (it) { pick(it).skip = false; }); render(); }), button(tr('Untick all'), function () { ck.unmatched.forEach(function (it) { pick(it).skip = true; }); render(); }),
-					field(tr('Set all ticked to'), select(asOpts, I.bulkAs, function (v) { I.bulkAs = v; }, { id: 'vp-imp-bulk' })), button(tr('Apply'), function () { ck.unmatched.forEach(function (it) { if (!pick(it).skip) { pick(it).as = I.bulkAs; } }); render(); })]));
-				kids.push(el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Import'), tr('Slot'), tr('Title in the old calendar'), tr('Becomes')].map(function (h) { return el('th', {}, h); }))),
+			// lists in which every entry has a tick and its own target
+			var asOpts = typeOpts.concat([['note', tr('Note in the calendar (no slot)')]]);
+			var choiceTable = function (key, list, title, hint, defSkip, withOther) {
+				if (!list.length) { return; }
+				var shown = list.slice(0, 1000);
+				var pick = function (it) { var t = it.matched ? typeByCode(it.typeCode) : null; return I.choice[it.ref] || (I.choice[it.ref] = { skip: defSkip, as: t ? t.id : cfg.importDefault }); };
+				if (!I.bulkAs[key]) { I.bulkAs[key] = cfg.importDefault; }
+				kids.push(el('h3', {}, title + ' (' + list.length + ')'));
+				kids.push(el('p', { class: 'vp-hint' }, hint));
+				kids.push(el('div', { class: 'vp-row vp-row-mid' }, [button(tr('Tick all'), function () { list.forEach(function (it) { pick(it).skip = false; }); render(); }, '', { 'data-imp-all': key }), button(tr('Untick all'), function () { list.forEach(function (it) { pick(it).skip = true; }); render(); }, '', { 'data-imp-none': key }),
+					field(tr('Set all ticked to'), select(asOpts, I.bulkAs[key], function (v) { I.bulkAs[key] = v; })), button(tr('Apply'), function () { list.forEach(function (it) { if (!pick(it).skip) { pick(it).as = I.bulkAs[key]; } }); render(); })]));
+				kids.push(el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Import'), tr('Slot'), tr('Title in the old calendar'), withOther ? tr('Overlaps with') : null, tr('Becomes')].filter(Boolean).map(function (h) { return el('th', {}, h); }))),
 					el('tbody', {}, shown.map(function (it) {
 						var c = pick(it);
 						return el('tr', {}, [el('td', {}, input('checkbox', !c.skip, function (v) { c.skip = !v; }, { 'data-imp-on': it.uid, 'aria-label': tr('Import') + ': ' + it.title })),
-							el('td', {}, fmtDate(it.date) + ' ' + C.fromMin(it.startMin) + '\u2013' + C.fromMin(it.endMin)), el('td', {}, it.title || '\u2013'),
+							el('td', {}, fmtDate(it.date) + ' ' + C.fromMin(it.startMin) + '\u2013' + C.fromMin(it.endMin)), el('td', {}, it.title || '\u2013'), withOther ? el('td', {}, it.other) : null,
 							el('td', {}, select(asOpts, c.as, function (v) { c.as = v; }, { 'data-imp-as': it.uid, 'aria-label': tr('Becomes') + ': ' + it.title }))]);
 					}))]));
-				if (ck.unmatched.length > shown.length) { kids.push(el('p', { class: 'vp-hint' }, tr('{n} more are not shown.', { n: ck.unmatched.length - shown.length }))); }
-			}
+				if (list.length > shown.length) { kids.push(el('p', { class: 'vp-hint' }, tr('{n} more are not shown.', { n: list.length - shown.length }))); }
+			};
+			choiceTable('unmatched', ck.unmatched, tr('Without a fitting rule'), tr('Tick what is to be imported and choose what it becomes. A note is copied as an ordinary calendar entry with its old title.'), false, false);
+			choiceTable('doubles', ck.doubles, tr('Overlap another old entry'), tr('Two entries of the old calendar lie at the same time. These are left out unless you tick them. Ticked entries are imported beside the entry they overlap.'), true, true);
 			sample(ck.conflicts, tr('Left out, a slot is already there'), tr('Slot that is already there'));
-			sample(ck.doubles, ck.overlap ? tr('Overlap another old entry and are imported too') : tr('Left out, they overlap another old entry'), tr('Overlaps with'));
-			kids.push(el('div', { class: 'vp-row vp-end' }, [button(tr('Discard'), function () { I.check = null; render(); }), n ? button(tr('Import now'), function () {
-				var left = ck.unmatched.filter(function (it) { return (I.choice[it.ref] || {}).skip; }).length;
-				if (root.confirm(tr('Import {n} entries into the calendar of {name}?', { n: n - left, name: pract(ck.practId).name }))) { guard(runImport()); }
+			kids.push(el('div', { class: 'vp-row vp-end' }, [button(tr('Discard'), function () { I.check = null; render(); }), (n || ck.doubles.length) ? button(tr('Import now'), function () {
+				var left = ck.unmatched.filter(function (it) { return (I.choice[it.ref] || {}).skip; }).length, more = ck.doubles.filter(function (it) { return I.choice[it.ref] && !I.choice[it.ref].skip; }).length;
+				if (root.confirm(tr('Import {n} entries into the calendar of {name}?', { n: n - left + more, name: pract(ck.practId).name }))) { guard(runImport()); }
 			}, 'primary') : null]));
 		}
 		return el('div', { class: 'vp-card' }, kids);

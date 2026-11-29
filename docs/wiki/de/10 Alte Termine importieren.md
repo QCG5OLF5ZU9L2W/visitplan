@@ -42,6 +42,11 @@ Notiz passt für Vermerke wie „Weihnachtsferien – noch nichts eintragen“.
 
 Über der Liste können Sie alle Haken auf einmal setzen oder entfernen.
 
+## Zwei Einträge zur selben Zeit
+
+Liegen im alten Kalender zwei Einträge übereinander, steht der zweite in einer eigenen Liste.
+Dort ist der Haken zuerst **nicht** gesetzt. Haken Sie an, was trotzdem geholt werden soll.
+
 ## Gut zu wissen
 
 - **Der alte Kalender bleibt, wie er ist.** Die Termine werden kopiert.
