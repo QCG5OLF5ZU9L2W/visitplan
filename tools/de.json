@@ -107,7 +107,6 @@
 "paid": "kostenpflichtig",
 "This type is used in a weekly pattern. Remove it there first.": "Diese Terminart wird in einem Wochenmuster verwendet. Entfernen Sie sie zuerst dort.",
 "used by {codes}": "belegt: {codes}",
-"Own colour": "Eigene Farbe",
 "Short code and colour appear on every slot in the calendar. Changes apply to slots created from now on.": "Kürzel und Farbe erscheinen an jedem Termin im Kalender. Änderungen gelten für Termine, die ab jetzt angelegt werden.",
 "Colour": "Farbe",
 "Minutes": "Minuten",
@@ -306,7 +305,6 @@
 "Saved periods of reduced staffing": "Gespeicherte Zeiträume mit reduzierter Besetzung",
 "Nothing saved yet.": "Noch nichts gespeichert.",
 "Delete this rule? Slots that were dropped do not come back by themselves; roll out the period again.": "Diese Regel löschen? Entfallene Termine kommen nicht von selbst zurück; rollen Sie den Zeitraum erneut aus.",
-"The palette holds pastel colours that the Calendar app shows exactly as chosen. A colour of your own is shown there as the nearest named colour.": "Die Palette enthält Pastellfarben, die die Kalender-App genau so anzeigt. Eine eigene Farbe erscheint dort als die nächstliegende benannte Farbe.",
 "The Calendar app only knows named colours. These types get the same colour there: {codes}. Choose colours from the palette to keep them apart.": "Die Kalender-App kennt nur benannte Farben. Diese Terminarten erhalten dort dieselbe Farbe: {codes}. Wählen Sie Farben aus der Palette, damit sie unterscheidbar bleiben.",
 "Show the remark in the title of booked slots": "Anmerkung im Titel belegter Termine anzeigen",
 "Reduced staffing": "Reduzierte Besetzung",
@@ -316,9 +314,11 @@
 "Own colours": "Eigene Farben",
 "System colour": "Systemfarbe",
 "Colour for {code}": "Farbe für {code}",
-"Own colour for {code}": "Eigene Farbe für {code}",
 "Own colours take precedence over the colours of the appointment types. Slots that exist keep their colour until they are rolled out again or applied to the future.": "Eigene Farben haben Vorrang vor den Farben der Terminarten. Vorhandene Termine behalten ihre Farbe, bis sie neu ausgerollt oder für die Zukunft übernommen werden.",
 "Show alongside:": "Daneben anzeigen:",
 "no pattern yet": "noch kein Muster",
-"Each day shows one column per practitioner. Draw, move and change blocks in the column of the practitioner they belong to. The table and the roll out below refer to {name}; saving stores all patterns.": "Jeder Tag zeigt eine Spalte je Behandler. Blöcke ziehen, verschieben und ändern Sie in der Spalte des Behandlers, zu dem sie gehören. Die Tabelle und das Ausrollen darunter beziehen sich auf {name}; Speichern sichert alle Muster."
+"Each day shows one column per practitioner. Draw, move and change blocks in the column of the practitioner they belong to. The table and the roll out below refer to {name}; saving stores all patterns.": "Jeder Tag zeigt eine Spalte je Behandler. Blöcke ziehen, verschieben und ändern Sie in der Spalte des Behandlers, zu dem sie gehören. Die Tabelle und das Ausrollen darunter beziehen sich auf {name}; Speichern sichert alle Muster.",
+"More colours": "Mehr Farben",
+"Fewer colours": "Weniger Farben",
+"Only colours that the Calendar app can show are offered, so a slot looks the same here and there.": "Angeboten werden nur Farben, die die Kalender-App darstellen kann. So sieht ein Termin hier und dort gleich aus."
 }

@@ -268,6 +268,15 @@
 		CSS3.forEach(function (n) { var d = Math.pow(c[0] - n.rgb[0], 2) + Math.pow(c[1] - n.rgb[1], 2) + Math.pow(c[2] - n.rgb[2], 2); if (d < bd) { bd = d; best = n.name; } });
 		return best;
 	}
+	function rgbToHex(c) { return '#' + c.map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').toUpperCase(); }
+	/** Every colour the Calendar app can show for a single entry: [{ name, hex }]. */
+	function namedColors() { return CSS3.map(function (n) { return { name: n.name, hex: rgbToHex(n.rgb) }; }); }
+	/** The colour as the Calendar app will show it: the hex value of the nearest colour name. */
+	function snapColor(hex) {
+		var name = nearestColorName(hex);
+		for (var i = 0; i < CSS3.length; i++) { if (CSS3[i].name === name) { return rgbToHex(CSS3[i].rgb); } }
+		return '#ADD8E6';
+	}
 	/** Dark or light text for a background colour. */
 	function textColorFor(hex) {
 		if (!isHex(hex)) { return '#1B1F24'; }
@@ -460,7 +469,7 @@
 
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
-		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
+		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, namedColors: namedColors, snapColor: snapColor, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
 		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp };
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -647,6 +656,9 @@
 		if (!Array.isArray(c.settings.closedDays)) { c.settings.closedDays = []; }
 		c.practitioners.forEach(function (p) { if (!p.calendars || Array.isArray(p.calendars)) { p.calendars = {}; } if (!p.colors || Array.isArray(p.colors)) { p.colors = {}; } if (!p.calMode) { p.calMode = 'auto'; } });
 		c.patterns.forEach(function (p) { if (!Array.isArray(p.blocks)) { p.blocks = []; } });
+		// Only colours the Calendar app can show: colours stored by earlier versions become the named colour the calendar used for them anyway.
+		c.types.forEach(function (t) { t.color = C.snapColor(t.color); });
+		c.practitioners.forEach(function (p) { Object.keys(p.colors).forEach(function (k) { if (C.isHex(p.colors[k])) { p.colors[k] = C.snapColor(p.colors[k]); } else { delete p.colors[k]; } }); });
 		return c;
 	}
 	function api(method, body) {
@@ -1617,7 +1629,12 @@
 						return el('div', { class: 'vp-swatchbox' }, [el('button', { type: 'button', class: 'vp-swatch' + (sel ? ' vp-swatch-sel' : ''), style: 'background:' + c[1], 'aria-label': tr(c[0]), 'aria-pressed': String(sel), onclick: function () { t.color = c[1]; render(); } }),
 							el('span', {}, tr(c[0])), el('span', { class: 'vp-hint' }, others.length ? tr('used by {codes}', { codes: others.join(', ') }) : '')]);
 					})),
-					el('div', { class: 'vp-row' }, [field(tr('Own colour'), input('color', C.isHex(t.color) ? t.color : '#BFE3C6', function (v) { t.color = v.toUpperCase(); render(); })), el('span', { class: 'vp-hint' }, tr('The palette holds pastel colours that the Calendar app shows exactly as chosen. A colour of your own is shown there as the nearest named colour.'))])])));
+					el('div', { class: 'vp-row vp-row-mid' }, [button(S.moreColors ? tr('Fewer colours') : tr('More colours'), function () { S.moreColors = !S.moreColors; render(); }, '', { 'aria-expanded': String(!!S.moreColors) }),
+						el('span', { class: 'vp-hint' }, tr('Only colours that the Calendar app can show are offered, so a slot looks the same here and there.'))]),
+					S.moreColors ? el('div', { class: 'vp-palette vp-palette-all' }, C.namedColors().filter(function (c) { return !C.PASTELS.some(function (x) { return x[1] === c.hex; }); }).map(function (c) {
+						var sel = String(t.color).toUpperCase() === c.hex;
+						return el('button', { type: 'button', class: 'vp-swatch vp-swatch-small' + (sel ? ' vp-swatch-sel' : ''), style: 'background:' + c.hex, title: c.name, 'aria-label': c.name, 'aria-pressed': String(sel), onclick: function () { t.color = c.hex; render(); } });
+					})) : null])));
 			}
 		});
 		var byName = {}; S.cfg.types.forEach(function (t) { var n = C.nearestColorName(t.color); (byName[n] = byName[n] || []).push(t.code); });
@@ -1652,10 +1669,9 @@
 				calCell.push(el('p', { class: 'vp-hint' }, tr('Own colours take precedence over the colours of the appointment types. Slots that exist keep their colour until they are rolled out again or applied to the future.')));
 				calCell.push(el('div', { class: 'vp-owncolors' }, S.cfg.types.map(function (t) {
 					var cur = C.isHex(p.colors[t.id]) ? p.colors[t.id].toUpperCase() : '', opts = [['', tr('System colour')]].concat(C.PASTELS.map(function (c) { return [c[1], tr(c[0])]; }));
-					if (cur && !C.PASTELS.some(function (c) { return c[1] === cur; })) { opts.push([cur, cur]); }
+					if (cur && !C.PASTELS.some(function (c) { return c[1] === cur; })) { opts.push([cur, C.nearestColorName(cur)]); }
 					return el('div', { class: 'vp-row vp-row-mid' }, [badge(t.code, typeColor(t, p.id)), el('span', { class: 'vp-owncolor-name' }, t.name),
-						select(opts, cur, function (v) { if (v) { p.colors[t.id] = v; } else { delete p.colors[t.id]; } render(); }, { 'aria-label': tr('Colour for {code}', { code: t.code }) }),
-						input('color', cur || (C.isHex(t.color) ? t.color : '#D3D3D3'), function (v) { p.colors[t.id] = v.toUpperCase(); render(); }, { 'aria-label': tr('Own colour for {code}', { code: t.code }) })]);
+						select(opts, cur, function (v) { if (v) { p.colors[t.id] = v; } else { delete p.colors[t.id]; } render(); }, { 'aria-label': tr('Colour for {code}', { code: t.code }) })]);
 				})));
 			}
 			return el('tr', {}, [el('td', {}, input('text', p.name, function (v) { p.name = v; }, { 'aria-label': tr('Name') })), el('td', {}, calCell),

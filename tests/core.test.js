@@ -76,6 +76,9 @@ ok('colours', () => {
 	// every palette colour is its own name in the Calendar app, and all are light enough for dark text
 	const names = C.PASTELS.map(p => C.nearestColorName(p[1])); assert.equal(new Set(names).size, 16, names.join()); C.PASTELS.forEach(p => assert.equal(C.textColorFor(p[1]), '#1B1F24', p[0]));
 	assert.equal(C.nearestColorName('#F7EFA6'), C.nearestColorName('#DDEFA9'), 'the two old tones that looked alike in the calendar');
+	// only colours the Calendar app can show: any colour snaps to a named one, named ones stay as they are
+	assert.equal(C.snapColor('#F7EFA6'), C.snapColor('#DDEFA9')); assert.equal(C.snapColor('#ff0101'), '#FF0000'); C.PASTELS.forEach(p => assert.equal(C.snapColor(p[1]), p[1]));
+	const named = C.namedColors(); assert.ok(named.length > 100); assert.equal(new Set(named.map(x => x.hex)).size, named.length, 'no colour twice'); named.forEach(x => assert.equal(C.snapColor(x.hex), x.hex));
 });
 ok('timed vacation', () => {
 	const c2 = Object.assign({}, cfg, { vacations: [{ id: 'v2', practitionerId: 'p1', from: '2027-04-12', to: '2027-04-13', allDay: false, fromMin: 12 * 60, toMin: 10 * 60 }] });

@@ -304,5 +304,10 @@ const count = (f) => slotsIn().filter(f).length;
 	await click('Appointment types'); fire(all(n => n.tagName === 'button' && /Choose colour/.test(n.textContent))[0], 'click'); await flush();
 	assert.equal(all(n => /vp-swatch( |$)/.test(n.className)).length, 16, 'palette shown'); fire(all(n => /vp-swatch( |$)/.test(n.className))[0], 'click'); await flush(); await click('Save'); noError();
 	assert.equal(JSON.parse(stored.payload).types[0].color, '#FFB6C1');
+	// only colours the Calendar app can show: no free colour picker, more named colours on request
+	fire(all(n => n.tagName === 'button' && /Choose colour/.test(n.textContent))[0], 'click'); await flush();
+	assert.equal(inputsOf('color').length, 0, 'no free colour picker'); await click('More colours'); const small = all(n => /vp-swatch-small/.test(n.className)); assert.ok(small.length > 80, 'named colours offered');
+	const gold = small.find(n => n.attrs.title === 'gold'); fire(gold, 'click'); await flush(); await click('Save'); noError(); assert.equal(JSON.parse(stored.payload).types[0].color, '#FFD700');
+	await click('Practitioners'); fire(all(n => n.tagName === 'button' && /^Own colours/.test(n.textContent))[0], 'click'); await flush(); assert.equal(inputsOf('color').length, 0);
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message); process.exit(1); });

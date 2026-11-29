@@ -267,6 +267,15 @@
 		CSS3.forEach(function (n) { var d = Math.pow(c[0] - n.rgb[0], 2) + Math.pow(c[1] - n.rgb[1], 2) + Math.pow(c[2] - n.rgb[2], 2); if (d < bd) { bd = d; best = n.name; } });
 		return best;
 	}
+	function rgbToHex(c) { return '#' + c.map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').toUpperCase(); }
+	/** Every colour the Calendar app can show for a single entry: [{ name, hex }]. */
+	function namedColors() { return CSS3.map(function (n) { return { name: n.name, hex: rgbToHex(n.rgb) }; }); }
+	/** The colour as the Calendar app will show it: the hex value of the nearest colour name. */
+	function snapColor(hex) {
+		var name = nearestColorName(hex);
+		for (var i = 0; i < CSS3.length; i++) { if (CSS3[i].name === name) { return rgbToHex(CSS3[i].rgb); } }
+		return '#ADD8E6';
+	}
 	/** Dark or light text for a background colour. */
 	function textColorFor(hex) {
 		if (!isHex(hex)) { return '#1B1F24'; }
@@ -459,6 +468,6 @@
 
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
-		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
+		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, namedColors: namedColors, snapColor: snapColor, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
 		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp };
 })(typeof window !== 'undefined' ? window : globalThis);
