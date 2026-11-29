@@ -319,6 +319,9 @@ OC.L10N.register(
  "System colour": "Systemfarbe",
  "Colour for {code}": "Farbe für {code}",
  "Own colour for {code}": "Eigene Farbe für {code}",
- "Own colours take precedence over the colours of the appointment types. Slots that exist keep their colour until they are rolled out again or applied to the future.": "Eigene Farben haben Vorrang vor den Farben der Terminarten. Vorhandene Termine behalten ihre Farbe, bis sie neu ausgerollt oder für die Zukunft übernommen werden."
+ "Own colours take precedence over the colours of the appointment types. Slots that exist keep their colour until they are rolled out again or applied to the future.": "Eigene Farben haben Vorrang vor den Farben der Terminarten. Vorhandene Termine behalten ihre Farbe, bis sie neu ausgerollt oder für die Zukunft übernommen werden.",
+ "Show alongside:": "Daneben anzeigen:",
+ "no pattern yet": "noch kein Muster",
+ "Each day shows one column per practitioner. Draw, move and change blocks in the column of the practitioner they belong to. The table and the roll out below refer to {name}; saving stores all patterns.": "Jeder Tag zeigt eine Spalte je Behandler. Blöcke ziehen, verschieben und ändern Sie in der Spalte des Behandlers, zu dem sie gehören. Die Tabelle und das Ausrollen darunter beziehen sich auf {name}; Speichern sichert alle Muster."
 },
 "nplurals=2; plural=(n != 1);");

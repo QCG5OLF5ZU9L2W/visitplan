@@ -12,7 +12,7 @@ see or change a calendar.
 
 ## Status
 
-Version 0.5.2 is a test version. The planning logic and the complete flow of the interface
+Version 0.5.3 is a test version. The planning logic and the complete flow of the interface
 are covered by automated tests against an in-memory calendar. In a real Nextcloud the app has
 only been tried briefly so far. Please report what you find in the
 [issue tracker](https://github.com/QCG5OLF5ZU9L2W/visitplan/issues).
@@ -21,6 +21,7 @@ only been tried briefly so far. Please report what you find in the
 
 - **Weekly patterns** per practitioner: draw blocks with the mouse, move them, change their length
 - **Alternating weeks**: a pattern can run over a cycle of up to four different weeks
+- **Practitioners side by side**: show several practitioners in the planning view and plan them in parallel
 - **Calendar week view**: see the real slots of any week in the planning grid and edit them there
 - **Apply changes to the future**: after changing the pattern, replace the free future slots in one step
 - **Reduced staffing**: drop every n-th slot for a period when support staff is short

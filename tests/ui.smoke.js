@@ -276,6 +276,30 @@ const count = (f) => slotsIn().filter(f).length;
 	const dayOwn = all(n => n.attrs['data-date'] === '2027-07-13')[0]; fire2(dayOwn, 'pointerdown', { target: dayOwn, clientY: yr(540), button: 0 }); fire2(dayOwn, 'pointerup', { target: dayOwn, clientY: yr(570) }); await flush(); noError();
 	assert.equal(objOf(hrefAt('2027-07-13', 540)).colorHex, '#DDA0DD', 'new slot carries the practitioner colour'); assert.ok(/COLOR:plum\r\n/.test(events[hrefAt('2027-07-13', 540)].ics));
 	await click('Pattern');
+	// two practitioners side by side
+	await click('Practitioners'); await click('Add practitioner'); await setVal(all(n => n.tagName === 'input' && n.attrs['aria-label'] === 'Name')[1], 'Dr. Zwei'); await click('Save'); noError();
+	const p1id = JSON.parse(stored.payload).practitioners[0].id, p2id = JSON.parse(stored.payload).practitioners[1].id;
+	await click('Weekly pattern'); let prSel = all(n => n.tagName === 'select')[0]; prSel.value = p2id; fire(prSel, 'change'); await flush();
+	await click('New pattern'); await click('Add block'); await click('Save pattern'); noError();
+	prSel = all(n => n.tagName === 'select')[0]; prSel.value = p1id; fire(prSel, 'change'); await flush();
+	assert.equal(all(n => n.attrs['data-day'] === '1').length, 1, 'one column per day while one practitioner is shown');
+	await setVal(all(n => n.attrs['data-also'] === p2id)[0], true);
+	assert.equal(all(n => n.attrs['data-day'] === '1').length, 2, 'two columns per day'); assert.equal(all(n => /vp-subhead/.test(n.className)).length, 14); assert.ok(rootEl.textContent.includes('Each day shows one column per practitioner'));
+	assert.equal(all(n => n.attrs['data-pract'] === p2id && n.attrs['data-day'] === '1')[0].children.filter(c => /vp-block-move/.test(c.className || '')).length, 1, 'the block of the second practitioner is in her column');
+	const tue2 = all(n => n.attrs['data-pract'] === p2id && n.attrs['data-day'] === '2')[0]; fire2(tue2, 'pointerdown', { target: tue2, clientY: y(9 * 60), button: 0 }); fire2(tue2, 'pointerup', { target: tue2, clientY: y(10 * 60) }); await flush();
+	await click('Save pattern'); noError();
+	const pats = JSON.parse(stored.payload).patterns; assert.equal(pats.find(x => x.practitionerId === p2id).blocks.length, 2, 'drawn into the pattern of the second practitioner'); assert.equal(pats.find(x => x.practitionerId === p1id).blocks.length, 8);
+	// click the block of the second practitioner: the selection bar names her
+	const b2 = all(n => n.attrs['data-pract'] === p2id && n.attrs['data-day'] === '2')[0].children.find(c => /vp-block-move/.test(c.className || '')); fire2(b2, 'pointerdown', { target: b2, clientX: 150, clientY: 300, button: 0 }); fire2(b2, 'pointerup', {}); await flush();
+	assert.ok(/Selected block: Dienstag 09:00.*Dr\. Zwei/.test(rootEl.textContent), 'selection bar names the practitioner'); await click('Deselect');
+	// the real week shows both; a slot is added for the second practitioner into her own new calendar
+	await click('Calendar week'); await setVal(byId('vp-week-date'), '2027-06-21'); await flush();
+	assert.equal(all(n => n.attrs['data-date'] === '2027-06-24').length, 2, 'two columns in the real week'); assert.ok(rootEl.textContent.includes('77 slots in this week'));
+	const calsBefore = cals.length, thu2 = all(n => n.attrs['data-date'] === '2027-06-24' && n.attrs['data-pract'] === p2id)[0];
+	fire2(thu2, 'pointerdown', { target: thu2, clientY: yr(540), button: 0 }); fire2(thu2, 'pointerup', { target: thu2, clientY: yr(600) }); await flush(); noError();
+	assert.equal(count(e => e.kind === 'slot' && e.practId === p2id), 3, 'three slots for the second practitioner'); assert.equal(cals.length, calsBefore + 1); assert.ok(cals[cals.length - 1].displayname.includes('Dr. Zwei 2027'));
+	assert.ok(rootEl.textContent.includes('80 slots in this week')); assert.equal(all(n => n.attrs['data-pract'] === p2id && n.attrs['data-date'] === '2027-06-24')[0].children.filter(c => /vp-slot/.test(c.className || '')).length, 3);
+	await click('Pattern'); await setVal(all(n => n.attrs['data-also'] === p2id)[0], false);
 	// types tab renders with palette
 	await click('Appointment types'); fire(all(n => n.tagName === 'button' && /Choose colour/.test(n.textContent))[0], 'click'); await flush();
 	assert.equal(all(n => /vp-swatch( |$)/.test(n.className)).length, 16, 'palette shown'); fire(all(n => /vp-swatch( |$)/.test(n.className))[0], 'click'); await flush(); await click('Save'); noError();

@@ -140,3 +140,13 @@
 .vp-app .vp-daycol button.vp-slot-past { opacity: 0.55; }
 .vp-owncolors .vp-row { margin: 6px 0; }
 .vp-owncolor-name { min-width: 160px; }
+
+/* ---------- 0.5.3: several practitioners side by side ---------- */
+.vp-subs { display: flex; }
+.vp-sub { flex: 1 1 0; min-width: 0; }
+.vp-day-multi { min-width: 168px; }
+.vp-day-multi .vp-sub { min-width: 84px; }
+.vp-day-multi .vp-sub + .vp-sub { border-left: 1px dashed var(--color-border-dark, #c3cad1); }
+.vp-subhead { height: 22px; line-height: 22px; padding: 0 4px; font-size: 11.5px; font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--color-main-text, #1b1f24); background: var(--color-background-dark, #f1f3f5); border-bottom: 1px solid var(--color-border, #e3e6ea); }
+.vp-week-multi .vp-hours { margin-top: 54px; }
+.vp-week-multi .vp-block { padding-right: 20px; font-size: 11.5px; }

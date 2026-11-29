@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.3
+
+### Added
+- Several practitioners side by side in the planning view: every day splits into one column per practitioner, in the pattern and in the calendar week, and each column can be planned directly
+
 ## 0.5.2
 
 ### Added

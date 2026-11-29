@@ -625,7 +625,7 @@
 
 	// ---------- state ----------
 	var S = { cfg: null, rev: 0, uid: '', tab: 'plan', cals: [], msg: null, progress: '', colorRow: null, setYear: new Date().getFullYear(),
-		plan: { practId: '', patternId: '', from: '', to: '', replace: false, skipConflicts: true, drawType: '', week: 1, preview: null, selBlock: null, view: 'pattern', weekStart: '', weekRows: null, weekKey: '', weekLoading: null, futureFrom: '' }, log: null,
+		plan: { practId: '', patternId: '', from: '', to: '', replace: false, skipConflicts: true, drawType: '', week: 1, preview: null, selBlock: null, also: {}, view: 'pattern', weekStart: '', weekRows: null, weekKey: '', weekLoading: null, futureFrom: '' }, log: null,
 		red: { practIds: {}, weekdays: {}, from: '', to: '', every: 4, typeCode: '', check: null },
 		slots: { practId: '', from: today(), to: C.addDays(today(), 6), type: '', state: '', weekday: '', rows: null, bulkType: '' },
 		vac: { practId: '', from: '', to: '', label: '', allDay: true, fromTime: '12:00', toTime: '18:00', check: null }, modal: null };
@@ -853,13 +853,23 @@
 	function weekName(w) { return tr('Week {letter}', { letter: 'ABCD'.charAt(w - 1) }); }
 	function patternsOf(pid) { return S.cfg.patterns.filter(function (x) { return x.practitionerId === pid; }); }
 	var GRID = { lo: 6 * 60, hi: 21 * 60, px: 0.7, snap: 15 };
-	/** Week view. Drag on a day to draw a block with the chosen appointment type. */
-	function weekGrid(pattern) {
-		var P = S.plan, blocks = pattern.blocks.filter(function (b) { return (+b.week || 1) === P.week && b.start && b.end && C.toMin(b.end) > C.toMin(b.start); });
-		var lo = GRID.lo, hi = GRID.hi, px = GRID.px; blocks.forEach(function (b) { lo = Math.min(lo, Math.floor(C.toMin(b.start) / 60) * 60); hi = Math.max(hi, Math.ceil(C.toMin(b.end) / 60) * 60); });
-		var days = [], hours = [], cols = {};
-		/** Drag a block to move it (also to another day); drag its lower edge to change its length. */
-		function attachMove(blk, b, timeEl) {
+	/** Practitioners shown next to the one being edited. */
+	function alsoPracts() { var P = S.plan; return S.cfg.practitioners.filter(function (p) { return p.id !== P.practId && P.also[p.id]; }); }
+	/** The pattern being edited plus the first pattern of every practitioner shown alongside: [{ p, pat }]. */
+	function planEntries(pat) {
+		return [{ p: pract(pat.practitionerId), pat: pat }].concat(alsoPracts().map(function (p) { return { p: p, pat: patternsOf(p.id)[0] }; }).filter(function (e) { return e.pat; }));
+	}
+	/**
+	 * Week view of one or several patterns. With several, every day splits into one column per practitioner,
+	 * so that they can be planned side by side. Drag on a column to draw a block with the chosen appointment type.
+	 */
+	function weekGrid(entries) {
+		var P = S.plan, lo = GRID.lo, hi = GRID.hi, px = GRID.px, multi = entries.length > 1, days = [], hours = [], cols = {};
+		function weekOf(pat) { return ((P.week - 1) % C.cycleLength(pat)) + 1; }
+		function blocksOf(pat) { var w = weekOf(pat); return pat.blocks.filter(function (b) { return (+b.week || 1) === w && b.start && b.end && C.toMin(b.end) > C.toMin(b.start); }); }
+		entries.forEach(function (e) { blocksOf(e.pat).forEach(function (b) { lo = Math.min(lo, Math.floor(C.toMin(b.start) / 60) * 60); hi = Math.max(hi, Math.ceil(C.toMin(b.end) / 60) * 60); }); });
+		/** Drag a block to move it (also to another day of the same practitioner); drag its lower edge to change its length. */
+		function attachMove(blk, b, timeEl, mine) {
 			var mv = null;
 			blk.addEventListener('pointerdown', function (e) {
 				var cls = String((e.target && e.target.className) || '');
@@ -874,11 +884,11 @@
 				var dm = Math.round((e.clientY - mv.y) / px / GRID.snap) * GRID.snap, len = mv.e - mv.s;
 				if (mv.resize) { mv.ne = Math.max(mv.s + GRID.snap, Math.min(hi, mv.e + dm)); } else {
 					mv.ns = Math.max(lo, Math.min(hi - len, mv.s + dm)); mv.ne = mv.ns + len;
-					for (var d = 1; d <= 7; d++) { var r = cols[d].getBoundingClientRect(); if (e.clientX >= r.left && e.clientX < r.right) { if (d !== mv.nd) { mv.nd = d; cols[d].appendChild(blk); } break; } }
+					for (var d = 1; d <= 7; d++) { var r = mine[d].getBoundingClientRect(); if (e.clientX >= r.left && e.clientX < r.right) { if (d !== mv.nd) { mv.nd = d; mine[d].appendChild(blk); } break; } }
 				}
 				mv.moved = mv.moved || mv.ns !== mv.s || mv.ne !== mv.e || mv.nd !== mv.day;
 				blk.style.top = ((mv.ns - lo) * px) + 'px'; blk.style.height = ((mv.ne - mv.ns) * px - 2) + 'px';
-				timeEl.textContent = C.fromMin(mv.ns) + '\u2013' + C.fromMin(mv.ne);
+				timeEl.textContent = C.fromMin(mv.ns) + '–' + C.fromMin(mv.ne);
 			});
 			blk.addEventListener('pointerup', function () {
 				var m = mv; mv = null; if (!m) { return; }
@@ -888,8 +898,8 @@
 			blk.addEventListener('pointercancel', function () { if (mv) { mv = null; render(); } });
 		}
 		for (var h = lo; h <= hi; h += 120) { hours.push(el('span', { style: 'top:' + ((h - lo) * px - 8) + 'px' }, C.fromMin(h))); }
-		function dayCol(d) {
-			var col = el('div', { class: 'vp-daycol', style: 'height:' + ((hi - lo) * px) + 'px', 'data-day': String(d) }), drag = null;
+		function dayCol(entry, d, mine) {
+			var pattern = entry.pat, col = el('div', { class: 'vp-daycol', style: 'height:' + ((hi - lo) * px) + 'px', 'data-day': String(d), 'data-pract': entry.p.id }), drag = null;
 			function minAt(e) { var r = col.getBoundingClientRect(), m = lo + (e.clientY - r.top) / px; m = Math.round(m / GRID.snap) * GRID.snap; return Math.max(lo, Math.min(hi, m)); }
 			function paint() { var a = Math.min(drag.a, drag.b), b = Math.max(drag.a, drag.b); drag.ghost.style.cssText = 'top:' + ((a - lo) * px) + 'px;height:' + Math.max(2, (b - a) * px) + 'px'; drag.ghost.textContent = C.fromMin(a) + '–' + C.fromMin(b); }
 			function stop() { if (drag && drag.ghost.parentNode) { drag.ghost.parentNode.removeChild(drag.ghost); } drag = null; }
@@ -906,22 +916,28 @@
 				if (!drag) { return; } drag.b = minAt(e);
 				var a = Math.min(drag.a, drag.b), b = Math.max(drag.a, drag.b); stop();
 				if (b - a < GRID.snap) { return; }
-				pattern.blocks.push({ id: rnd(4), weekday: d, start: C.fromMin(a), end: C.fromMin(b), typeId: P.drawType, week: P.week }); P.preview = null; render();
+				pattern.blocks.push({ id: rnd(4), weekday: d, start: C.fromMin(a), end: C.fromMin(b), typeId: P.drawType, week: weekOf(pattern) }); P.preview = null; render();
 			});
-			blocks.filter(function (b) { return +b.weekday === d; }).forEach(function (b) {
-				var t = C.byId(S.cfg.types, b.typeId), n = t && t.duration > 0 ? Math.floor((C.toMin(b.end) - C.toMin(b.start)) / t.duration) : 0, hex = t && C.isHex(typeColor(t, pattern.practitionerId)) ? typeColor(t, pattern.practitionerId) : '#D9DEE4';
-				var timeEl = el('span', { class: 'vp-block-time' }, b.start + '\u2013' + b.end);
+			blocksOf(pattern).filter(function (b) { return +b.weekday === d; }).forEach(function (b) {
+				var t = C.byId(S.cfg.types, b.typeId), n = t && t.duration > 0 ? Math.floor((C.toMin(b.end) - C.toMin(b.start)) / t.duration) : 0, hex = t && C.isHex(typeColor(t, entry.p.id)) ? typeColor(t, entry.p.id) : '#D9DEE4';
+				var timeEl = el('span', { class: 'vp-block-time' }, b.start + '–' + b.end);
 				var blk = el('div', { class: 'vp-block vp-block-move' + (P.selBlock && P.selBlock === b.id ? ' vp-block-sel' : ''), style: 'top:' + ((C.toMin(b.start) - lo) * px) + 'px;height:' + ((C.toMin(b.end) - C.toMin(b.start)) * px - 2) + 'px;background:' + hex + ';color:' + C.textColorFor(hex) },
-					[el('strong', {}, t ? t.code : '?'), ' \u00B7 ' + n, el('br'), timeEl,
-						el('button', { type: 'button', class: 'vp-block-x', 'aria-label': tr('Remove block {day} {from}', { day: weekdayName(d), from: b.start }), onclick: function () { pattern.blocks = pattern.blocks.filter(function (x) { return x !== b; }); P.preview = null; render(); } }, '\u00D7'),
+					[el('strong', {}, t ? t.code : '?'), ' · ' + n, el('br'), timeEl,
+						el('button', { type: 'button', class: 'vp-block-x', 'aria-label': tr('Remove block {day} {from}', { day: weekdayName(d), from: b.start }), onclick: function () { pattern.blocks = pattern.blocks.filter(function (x) { return x !== b; }); P.preview = null; render(); } }, '×'),
 						el('div', { class: 'vp-block-resize', 'aria-hidden': 'true' })]);
-				attachMove(blk, b, timeEl); col.appendChild(blk);
+				attachMove(blk, b, timeEl, mine); col.appendChild(blk);
 			});
-			cols[d] = col;
+			mine[d] = col;
 			return col;
 		}
-		for (var d = 1; d <= 7; d++) { days.push(el('div', { class: 'vp-day' }, [el('div', { class: 'vp-dayhead' }, weekdayName(d, 'short')), dayCol(d)])); }
-		return el('div', { class: 'vp-week' }, [el('div', { class: 'vp-hours', style: 'height:' + ((hi - lo) * px) + 'px' }, hours), days]);
+		entries.forEach(function (e) { cols[e.p.id] = {}; });
+		for (var d = 1; d <= 7; d++) {
+			(function (d) {
+				var subs = entries.map(function (e) { return el('div', { class: 'vp-sub' }, [multi ? el('div', { class: 'vp-subhead', title: e.p.name + ' – ' + e.pat.name }, e.p.name) : null, dayCol(e, d, cols[e.p.id])]); });
+				days.push(el('div', { class: 'vp-day' + (multi ? ' vp-day-multi' : '') }, [el('div', { class: 'vp-dayhead' }, weekdayName(d, 'short')), el('div', { class: 'vp-subs' }, subs)]));
+			})(d);
+		}
+		return el('div', { class: 'vp-week' + (multi ? ' vp-week-multi' : '') }, [el('div', { class: 'vp-hours', style: 'height:' + ((hi - lo) * px) + 'px' }, hours), days]);
 	}
 	function tabPlan() {
 		var P = S.plan, ps = S.cfg.practitioners;
@@ -934,6 +950,12 @@
 			field(tr('Practitioner'), select(ps.map(function (x) { return [x.id, x.name]; }), P.practId, function (v) { P.practId = v; P.patternId = ''; P.preview = null; render(); })),
 			pats.length ? field(tr('Weekly pattern'), select(pats.map(function (x) { return [x.id, x.name]; }), P.patternId, function (v) { P.patternId = v; P.week = 1; P.preview = null; render(); })) : null,
 			button(tr('New pattern'), function () { var n = { id: rnd(4), practitionerId: P.practId, name: tr('Standard week'), blocks: [], autoWeeks: 0, cycle: 1 }; S.cfg.patterns.push(n); P.patternId = n.id; P.preview = null; render(); })]));
+		if (ps.length > 1) {
+			kids.push(el('div', { class: 'vp-row vp-row-mid' }, [el('span', { class: 'vp-label' }, tr('Show alongside:')),
+				ps.filter(function (x) { return x.id !== P.practId; }).map(function (x) {
+					return el('label', { class: 'vp-check' }, [input('checkbox', !!P.also[x.id], function (v) { P.also[x.id] = v; P.weekRows = null; P.weekKey = ''; render(); }, { 'data-also': x.id }), x.name + (patternsOf(x.id).length ? '' : ' (' + tr('no pattern yet') + ')')]);
+				})]));
+		}
 		if (!pat) { kids.push(el('p', { class: 'vp-hint' }, tr('No weekly pattern yet. Create one to start planning.'))); return el('div', { class: 'vp-card' }, kids); }
 		var typeOpts = S.cfg.types.map(function (t) { return [t.id, t.code + ' – ' + t.name + ' (' + t.duration + ' min)']; });
 		var dayOpts = [1, 2, 3, 4, 5, 6, 7].map(function (d) { return [String(d), weekdayName(d)]; });
@@ -973,15 +995,17 @@
 		kids.push(el('div', { class: 'vp-row vp-row-mid' }, [el('span', { class: 'vp-label' }, tr('Draw with:')),
 			S.cfg.types.map(function (t) { return el('button', { type: 'button', class: 'vp-typepick' + (P.drawType === t.id ? ' vp-typepick-sel' : ''), 'aria-pressed': String(P.drawType === t.id), onclick: function () { P.drawType = t.id; render(); } }, [badge(t.code, typeColor(t, P.practId)), ' ' + t.name]); })]));
 		kids.push(el('p', { class: 'vp-hint' }, tr('Drag on a day to draw a block. Drag a block to move it, also to another day, or drag its lower edge to change its length. Times snap to 15 minutes. You can also enter blocks in the table below.')));
-		var selB = C.byId(inWeek(P.week), P.selBlock);
+		var shown = planEntries(pat), selB = null, selOwner = null;
+		shown.forEach(function (e) { var b = C.byId(e.pat.blocks, P.selBlock); if (b) { selB = b; selOwner = e; } });
 		if (selB) {
-			kids.push(el('div', { class: 'vp-row vp-row-mid vp-selbar' }, [el('span', { class: 'vp-label' }, tr('Selected block: {day} {from}\u2013{to}', { day: weekdayName(+selB.weekday), from: selB.start, to: selB.end })),
+			kids.push(el('div', { class: 'vp-row vp-row-mid vp-selbar' }, [el('span', { class: 'vp-label' }, tr('Selected block: {day} {from}\u2013{to}', { day: weekdayName(+selB.weekday), from: selB.start, to: selB.end }) + (shown.length > 1 ? ' \u00B7 ' + selOwner.p.name : '')),
 				field(tr('Appointment type'), select(typeOpts, selB.typeId, function (v) { selB.typeId = v; P.preview = null; render(); }, { id: 'vp-seltype' })),
-				button(tr('Remove'), function () { pat.blocks = pat.blocks.filter(function (x) { return x !== selB; }); P.selBlock = null; P.preview = null; render(); }),
+				button(tr('Remove'), function () { selOwner.pat.blocks = selOwner.pat.blocks.filter(function (x) { return x !== selB; }); P.selBlock = null; P.preview = null; render(); }),
 				button(tr('Deselect'), function () { P.selBlock = null; render(); }),
 				el('span', { class: 'vp-hint' }, tr('To change slots that are already rolled out, use "Apply changes to the future" below.'))]));
 		} else { kids.push(el('p', { class: 'vp-hint' }, tr('Click a block to change its appointment type.'))); }
-		kids.push(weekGrid(pat));
+		if (shown.length > 1) { kids.push(el('p', { class: 'vp-hint' }, tr('Each day shows one column per practitioner. Draw, move and change blocks in the column of the practitioner they belong to. The table and the roll out below refer to {name}; saving stores all patterns.', { name: shown[0].p.name }))); }
+		kids.push(weekGrid(shown));
 		var rows = inWeek(P.week).map(function (b) {
 			return el('tr', {}, [
 				el('td', {}, select(dayOpts, String(b.weekday), function (v) { b.weekday = +v; P.preview = null; render(); }, { 'aria-label': tr('Weekday') })),
@@ -1144,15 +1168,19 @@
 	}
 
 	// ---------- calendar week inside the weekly pattern tab ----------
+	function weekPracts() { return [pract(S.plan.practId)].concat(alsoPracts()).filter(Boolean); }
+	function weekKeyOf(ws) { return weekPracts().map(function (p) { return p.id; }).join(',') + '|' + ws; }
 	function reloadWeek() { S.plan.weekRows = null; S.plan.weekKey = ''; render(); return Promise.resolve(); }
-	function loadWeek(p, ws) {
-		var P = S.plan, key = p.id + '|' + ws; P.weekLoading = key;
-		return loadEvents(p, ws, C.addDays(ws, 6), false).then(function (ev) { P.weekRows = mySlots(ev, p); P.weekKey = key; P.weekLoading = null; render(); },
-			function (e) { P.weekRows = []; P.weekKey = key; P.weekLoading = null; render(); throw e; });
+	/** Read the slots of one week for every practitioner shown: { practitionerId: rows }. */
+	function loadWeek(ws) {
+		var P = S.plan, key = weekKeyOf(ws), out = {}, chain = Promise.resolve(); P.weekLoading = key;
+		weekPracts().forEach(function (p) { chain = chain.then(function () { return loadEvents(p, ws, C.addDays(ws, 6), false).then(function (ev) { out[p.id] = mySlots(ev, p); }); }); });
+		return chain.then(function () { P.weekRows = out; P.weekKey = key; P.weekLoading = null; render(); },
+			function (e) { weekPracts().forEach(function (p) { out[p.id] = out[p.id] || []; }); P.weekRows = out; P.weekKey = key; P.weekLoading = null; render(); throw e; });
 	}
 	/** Add slots of the chosen type on one day of the real week, in the time span that was dragged. */
 	function addWeekSlots(p, date, a, b) {
-		var P = S.plan, t = C.byId(S.cfg.types, P.drawType), rows = P.weekRows || [];
+		var P = S.plan, t = C.byId(S.cfg.types, P.drawType), rows = (P.weekRows || {})[p.id] || [];
 		if (!t) { note(tr('Add an appointment type first.'), 'error'); return; }
 		if (C.zonedToUtc(date, a, tz()).getTime() <= nowMs()) { note(tr('Slots can only be added in the future.'), 'error'); return; }
 		var cand = C.regroup([{ date: date, startMin: a, endMin: b }], +t.duration).filter(function (s) { return !rows.some(function (e) { return overlaps(s, e); }); });
@@ -1162,16 +1190,18 @@
 			return runJobs(cand.map(function (s) { return createJob(p, cals, { d: s.date, s: s.startMin, e: s.endMin, c: t.code, h: typeColor(t, p.id), f: t.paid ? 1 : 0 }, batch); }), tr('Writing calendar entries'));
 		}).then(function () { return logAdd('addSlots', { n: cand.length, name: p.name, date: fmtDate(date) }, { practId: p.id, from: date, to: date, batch: batch }); }).then(reloadWeek));
 	}
-	/** The real slots of one calendar week. Click a slot to edit it; drag on a free area to add slots. */
-	function realGrid(p, ws, rows) {
-		var lo = 7 * 60, hi = 19 * 60, px = 1.4, days = [], hours = [];
-		rows.forEach(function (r) { lo = Math.min(lo, Math.floor(r.startMin / 60) * 60); hi = Math.max(hi, Math.ceil(r.endMin / 60) * 60); });
-		var blocked = C.blockedDays(S.cfg, p.id, ws, C.addDays(ws, 6));
+	/**
+	 * The real slots of one calendar week, one column per practitioner within each day when several are shown.
+	 * Click a slot to edit it; drag on a free area to add slots. entries: [{ p, rows }].
+	 */
+	function realGrid(entries, ws) {
+		var lo = 7 * 60, hi = 19 * 60, px = 1.4, days = [], hours = [], multi = entries.length > 1;
+		entries.forEach(function (en) { en.rows.forEach(function (r) { lo = Math.min(lo, Math.floor(r.startMin / 60) * 60); hi = Math.max(hi, Math.ceil(r.endMin / 60) * 60); }); en.blocked = C.blockedDays(S.cfg, en.p.id, ws, C.addDays(ws, 6)); });
 		for (var h = lo; h <= hi; h += 60) { hours.push(el('span', { style: 'top:' + ((h - lo) * px - 8) + 'px' }, C.fromMin(h))); }
-		function dayCol(d) {
-			var date = C.addDays(ws, d - 1), col = el('div', { class: 'vp-daycol vp-daycol-real' + (blocked[date] ? ' vp-daycol-off' : ''), style: 'height:' + ((hi - lo) * px) + 'px', 'data-date': date }), drag = null;
+		function dayCol(en, d) {
+			var p = en.p, date = C.addDays(ws, d - 1), col = el('div', { class: 'vp-daycol vp-daycol-real' + (en.blocked[date] ? ' vp-daycol-off' : ''), style: 'height:' + ((hi - lo) * px) + 'px', 'data-date': date, 'data-pract': p.id }), drag = null;
 			function minAt(e) { var r = col.getBoundingClientRect(), m = lo + (e.clientY - r.top) / px; m = Math.round(m / GRID.snap) * GRID.snap; return Math.max(lo, Math.min(hi, m)); }
-			function paint() { var a = Math.min(drag.a, drag.b), b = Math.max(drag.a, drag.b); drag.ghost.style.cssText = 'top:' + ((a - lo) * px) + 'px;height:' + Math.max(2, (b - a) * px) + 'px'; drag.ghost.textContent = C.fromMin(a) + '\u2013' + C.fromMin(b); }
+			function paint() { var a = Math.min(drag.a, drag.b), b = Math.max(drag.a, drag.b); drag.ghost.style.cssText = 'top:' + ((a - lo) * px) + 'px;height:' + Math.max(2, (b - a) * px) + 'px'; drag.ghost.textContent = C.fromMin(a) + '–' + C.fromMin(b); }
 			function stop() { if (drag && drag.ghost.parentNode) { drag.ghost.parentNode.removeChild(drag.ghost); } drag = null; }
 			col.addEventListener('pointerdown', function (e) {
 				if (e.button || e.target !== col) { return; }
@@ -1186,41 +1216,50 @@
 				var a = Math.min(drag.a, drag.b), b = Math.max(drag.a, drag.b); stop();
 				if (b - a >= GRID.snap) { addWeekSlots(p, date, a, b); }
 			});
-			rows.filter(function (r) { return r.date === date; }).forEach(function (r) {
+			en.rows.filter(function (r) { return r.date === date; }).forEach(function (r) {
 				var t = typeByCode(r.typeCode), hex = C.isHex(r.colorHex) ? r.colorHex : (t && C.isHex(t.color) ? t.color : '#D9DEE4'), name = C.fullName(r);
 				var label = C.fromMin(r.startMin) + ' ' + r.typeCode + (r.state !== 'free' && name ? ': ' + name : '');
-				col.appendChild(el('button', { type: 'button', class: 'vp-slot vp-slot-' + r.state + (removable(r) ? '' : ' vp-slot-past'), title: label + ' \u00B7 ' + stateLabel(r.state),
-					'aria-label': fmtDate(r.date) + ' ' + label + ', ' + stateLabel(r.state), style: 'top:' + ((r.startMin - lo) * px) + 'px;height:' + Math.max(8, (r.endMin - r.startMin) * px - 1) + 'px;background:' + hex + ';color:' + C.textColorFor(hex),
+				col.appendChild(el('button', { type: 'button', class: 'vp-slot vp-slot-' + r.state + (removable(r) ? '' : ' vp-slot-past'), title: label + ' · ' + stateLabel(r.state) + (multi ? ' · ' + p.name : ''),
+					'aria-label': fmtDate(r.date) + ' ' + label + ', ' + stateLabel(r.state) + (multi ? ', ' + p.name : ''), style: 'top:' + ((r.startMin - lo) * px) + 'px;height:' + Math.max(8, (r.endMin - r.startMin) * px - 1) + 'px;background:' + hex + ';color:' + C.textColorFor(hex),
 					onclick: function () { openBooking(r, true, reloadWeek); } }, label));
 			});
 			return col;
 		}
 		for (var d = 1; d <= 7; d++) {
-			var date = C.addDays(ws, d - 1), off = blocked[date], pd = C.parseYmd(date);
-			days.push(el('div', { class: 'vp-day' }, [el('div', { class: 'vp-dayhead', title: off ? (off.kind === 'holiday' ? tr(off.label) : (off.label || tr('Closed'))) : null },
-				weekdayName(d, 'short') + ' ' + pd.d + '.' + pd.m + '.' + (off ? ' \u2013 ' + (off.kind === 'holiday' ? tr(off.label) : off.kind === 'vacation' ? tr('Vacation') : tr('Closed')) : '')), dayCol(d)]));
+			(function (d) {
+				var date = C.addDays(ws, d - 1), pd = C.parseYmd(date), off = entries[0].blocked[date];
+				// a holiday or closed day holds for everyone; a vacation is shown in the column of the practitioner it belongs to
+				var all = off && off.kind !== 'vacation' ? (off.kind === 'holiday' ? tr(off.label) : (off.label || tr('Closed'))) : '';
+				var subs = entries.map(function (en) {
+					var mine = en.blocked[date], vac = mine && mine.kind === 'vacation';
+					return el('div', { class: 'vp-sub' }, [multi ? el('div', { class: 'vp-subhead', title: en.p.name }, en.p.name + (vac ? ' – ' + tr('Vacation') : '')) : null, dayCol(en, d)]);
+				});
+				var single = !multi && entries[0].blocked[date] && entries[0].blocked[date].kind === 'vacation' ? tr('Vacation') : '';
+				days.push(el('div', { class: 'vp-day' + (multi ? ' vp-day-multi' : '') }, [el('div', { class: 'vp-dayhead', title: all || single || null }, weekdayName(d, 'short') + ' ' + pd.d + '.' + pd.m + '.' + (all || single ? ' – ' + (all || single) : '')), el('div', { class: 'vp-subs' }, subs)]));
+			})(d);
 		}
-		return el('div', { class: 'vp-week vp-week-real' }, [el('div', { class: 'vp-hours', style: 'height:' + ((hi - lo) * px) + 'px' }, hours), days]);
+		return el('div', { class: 'vp-week vp-week-real' + (multi ? ' vp-week-multi' : '') }, [el('div', { class: 'vp-hours', style: 'height:' + ((hi - lo) * px) + 'px' }, hours), days]);
 	}
 	function weekViewKids(pat, cyc) {
-		var P = S.plan, p = pract(pat.practitionerId); if (!C.isDate(P.weekStart)) { P.weekStart = C.mondayOf(today()); }
-		var ws = P.weekStart, key = p.id + '|' + ws;
+		var P = S.plan; if (!C.isDate(P.weekStart)) { P.weekStart = C.mondayOf(today()); }
+		var ws = P.weekStart, key = weekKeyOf(ws);
 		function go(v) { P.weekStart = C.mondayOf(v); P.weekRows = null; P.weekKey = ''; render(); }
 		var kids = [el('div', { class: 'vp-row vp-row-mid' }, [
-			button('\u2039', function () { go(C.addDays(ws, -7)); }, '', { 'aria-label': tr('Previous week'), id: 'vp-week-prev' }),
+			button('‹', function () { go(C.addDays(ws, -7)); }, '', { 'aria-label': tr('Previous week'), id: 'vp-week-prev' }),
 			field(tr('Week of'), input('date', ws, function (v) { if (C.isDate(v)) { go(v); } }, { id: 'vp-week-date' })),
-			button('\u203A', function () { go(C.addDays(ws, 7)); }, '', { 'aria-label': tr('Next week'), id: 'vp-week-next' }),
+			button('›', function () { go(C.addDays(ws, 7)); }, '', { 'aria-label': tr('Next week'), id: 'vp-week-next' }),
 			button(tr('This week'), function () { go(today()); }),
-			el('span', { class: 'vp-label' }, fmtDate(ws) + ' \u2013 ' + fmtDate(C.addDays(ws, 6)) + (cyc > 1 ? ' \u00B7 ' + weekName(C.cycleWeek(pat, ws)) : ''))])];
+			el('span', { class: 'vp-label' }, fmtDate(ws) + ' – ' + fmtDate(C.addDays(ws, 6)) + (cyc > 1 ? ' · ' + weekName(C.cycleWeek(pat, ws)) : ''))])];
 		kids.push(el('div', { class: 'vp-row vp-row-mid' }, [el('span', { class: 'vp-label' }, tr('Add with:')),
 			S.cfg.types.map(function (t) { return el('button', { type: 'button', class: 'vp-typepick' + (P.drawType === t.id ? ' vp-typepick-sel' : ''), 'aria-pressed': String(P.drawType === t.id), onclick: function () { P.drawType = t.id; render(); } }, [badge(t.code, typeColor(t, P.practId)), ' ' + t.name]); })]));
 		if (P.weekKey !== key || !P.weekRows) {
-			if (P.weekLoading !== key) { guard(loadWeek(p, ws)); }
-			kids.push(el('p', { class: 'vp-hint' }, tr('Loading \u2026'))); return kids;
+			if (P.weekLoading !== key) { guard(loadWeek(ws)); }
+			kids.push(el('p', { class: 'vp-hint' }, tr('Loading …'))); return kids;
 		}
-		var rows = P.weekRows, booked = rows.filter(function (r) { return r.state !== 'free'; }).length;
-		kids.push(el('p', { class: 'vp-hint' }, tr('{n} slots in this week, {b} of them booked. Click a slot to edit or book it. Drag on a free area to add slots of the chosen type. Past slots cannot be removed.', { n: rows.length, b: booked })));
-		kids.push(realGrid(p, ws, rows));
+		var entries = weekPracts().map(function (p) { return { p: p, rows: P.weekRows[p.id] || [] }; }), n = 0, booked = 0;
+		entries.forEach(function (en) { n += en.rows.length; booked += en.rows.filter(function (r) { return r.state !== 'free'; }).length; });
+		kids.push(el('p', { class: 'vp-hint' }, tr('{n} slots in this week, {b} of them booked. Click a slot to edit or book it. Drag on a free area to add slots of the chosen type. Past slots cannot be removed.', { n: n, b: booked })));
+		kids.push(realGrid(entries, ws));
 		return kids;
 	}
 

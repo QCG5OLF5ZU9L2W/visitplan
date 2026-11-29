@@ -12,7 +12,7 @@ Nextcloud, wer einen Kalender sehen oder ändern darf.
 
 ## Stand
 
-Version 0.5.2 ist eine Testversion. Die Planungslogik und der komplette Ablauf der Oberfläche
+Version 0.5.3 ist eine Testversion. Die Planungslogik und der komplette Ablauf der Oberfläche
 sind durch automatische Tests gegen einen Kalender im Speicher abgedeckt. In einer echten
 Nextcloud wurde die App bisher nur kurz ausprobiert. Bitte melden Sie Auffälligkeiten in der
 [Fehlerliste](https://github.com/QCG5OLF5ZU9L2W/visitplan/issues).
@@ -21,6 +21,7 @@ Nextcloud wurde die App bisher nur kurz ausprobiert. Bitte melden Sie Auffällig
 
 - **Wochenmuster** je Behandler: Blöcke mit der Maus aufziehen, verschieben, in der Länge ziehen
 - **Wechselwochen**: Ein Muster kann über einen Zyklus von bis zu vier verschiedenen Wochen laufen
+- **Behandler nebeneinander**: mehrere Behandler in der Planungssicht anzeigen und parallel planen
 - **Kalenderwochen-Ansicht**: die echten Termine einer beliebigen Woche im Planungsfeld sehen und dort bearbeiten
 - **Änderungen für die Zukunft übernehmen**: nach einer Musteränderung die freien zukünftigen Termine in einem Schritt ersetzen
 - **Reduzierte Besetzung**: für einen Zeitraum jeden n-ten Termin entfallen lassen, wenn Unterstützungspersonal fehlt
