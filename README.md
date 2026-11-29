@@ -12,7 +12,7 @@ see or change a calendar.
 
 ## Status
 
-Version 0.5.11 is a test version. The planning logic and the complete flow of the interface
+Version 0.5.12 is a test version. The planning logic and the complete flow of the interface
 are covered by automated tests against an in-memory calendar. In a real Nextcloud the app has
 only been tried briefly so far. Please report what you find in the
 [issue tracker](https://github.com/QCG5OLF5ZU9L2W/visitplan/issues).
@@ -24,6 +24,7 @@ only been tried briefly so far. Please report what you find in the
 - **Practitioners side by side**: show several practitioners in the planning view and plan them in parallel
 - **Calendar week view**: see the real slots of any week in the planning grid and edit them there
 - **Apply changes to the future**: after changing the pattern, replace the free future slots in one step
+- **Import**: copy the entries of an old calendar in as slots, by rules on the title
 - **Reduced staffing**: drop every n-th slot for a period when support staff is short
 - **Rollout** over a period with a preview: slots to create, days left out, collisions, slots already booked
 - **Public holidays and bridge days** for Germany, Austria and Switzerland, by federal state or canton

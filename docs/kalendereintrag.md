@@ -24,6 +24,7 @@ Die Planungsdaten dazu (Behandler, Kalender, Terminarten, Abwesenheiten) beschre
 | `X-VISITPLAN-PAID` | `1` kostenpflichtig, `0` kostenfrei | `1` |
 | `X-VISITPLAN-COLOR` | Genauer Farbwert | `#BFE3C6` |
 | `X-VISITPLAN-PRACTITIONER` | Kennung des Behandlers | `a1b2c3d4` |
+| `X-VISITPLAN-REF` | Nur bei importierten Terminen: `imp:` + UID und Beginn des alten Eintrags. Daran erkennt ein zweiter Import, was schon übernommen ist | `imp:abc123:20270114T071500Z` |
 | `X-VISITPLAN-BATCH` | Kennung der Aktion, die den Eintrag angelegt hat (für Rückgängig); Dienste lassen sie unverändert | `9c41e07ab2d3` |
 | `DESCRIPTION` | Vorlage mit den Angaben zur Person, siehe unten | |
 | `X-VISITPLAN-PERSON` | Name (Nachname), nur wenn nicht frei | `Muster` |

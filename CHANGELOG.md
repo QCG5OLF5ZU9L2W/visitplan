@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.12
+
+### Added
+- Import: copy the entries of an old calendar into the calendar of a practitioner as slots, by rules on the title, with a preview; the old calendar is not changed and the import can be undone
+
 ## 0.5.11
 
 ### Added

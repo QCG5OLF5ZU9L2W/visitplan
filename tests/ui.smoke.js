@@ -411,5 +411,23 @@ const count = (f) => slotsIn().filter(f).length;
 	await click('Slots'); await setVal(inputsOf('date')[0], '2027-06-07'); await setVal(inputsOf('date')[1], '2027-06-07'); await click('Show slots'); noError();
 	fire(all(n => n.tagName === 'button' && /^Delete \d+ cancelled slots$/.test(n.textContent))[0], 'click'); await flush(); noError();
 	assert.equal(doneN(), 0); assert.equal(logEntries[0].action, 'purgeCancelled'); assert.ok(!logEntries[0].undo, 'no personal data in the log');
+	// ----- 0.5.12: import the entries of an old calendar by rules -----
+	const tps = JSON.parse(stored.payload).types, oldCal = '/dav/calendars/anna/personal/';
+	const oldEv = (id, title, hhmm, hhmm2, extra) => { events[oldCal + id + '.ics'] = { etag: '"old' + id + '"', ics: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:' + id + '\r\nDTSTART;TZID=Europe/Berlin:20280306T' + hhmm + '00\r\nDTEND;TZID=Europe/Berlin:20280306T' + hhmm2 + '00\r\nSUMMARY:' + title + '\r\n' + (extra || '') + 'END:VEVENT\r\nEND:VCALENDAR\r\n' }; };
+	oldEv('o1', tps[0].code + ' Probe\\, Jana', '0900', '0920', 'DESCRIPTION:bringt Befund mit\r\n'); oldEv('o2', tps[1].code.toLowerCase() + ': Max Beispiel\; Knie', '1000', '1030'); oldEv('o3', 'Holle', '1100', '1130'); oldEv('o4', tps[0].code, '1200', '1220');
+	events[oldCal + 'o5.ics'] = { etag: '"oldo5"', ics: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:o5\r\nDTSTART;VALUE=DATE:20280306\r\nDTEND;VALUE=DATE:20280307\r\nSUMMARY:Geburtstag\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' };
+	const oldBefore = JSON.stringify(Object.keys(events).filter(h => h.startsWith(oldCal)).map(h => events[h].ics)), day28 = () => Object.keys(events).filter(h => !h.startsWith(oldCal)).map(objOf).filter(o => o && o.kind === 'slot' && o.date === '2028-03-06').sort((x, y) => x.startMin - y.startMin);
+	await click('Import'); await setVal(byId('vp-imp-cal'), 'anna/personal'); await setVal(inputsOf('date')[0], '2028-03-06'); await setVal(inputsOf('date')[1], '2028-03-06'); await setVal(byId('vp-imp-default'), tps[2].id);
+	const w5 = writes; await click('Show preview'); noError();
+	assert.ok(rootEl.textContent.includes('4entries will be imported'), 'preview: ' + noteText()); assert.ok(rootEl.textContent.includes('1of them without a fitting rule')); assert.ok(rootEl.textContent.includes('1 all-day, cancelled or VisitPlan entries are skipped')); assert.equal(writes, w5, 'the preview writes nothing');
+	await click('Import now'); noError(); const got = day28();
+	assert.deepEqual(got.map(o => C.fromMin(o.startMin) + ' ' + o.typeCode + ' ' + o.state + ' ' + C.fullName(o)), ['09:00 ' + tps[0].code + ' booked Jana Probe', '10:00 ' + tps[1].code + ' booked Max Beispiel', '11:00 ' + tps[2].code + ' booked Holle', '12:00 ' + tps[0].code + ' free ']);
+	assert.equal(got[1].note, 'Knie'); assert.equal(got[0].notes, 'bringt Befund mit', 'the old description is kept below the template'); assert.equal(got[0].endMin - got[0].startMin, 20, 'the length of the old entry is kept'); assert.ok(got.every(o => o.practId === p1id && /^imp:o\d:/.test(o.ref)));
+	assert.equal(JSON.stringify(Object.keys(events).filter(h => h.startsWith(oldCal)).map(h => events[h].ics)), oldBefore, 'the old calendar is untouched'); assert.equal(logEntries[0].action, 'import'); assert.ok(!JSON.stringify(logEntries[0]).includes('Probe'), 'no names in the log');
+	assert.equal(JSON.parse(stored.payload).importRules.length, tps.length, 'the rules are stored');
+	// a second run finds nothing new
+	await click('Show preview'); noError(); assert.ok(rootEl.textContent.includes('0entries will be imported')); assert.ok(rootEl.textContent.includes('4were imported before'));
+	// the import can be taken back whole, booked slots included
+	await click('Log'); await click('Undo', 0); noError(); assert.equal(day28().length, 0, 'import undone');
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message); process.exit(1); });

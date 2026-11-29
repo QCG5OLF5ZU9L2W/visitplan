@@ -514,6 +514,36 @@
 		var m = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(s || '');
 		return m ? (((+m[1] || 0) * 7 + (+m[2] || 0)) * 86400 + (+m[3] || 0) * 3600 + (+m[4] || 0) * 60 + (+m[5] || 0)) * 1000 : 0;
 	}
+	/** Name and first name from free text: "Name, first name" when there is a comma, else the last word is the name. */
+	function personFromText(text) {
+		var t = String(text || '').replace(/\s+/g, ' ').trim(), i = t.indexOf(',');
+		if (!t) { return { person: '', firstName: '' }; }
+		if (i >= 0) { return { person: t.substr(0, i).trim(), firstName: t.substr(i + 1).trim() }; }
+		var w = t.split(' '); return { person: w[w.length - 1], firstName: w.slice(0, -1).join(' ') };
+	}
+	/**
+	 * What an entry that is not VisitPlan's own would become when it is imported as a slot.
+	 * rules: [{ text, typeCode }], tried in order; a rule fits when the title starts with its text (case ignored) and
+	 * no letter or digit follows. The rest of the title is the person. Without a fitting rule the default type is used
+	 * and the whole title is the person. Returns null for VisitPlan's own entries, all-day and cancelled entries.
+	 */
+	function importEntry(v, tz, rules, defaultCode) {
+		if (v['X-VISITPLAN-KIND']) { return null; }
+		if (v.STATUS && v.STATUS.value.toUpperCase() === 'CANCELLED') { return null; }
+		var s = parseDt(v.DTSTART, tz); if (!s || s.allDay) { return null; }
+		var e = parseDt(v.DTEND, tz), end = e && !e.allDay ? e.utc : new Date(s.utc.getTime() + parseDuration(v.DURATION && v.DURATION.value));
+		if (!(end > s.utc)) { return null; }
+		var title = v.SUMMARY ? unesc(v.SUMMARY.value).replace(/\s+/g, ' ').trim() : '', low = title.toLowerCase(), code = '', rest = title, matched = false;
+		(rules || []).some(function (r) {
+			var t = String(r.text || '').trim().toLowerCase(); if (!t || low.indexOf(t) !== 0 || /^[a-z0-9\u00C0-\u024F]/i.test(title.substr(t.length))) { return false; }
+			code = r.typeCode; rest = title.substr(t.length); matched = true; return true;
+		});
+		if (!matched) { code = defaultCode || ''; }
+		var semi = rest.indexOf(';'), note = semi >= 0 ? rest.substr(semi + 1).trim() : '', who = personFromText((semi >= 0 ? rest.substr(0, semi) : rest).replace(/^[\s:\-\u2013\u00B7,]+/, ''));
+		var z = utcToZoned(s.utc, tz), z2 = utcToZoned(end, tz);
+		return { uid: v.UID ? unesc(v.UID.value) : '', title: title, start: s.utc, end: end, date: z.date, startMin: z.min, endMin: z2.date === z.date ? z2.min : 1440,
+			typeCode: code, matched: matched, person: who.person, firstName: who.firstName, note: note, description: v.DESCRIPTION ? unesc(v.DESCRIPTION.value) : '', location: v.LOCATION ? unesc(v.LOCATION.value) : '' };
+	}
 	/** Busy times of entries that are not VisitPlan's own: timed, not cancelled, not marked as free time. */
 	function foreignBusy(vevents, tz) {
 		var out = [];
@@ -531,5 +561,5 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, DISPLAY: DISPLAY };
+		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, DISPLAY: DISPLAY };
 })(typeof window !== 'undefined' ? window : globalThis);

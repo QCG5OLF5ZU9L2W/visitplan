@@ -99,6 +99,17 @@ When the practitioners are there but less support staff, thin out the slots for 
 
 "Check affected slots" shows how many free slots are dropped. Booked slots that fall under the rule are listed with an option each: keep it and drop the next free slot instead, mark it for cancellation, or keep it and drop nothing. The rule also applies when the period is rolled out again. Nothing is deleted here either: dropped slots stay in the calendar as "ENTFÄLLT". The label you enter appears as an all-day entry over the period and as the reason in the affected slots. Delete the rule and the slots take place again. Saving can be undone in the log.
 
+## Import from an old calendar
+
+When an old calendar already holds appointments, the tab "Import" copies them into the calendar of the practitioner as VisitPlan slots. The old calendar is not changed.
+
+1. Choose the old calendar, the practitioner and the period. Only entries in the future are imported.
+2. Check the rules. A rule fits when the title of an entry starts with its text, for example "GYN". The rest of the title is the name: "GYN Müller, Anna" or "GYN: Anna Müller". Text after a semicolon becomes the remark. One rule per appointment type, with its short code, is filled in to start with.
+3. Choose the type for entries no rule fits. For those the whole title counts as the name.
+4. "Show preview" lists what would be imported, what has no fitting rule and what is left out because a slot is already there. Nothing is written before "Import now".
+
+An entry with a name becomes a booked slot, an entry without a name a free one. Start and end come from the old entry, the old description is kept below the template. When a free VisitPlan slot already stands at the same time, it is booked instead of adding a second one. All-day and cancelled entries are skipped. A second run does not create anything twice. The import can be undone as a whole in the log. The rules are stored with the planning data.
+
 ## Log
 
 The log lists who changed what and when. The latest ten bulk actions (rollout, automatic

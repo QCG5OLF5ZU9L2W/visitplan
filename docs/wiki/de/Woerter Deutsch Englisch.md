@@ -13,6 +13,7 @@ Ist die Oberfläche englisch, heißen die Knöpfe so:
 | Terminarten | Appointment types |
 | Behandler | Practitioners |
 | Einstellungen | Settings |
+| Import | Import |
 | Protokoll | Log |
 
 ## Termine

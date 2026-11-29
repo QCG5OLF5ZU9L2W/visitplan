@@ -15,6 +15,7 @@ VisitPlan legt sie dort an und ändert sie.
 | neue Wochen in den Kalender bringen | [Wochenplan und Ausrollen](6%20Wochenplan%20und%20Ausrollen.md) |
 | graue Termine wegräumen | [Aufräumen](7%20Aufr%C3%A4umen.md) |
 | wissen, was ENTFÄLLT und ABSAGEN heißt | [Farben und Wörter im Kalender](8%20Farben%20und%20W%C3%B6rter%20im%20Kalender.md) |
+| Termine aus einem alten Kalender holen | [Alte Termine importieren](10%20Alte%20Termine%20importieren.md) |
 | einen Fehler zurücknehmen | [Wenn etwas schiefgeht](9%20Wenn%20etwas%20schiefgeht.md) |
 
 ## Vier Regeln

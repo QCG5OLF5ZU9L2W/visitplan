@@ -24,6 +24,7 @@ types, absences) is described in [planning-data.md](planning-data.md).
 | `X-VISITPLAN-PAID` | `1` paid, `0` free of charge | `1` |
 | `X-VISITPLAN-COLOR` | Exact colour value | `#BFE3C6` |
 | `X-VISITPLAN-PRACTITIONER` | Identifier of the practitioner | `a1b2c3d4` |
+| `X-VISITPLAN-REF` | Imported slots only: `imp:` + UID and start of the old entry. A second import tells by it what has been taken over | `imp:abc123:20270114T071500Z` |
 | `X-VISITPLAN-BATCH` | Identifier of the action that created the entry (for undo); services leave it unchanged | `9c41e07ab2d3` |
 | `DESCRIPTION` | Template with the person's details, see below | |
 | `X-VISITPLAN-PERSON` | Name (surname), only when not free | `Muster` |

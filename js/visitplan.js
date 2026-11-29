@@ -515,6 +515,36 @@
 		var m = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(s || '');
 		return m ? (((+m[1] || 0) * 7 + (+m[2] || 0)) * 86400 + (+m[3] || 0) * 3600 + (+m[4] || 0) * 60 + (+m[5] || 0)) * 1000 : 0;
 	}
+	/** Name and first name from free text: "Name, first name" when there is a comma, else the last word is the name. */
+	function personFromText(text) {
+		var t = String(text || '').replace(/\s+/g, ' ').trim(), i = t.indexOf(',');
+		if (!t) { return { person: '', firstName: '' }; }
+		if (i >= 0) { return { person: t.substr(0, i).trim(), firstName: t.substr(i + 1).trim() }; }
+		var w = t.split(' '); return { person: w[w.length - 1], firstName: w.slice(0, -1).join(' ') };
+	}
+	/**
+	 * What an entry that is not VisitPlan's own would become when it is imported as a slot.
+	 * rules: [{ text, typeCode }], tried in order; a rule fits when the title starts with its text (case ignored) and
+	 * no letter or digit follows. The rest of the title is the person. Without a fitting rule the default type is used
+	 * and the whole title is the person. Returns null for VisitPlan's own entries, all-day and cancelled entries.
+	 */
+	function importEntry(v, tz, rules, defaultCode) {
+		if (v['X-VISITPLAN-KIND']) { return null; }
+		if (v.STATUS && v.STATUS.value.toUpperCase() === 'CANCELLED') { return null; }
+		var s = parseDt(v.DTSTART, tz); if (!s || s.allDay) { return null; }
+		var e = parseDt(v.DTEND, tz), end = e && !e.allDay ? e.utc : new Date(s.utc.getTime() + parseDuration(v.DURATION && v.DURATION.value));
+		if (!(end > s.utc)) { return null; }
+		var title = v.SUMMARY ? unesc(v.SUMMARY.value).replace(/\s+/g, ' ').trim() : '', low = title.toLowerCase(), code = '', rest = title, matched = false;
+		(rules || []).some(function (r) {
+			var t = String(r.text || '').trim().toLowerCase(); if (!t || low.indexOf(t) !== 0 || /^[a-z0-9\u00C0-\u024F]/i.test(title.substr(t.length))) { return false; }
+			code = r.typeCode; rest = title.substr(t.length); matched = true; return true;
+		});
+		if (!matched) { code = defaultCode || ''; }
+		var semi = rest.indexOf(';'), note = semi >= 0 ? rest.substr(semi + 1).trim() : '', who = personFromText((semi >= 0 ? rest.substr(0, semi) : rest).replace(/^[\s:\-\u2013\u00B7,]+/, ''));
+		var z = utcToZoned(s.utc, tz), z2 = utcToZoned(end, tz);
+		return { uid: v.UID ? unesc(v.UID.value) : '', title: title, start: s.utc, end: end, date: z.date, startMin: z.min, endMin: z2.date === z.date ? z2.min : 1440,
+			typeCode: code, matched: matched, person: who.person, firstName: who.firstName, note: note, description: v.DESCRIPTION ? unesc(v.DESCRIPTION.value) : '', location: v.LOCATION ? unesc(v.LOCATION.value) : '' };
+	}
 	/** Busy times of entries that are not VisitPlan's own: timed, not cancelled, not marked as free time. */
 	function foreignBusy(vevents, tz) {
 		var out = [];
@@ -532,7 +562,7 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, DISPLAY: DISPLAY };
+		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, DISPLAY: DISPLAY };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /**
@@ -699,7 +729,8 @@
 		plan: { practId: '', patternId: '', from: '', to: '', replace: false, skipConflicts: true, drawType: '', week: 1, preview: null, selBlock: null, also: {}, view: 'pattern', weekStart: '', weekRows: null, weekKey: '', weekLoading: null, futureFrom: '', pend: {}, pendNew: [], tool: 'move', readTried: {}, reading: '' }, log: null,
 		red: { practIds: {}, weekdays: {}, from: '', to: '', every: 4, typeCode: '', label: '', check: null },
 		slots: { practId: '', from: today(), to: C.addDays(today(), 6), type: '', state: '', weekday: '', rows: null, bulkType: '' },
-		vac: { practId: '', from: '', to: '', label: '', allDay: true, fromTime: '12:00', toTime: '18:00', check: null }, modal: null };
+		vac: { practId: '', from: '', to: '', label: '', allDay: true, fromTime: '12:00', toTime: '18:00', check: null }, modal: null,
+		imp: { practId: '', calKey: '', from: '', to: '', check: null } };
 	var rootEl;
 
 	function defaultCfg() {
@@ -714,6 +745,7 @@
 		var d = defaultCfg(); c = c && typeof c === 'object' ? c : d;
 		c.settings = Object.assign(d.settings, c.settings || {});
 		if (!c.settings.holidayOverrides || Array.isArray(c.settings.holidayOverrides)) { c.settings.holidayOverrides = {}; }
+		if (!Array.isArray(c.importRules)) { c.importRules = []; }
 		['types', 'practitioners', 'patterns', 'vacations', 'reductions'].forEach(function (k) { if (!Array.isArray(c[k])) { c[k] = k === 'types' ? d.types : []; } });
 		if (!Array.isArray(c.settings.closedDays)) { c.settings.closedDays = []; }
 		c.practitioners.forEach(function (p) { if (!p.calendars || Array.isArray(p.calendars)) { p.calendars = {}; } if (!p.colors || Array.isArray(p.colors)) { p.colors = {}; } if (!p.calMode) { p.calMode = 'auto'; } });
@@ -870,6 +902,7 @@
 		case 'book': return tr('Booked {code} on {date} at {time} ({name})', i);
 		case 'editBooking': return tr('Changed the booking of {code} on {date} at {time} ({name})', i);
 		case 'release': return tr('Released {code} on {date} at {time} ({name})', i);
+		case 'import': return tr('Imported {n} entries from the calendar \u201C{cal}\u201D for {name}, {from} to {to}', i);
 		case 'weekEdit': return tr('Rolled out {n} changes in the week {from} to {to} (slots moved or given another type)', i);
 		case 'restoreSlot': return tr('Made {code} on {date} at {time} free again', i);
 		case 'cancelDone': return tr('Cancellation of {code} on {date} at {time} done ({name})', i);
@@ -895,7 +928,7 @@
 				var del = [], upd = [], remaining = [];
 				events.forEach(function (e) {
 					var mine = u.batch && e.batch === u.batch;
-					if (mine && removable(e) && (e.kind !== 'slot' ? ((e.kind !== 'vacation' && e.kind !== 'reduction') || e.practId === p.id) : (e.practId === p.id && e.state === 'free'))) { del.push(e); return; }
+					if (mine && removable(e) && (e.kind !== 'slot' ? ((e.kind !== 'vacation' && e.kind !== 'reduction') || e.practId === p.id) : (e.practId === p.id && (e.state === 'free' || u.imported)))) { del.push(e); return; }
 					if (mine && e.kind === 'slot' && e.practId === p.id) { stats.kept++; }
 					if (e.kind === 'slot' && e.practId === p.id) { remaining.push(e); }
 				});
@@ -907,6 +940,8 @@
 					upd.push(function () { return putSlot(e, ch); });
 				});
 				(u.marked || []).forEach(function (uid) { var e = remaining.filter(function (x) { return x.uid === uid; })[0]; if (e && e.state === 'cancel') { upd.push(function () { return putSlot(e, { state: 'booked' }); }); } });
+				// free slots an import filled are free again
+				(u.filled || []).forEach(function (uid) { var e = remaining.filter(function (x) { return x.uid === uid; })[0]; if (e && e.state === 'booked') { upd.push(function () { return putSlot(e, FREE); }); } });
 				// slots that were made free again in bulk go back to dropped, with the reason they had
 				(u.reoff || []).forEach(function (it) { var e = remaining.filter(function (x) { return x.uid === it.u; })[0]; if (e && e.state === 'free') { upd.push(function () { return putSlot(e, { state: 'off', reason: it.rs || '', offRef: it.or || '' }); }); } });
 				(u.offed || []).forEach(function (uid) { var e = remaining.filter(function (x) { return x.uid === uid; })[0]; if (e && e.state === 'off') { stats.restored++; upd.push(function () { return putSlot(e, { state: 'free' }); }); } });
@@ -2027,6 +2062,107 @@
 				button(tr('Save'), function () { guard(Promise.resolve().then(function () { S.cfg.practitioners.forEach(function (p) { if (!String(p.name).trim()) { throw new Error(tr('Every practitioner needs a name.')); } }); return save(); })); }, 'primary')])]);
 	}
 
+	// ---------- tab: import ----------
+	/** Rules in the form the core takes: the text a title starts with and the code of the type it stands for. */
+	function importRules() { return S.cfg.importRules.map(function (r) { var t = C.byId(S.cfg.types, r.typeId); return t && String(r.text || '').trim() ? { text: r.text, typeCode: t.code, type: t } : null; }).filter(Boolean); }
+	/** Read the old calendar and work out what the import would do. Nothing is written. */
+	function checkImport() {
+		var I = S.imp, p = pract(I.practId), cal = calByKey(I.calKey), rules = importRules(), def = C.byId(S.cfg.types, S.cfg.importDefault); note('');
+		return Promise.resolve().then(function () {
+			checkRange(I.from, I.to);
+			if (!p) { throw new Error(tr('Add a practitioner first.')); }
+			if (!cal) { throw new Error(tr('Choose the old calendar.')); }
+			if (!def) { throw new Error(tr('Choose the type for entries no rule fits.')); }
+			progress(tr('Reading the calendar \u2026'));
+			return Promise.all([D.query(cal.href, C.zonedToUtc(I.from, 0, tz()), C.zonedToUtc(C.addDays(I.to, 1), 0, tz()), true), loadEvents(p, I.from, I.to, false)]);
+		}).then(function (res) {
+			var own = mySlots(res[1], p), done = {}, ck = { create: [], fill: [], conflicts: [], past: 0, already: 0, other: 0, unmatched: [], byType: {}, cal: cal, from: I.from, to: I.to, practId: p.id };
+			own.forEach(function (s) { if (s.ref && s.ref.indexOf('imp:') === 0) { done[s.ref] = 1; } });
+			res[0].forEach(function (r) {
+				C.parseIcs(r.ics).forEach(function (v) {
+					var it = C.importEntry(v, tz(), rules, def.code); if (!it) { ck.other++; return; }
+					if (it.date < I.from || it.date > I.to) { return; }
+					if (it.start.getTime() <= nowMs()) { ck.past++; return; }
+					it.ref = 'imp:' + it.uid + ':' + C.utcStamp(it.start);
+					if (done[it.ref]) { ck.already++; return; }
+					var hit = own.filter(function (s) { return overlaps(it, s); });
+					// a free slot at exactly this time is booked instead of doubled
+					if (hit.length === 1 && hit[0].state === 'free' && hit[0].startMin === it.startMin && hit[0].endMin === it.endMin && (it.person || it.firstName) && !hit[0].taken) { hit[0].taken = true; it.slot = hit[0]; ck.fill.push(it); }
+					else if (hit.length || ck.create.some(function (x) { return overlaps(it, x); })) { ck.conflicts.push(it); return; }
+					else { ck.create.push(it); }
+					if (!it.matched) { ck.unmatched.push(it); }
+					var code = it.slot ? it.slot.typeCode : it.typeCode; ck.byType[code] = (ck.byType[code] || 0) + 1;
+				});
+			});
+			progress(''); I.check = ck; render();
+		}, function (e) { progress(''); throw e; });
+	}
+	/** Copy the old entries into the calendar of the practitioner as VisitPlan slots. The old calendar is not touched. */
+	function runImport() {
+		var I = S.imp, ck = I.check, p = pract(ck.practId), batch = rnd(6), prefix = S.cfg.settings.cancelPrefix;
+		return save(true).then(function () { return calsFor(p, ck.create.map(function (x) { return x.date; })); }).then(function (cals) {
+			var jobs = ck.create.map(function (it) {
+				return function () {
+					var t = typeByCode(it.typeCode), uid = 'vp-' + rnd(10), has = !!(it.person || it.firstName);
+					var ev = { uid: uid, kind: 'slot', state: has ? 'booked' : 'free', typeCode: it.typeCode, paid: !!(t && t.paid), colorHex: t ? typeColor(t, p.id) : '', practId: p.id, batch: batch, ref: it.ref,
+						start: it.start, end: it.end, person: it.person, firstName: it.firstName, note: it.note, sms: false, email: '', phone: '', notes: it.description, location: it.location };
+					return D.createEvent(cals[C.parseYmd(it.date).y].href, uid, C.buildIcs(ev, prefix));
+				};
+			}).concat(ck.fill.map(function (it) { return function () { return putSlot(it.slot, { state: 'booked', person: it.person, firstName: it.firstName, note: it.note, notes: it.slot.notes || it.description }); }; }));
+			return jobs.length ? runJobs(jobs, tr('Writing calendar entries')) : null;
+		}).then(function () {
+			var n = ck.create.length + ck.fill.length;
+			// no names in the log: the batch finds the imported slots again
+			return logAdd('import', { n: n, cal: ck.cal.displayname, name: p.name, from: fmtDate(ck.from), to: fmtDate(ck.to) }, { practId: p.id, from: ck.from, to: ck.to, batch: batch, imported: true, filled: ck.fill.map(function (it) { return it.slot.uid; }) })
+				.then(function () { I.check = null; render(); note(tr('{n} entries were imported. The old calendar was not changed.', { n: n }), 'ok'); });
+		});
+	}
+	function tabImport() {
+		var I = S.imp, ps = S.cfg.practitioners, ck = I.check, cfg = S.cfg;
+		if (!ps.length) { return el('div', { class: 'vp-card' }, [el('p', {}, tr('Add a practitioner first.'))]); }
+		if (!pract(I.practId)) { I.practId = ps[0].id; }
+		if (!C.isDate(I.from)) { I.from = today(); } if (!C.isDate(I.to)) { I.to = C.addDays(today(), 365); }
+		if (!C.byId(cfg.types, cfg.importDefault)) { cfg.importDefault = cfg.types.length ? cfg.types[0].id : ''; }
+		// a first set of rules: one per type, its short code
+		if (!cfg.importRules.length && !I.seeded) { I.seeded = true; cfg.importRules = cfg.types.map(function (t) { return { id: rnd(4), text: t.code, typeId: t.id }; }); }
+		function reset(f) { return function (v) { f(v); I.check = null; render(); }; }
+		var typeOpts = cfg.types.map(function (t) { return [t.id, t.code + ' \u2013 ' + t.name]; });
+		var kids = [el('h3', {}, tr('Import entries from an old calendar')),
+			el('ul', { class: 'vp-howto' }, [tr('The entries of the old calendar are copied into the calendar of the practitioner as slots.'), tr('The old calendar is not changed.'), tr('Only entries in the future are imported.'), tr('You see a preview first. Nothing is written before you press \u201CImport now\u201D.')].map(function (x) { return el('li', {}, x); })),
+			el('div', { class: 'vp-row' }, [
+				field(tr('Old calendar'), select([['', tr('Please choose')]].concat(S.cals.map(function (c) { return [c.key, c.displayname + (c.shared ? ' (' + c.owner + ')' : '')]; })), I.calKey, reset(function (v) { I.calKey = v; }), { id: 'vp-imp-cal' })),
+				field(tr('Import for'), select(ps.map(function (x) { return [x.id, x.name]; }), I.practId, reset(function (v) { I.practId = v; }))),
+				field(tr('From'), input('date', I.from, reset(function (v) { I.from = v; }))), field(tr('To'), input('date', I.to, reset(function (v) { I.to = v; })))]),
+			el('h3', {}, tr('Rules')),
+			el('p', { class: 'vp-hint' }, tr('A rule fits when the title of an entry starts with the text. What follows is the name: \u201CGYN M\u00FCller, Anna\u201D or \u201CGYN: Anna M\u00FCller\u201D.')),
+			el('table', { class: 'vp-table vp-states' }, [el('thead', {}, el('tr', {}, [tr('Title starts with'), tr('Appointment type'), ''].map(function (h) { return el('th', {}, h); }))),
+				el('tbody', {}, cfg.importRules.map(function (r) {
+					return el('tr', {}, [el('td', {}, input('text', r.text, reset(function (v) { r.text = v; }), { 'aria-label': tr('Title starts with') })), el('td', {}, select(typeOpts, r.typeId, reset(function (v) { r.typeId = v; }), { 'aria-label': tr('Appointment type') })),
+						el('td', { class: 'vp-actions' }, button(tr('Remove rule'), function () { cfg.importRules = cfg.importRules.filter(function (x) { return x !== r; }); I.check = null; render(); }))]);
+				}))]),
+			el('div', { class: 'vp-row vp-row-mid' }, [button(tr('Add rule'), function () { cfg.importRules.push({ id: rnd(4), text: '', typeId: cfg.types.length ? cfg.types[0].id : '' }); I.check = null; render(); }),
+				field(tr('Entries no rule fits get the type'), select(typeOpts, cfg.importDefault, reset(function (v) { cfg.importDefault = v; }), { id: 'vp-imp-default' })),
+				button(tr('Show preview'), function () { guard(checkImport()); }, 'primary')])];
+		if (ck) {
+			var n = ck.create.length + ck.fill.length;
+			kids.push(el('div', { class: 'vp-stats' }, [stat(n, tr('entries will be imported')), stat(ck.unmatched.length, tr('of them without a fitting rule')), stat(ck.conflicts.length, tr('are left out: a slot is already there')), stat(ck.already, tr('were imported before'))]));
+			kids.push(el('p', { class: 'vp-hint' }, Object.keys(ck.byType).sort().map(function (c) { return c + ': ' + ck.byType[c]; }).join(' \u00B7 ') + (ck.fill.length ? ' \u00B7 ' + tr('{n} of them go into free slots that are already there', { n: ck.fill.length }) : '')
+				+ (ck.past ? ' \u00B7 ' + tr('{n} entries lie in the past and stay out', { n: ck.past }) : '') + (ck.other ? ' \u00B7 ' + tr('{n} all-day, cancelled or VisitPlan entries are skipped', { n: ck.other }) : '')));
+			var sample = function (list, title) {
+				if (!list.length) { return; }
+				kids.push(el('h3', {}, title + ' (' + list.length + ')'));
+				kids.push(el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Slot'), tr('Title in the old calendar'), tr('Becomes')].map(function (h) { return el('th', {}, h); }))),
+					el('tbody', {}, list.slice(0, 30).map(function (it) { return el('tr', {}, [el('td', {}, fmtDate(it.date) + ' ' + C.fromMin(it.startMin) + '\u2013' + C.fromMin(it.endMin)), el('td', {}, it.title || '\u2013'), el('td', {}, (it.slot ? it.slot.typeCode : it.typeCode) + (C.fullName(it) ? ': ' + C.fullName(it) : ''))]); }))]));
+				if (list.length > 30) { kids.push(el('p', { class: 'vp-hint' }, tr('{n} more are not shown.', { n: list.length - 30 }))); }
+			};
+			sample(ck.create.concat(ck.fill).filter(function (it) { return it.matched; }).slice(0, 10), tr('Examples'));
+			sample(ck.unmatched, tr('Without a fitting rule'));
+			sample(ck.conflicts, tr('Left out, a slot is already there'));
+			kids.push(el('div', { class: 'vp-row vp-end' }, [button(tr('Discard'), function () { I.check = null; render(); }), n ? button(tr('Import now'), function () { if (root.confirm(tr('Import {n} entries into the calendar of {name}?', { n: n, name: pract(ck.practId).name }))) { guard(runImport()); } }, 'primary') : null]));
+		}
+		return el('div', { class: 'vp-card' }, kids);
+	}
+
 	// ---------- tab: settings ----------
 	function tabSettings() {
 		var s = S.cfg.settings, regions = C.REGIONS[s.country] || [];
@@ -2072,11 +2208,11 @@
 	}
 
 	// ---------- frame ----------
-	var TABS = [['plan', 'Weekly pattern'], ['slots', 'Slots'], ['vacation', 'Vacation'], ['staffing', 'Reduced staffing'], ['types', 'Appointment types'], ['practitioners', 'Practitioners'], ['settings', 'Settings'], ['log', 'Log']];
+	var TABS = [['plan', 'Weekly pattern'], ['slots', 'Slots'], ['vacation', 'Vacation'], ['staffing', 'Reduced staffing'], ['types', 'Appointment types'], ['practitioners', 'Practitioners'], ['import', 'Import'], ['settings', 'Settings'], ['log', 'Log']];
 	function render() {
 		if (!rootEl) { return; }
 		applyOptions();
-		var content = S.tab === 'plan' ? tabPlan() : S.tab === 'slots' ? tabSlots() : S.tab === 'vacation' ? tabVacation() : S.tab === 'staffing' ? tabStaffing() : S.tab === 'types' ? tabTypes() : S.tab === 'practitioners' ? tabPractitioners() : S.tab === 'log' ? tabLog() : tabSettings();
+		var content = S.tab === 'plan' ? tabPlan() : S.tab === 'slots' ? tabSlots() : S.tab === 'vacation' ? tabVacation() : S.tab === 'staffing' ? tabStaffing() : S.tab === 'types' ? tabTypes() : S.tab === 'practitioners' ? tabPractitioners() : S.tab === 'import' ? tabImport() : S.tab === 'log' ? tabLog() : tabSettings();
 		var nav = el('nav', { class: 'vp-tabs', 'aria-label': 'VisitPlan' }, TABS.map(function (t) { return el('button', { type: 'button', class: 'vp-tab' + (S.tab === t[0] ? ' vp-tab-active' : ''), 'aria-current': S.tab === t[0] ? 'page' : null, onclick: function () { S.tab = t[0]; if (t[0] === 'log') { S.log = null; } note(''); render(); } }, tr(t[1])); }));
 		rootEl.textContent = '';
 		rootEl.appendChild(el('div', { class: 'vp-app' }, [nav,

@@ -241,4 +241,19 @@ ok('pattern from the slots of a week', () => {
 	assert.deepEqual(res.blocks, [{ weekday: 1, start: '08:00', end: '08:15', typeId: 'g' }, { weekday: 3, start: '08:00', end: '08:30', typeId: 'g' }, { weekday: 3, start: '08:30', end: '08:55', typeId: 's' }, { weekday: 3, start: '09:20', end: '09:45', typeId: 's' }]);
 	assert.equal(res.unknown, 1); assert.deepEqual(C.blocksFromSlots([], types), { blocks: [], unknown: 0 });
 });
+ok('import of old entries by rules', () => {
+	const rules = [{ text: 'GYN', typeCode: 'GYN' }, { text: 'Schw', typeCode: 'SCHW' }];
+	const ev = (lines) => C.parseIcs('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x1\r\n' + lines.join('\r\n') + '\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n')[0];
+	const at = ['DTSTART;TZID=Europe/Berlin:20270114T081500', 'DTEND;TZID=Europe/Berlin:20270114T083000'];
+	let it = C.importEntry(ev(at.concat(['SUMMARY:GYN M\u00FCller\\, Anna'])), 'Europe/Berlin', rules, 'AKUT');
+	assert.equal(it.typeCode, 'GYN'); assert.ok(it.matched); assert.equal(it.person, 'M\u00FCller'); assert.equal(it.firstName, 'Anna'); assert.equal(it.date, '2027-01-14'); assert.equal(it.startMin, 495); assert.equal(it.endMin, 510); assert.equal(it.start.toISOString(), '2027-01-14T07:15:00.000Z');
+	it = C.importEntry(ev(at.concat(['SUMMARY:schw: Anna Maria Muster\\; Erstgespr\u00E4ch'])), 'Europe/Berlin', rules, 'AKUT'); assert.equal(it.typeCode, 'SCHW'); assert.equal(it.person, 'Muster'); assert.equal(it.firstName, 'Anna Maria'); assert.equal(it.note, 'Erstgespr\u00E4ch');
+	it = C.importEntry(ev(at.concat(['SUMMARY:GYN'])), 'Europe/Berlin', rules, 'AKUT'); assert.equal(it.typeCode, 'GYN'); assert.equal(it.person, ''); assert.equal(it.firstName, '');
+	it = C.importEntry(ev(at.concat(['SUMMARY:Gynefix Beratung'])), 'Europe/Berlin', rules, 'AKUT'); assert.ok(!it.matched, 'a longer word is not the code'); assert.equal(it.typeCode, 'AKUT'); assert.equal(it.person, 'Beratung');
+	it = C.importEntry(ev(['DTSTART:20270114T071500Z', 'DURATION:PT20M', 'SUMMARY:Muster']), 'Europe/Berlin', rules, 'AKUT'); assert.equal(it.endMin - it.startMin, 20); assert.equal(it.person, 'Muster');
+	assert.equal(C.importEntry(ev(['DTSTART;VALUE=DATE:20270114', 'SUMMARY:Urlaub']), 'Europe/Berlin', rules, 'AKUT'), null);
+	assert.equal(C.importEntry(ev(at.concat(['SUMMARY:GYN', 'STATUS:CANCELLED'])), 'Europe/Berlin', rules, 'AKUT'), null);
+	assert.equal(C.importEntry(ev(at.concat(['SUMMARY:GYN', 'X-VISITPLAN-KIND:slot'])), 'Europe/Berlin', rules, 'AKUT'), null);
+	assert.deepEqual(C.personFromText('  von der Heide ,  Eva '), { person: 'von der Heide', firstName: 'Eva' });
+});
 console.log(n + ' tests passed');

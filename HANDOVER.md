@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 29.11.2026, Version 0.5.11, Zweig `main`.
+Stand: 29.11.2026, Version 0.5.12, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -60,6 +60,18 @@ Diese Punkte hat der Auftraggeber entschieden. Sie sehen im Code wie Absicht aus
 eine Seite je Aufgabe. Sie ist für das Wiki in der Nextcloud (Collectives) gemacht. Wer Texte
 in der Oberfläche ändert, passt die Knopfnamen dort mit an. Ob Collectives die Tabellen und
 die Verweise zwischen den Seiten richtig zeigt, ist nicht geprüft.
+
+## Import (0.5.12)
+
+Der Auftraggeber hat alte Praxiskalender mit sehr vielen Einträgen, Titel in der Form „Kürzel
+Name“. VisitPlan zeigt fremde Einträge nicht als Termine. Der Reiter „Import“ kopiert sie nach
+Regeln in den Kalender des Behandlers. Entschieden: kopieren statt umwandeln, der alte Kalender
+bleibt unverändert; nur künftige Einträge; Einträge ohne passende Regel bekommen eine
+Standard-Terminart. In der echten Nextcloud noch nicht ausprobiert. Unsicher ist dort vor
+allem, wie der Server Serientermine auflöst (`expand`).
+
+Der Auftraggeber arbeitet mit zwei Nextcloud-Instanzen. Die Planungsdaten (Terminarten,
+Behandler, Wochenplan) sind je Instanz getrennt und müssen in jeder angelegt werden.
 
 ## Stand der Prüfung
 

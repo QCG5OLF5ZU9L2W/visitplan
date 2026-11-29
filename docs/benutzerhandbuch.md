@@ -101,6 +101,17 @@ Sind die Behandler da, aber weniger Unterstützungspersonal, dünnen Sie die Ter
 
 „Betroffene Termine prüfen“ zeigt, wie viele freie Termine entfallen. Belegte Termine, die unter die Regel fallen, werden mit je einer Option aufgeführt: belassen und stattdessen den nächsten freien Termin entfallen lassen, zur Absage markieren oder ohne Ausgleich belassen. Die Regel gilt auch, wenn der Zeitraum erneut ausgerollt wird. Auch hier wird nichts gelöscht: Entfallende Termine bleiben als „ENTFÄLLT“ im Kalender. Die Bezeichnung, die Sie eintragen, erscheint als ganztägiger Eintrag über den Zeitraum und als Grund in den betroffenen Terminen. Löschen Sie die Regel, finden die Termine wieder statt. Das Speichern lässt sich im Protokoll rückgängig machen.
 
+## Import aus einem alten Kalender
+
+Stehen in einem alten Kalender schon Termine, kopiert der Reiter „Import“ sie als VisitPlan-Termine in den Kalender des Behandlers. Der alte Kalender wird dabei nicht geändert.
+
+1. Den alten Kalender, den Behandler und den Zeitraum wählen. Importiert werden nur Einträge in der Zukunft.
+2. Die Regeln prüfen. Eine Regel passt, wenn der Titel eines Eintrags mit ihrem Text beginnt, zum Beispiel „GYN“. Der Rest des Titels ist der Name: „GYN Müller, Anna“ oder „GYN: Anna Müller“. Text nach einem Semikolon wird zur Anmerkung. Vorbelegt ist je Terminart eine Regel mit ihrem Kürzel.
+3. Die Terminart für Einträge wählen, auf die keine Regel passt. Bei ihnen gilt der ganze Titel als Name.
+4. „Vorschau zeigen“ listet, was importiert würde, was ohne passende Regel ist und was wegbleibt, weil dort schon ein Termin steht. Geschrieben wird erst mit „Jetzt importieren“.
+
+Ein Eintrag mit Namen wird ein belegter Termin, ein Eintrag ohne Namen ein freier. Beginn und Ende kommen vom alten Eintrag, die alte Beschreibung steht unter der Vorlage. Steht zur selben Zeit schon ein freier VisitPlan-Termin, wird dieser belegt, statt einen zweiten anzulegen. Ganztägige und abgesagte Einträge werden übersprungen. Ein zweiter Lauf legt nichts doppelt an. Der Import lässt sich im Protokoll als Ganzes rückgängig machen. Die Regeln werden mit den Planungsdaten gespeichert.
+
 ## Protokoll
 
 Das Protokoll zeigt, wer wann was geändert hat. Die letzten zehn Massenaktionen (Ausrollen,
