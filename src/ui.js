@@ -1079,6 +1079,13 @@
 		function close() { S.modal = null; render(); }
 		function finish(promise, action) { guard(promise.then(function () { S.modal = null; return logAdd(action, slotInfo(r)); }).then(M.after)); }
 		var kids = [el('h3', {}, M.full ? tr('Edit slot') : tr('Book slot')), el('p', { class: 'vp-hint' }, fmtDate(r.date) + ', ' + C.fromMin(r.startMin) + '\u2013' + C.fromMin(r.endMin) + ' \u00B7 ' + r.typeCode + ' \u00B7 ' + stateLabel(r.state))];
+		// booking a free slot from the list: another free slot of the same day can be chosen right here, the entries typed so far stay
+		var alts = !M.full && r.state === 'free' ? (S.slots.rows || []).filter(function (x) { return x.date === r.date && x.practId === r.practId && x.state === 'free'; }) : [];
+		if (alts.length > 1) {
+			kids.push(field(tr('Free slots on this day'), select(alts.map(function (x) { return [x.uid, C.fromMin(x.startMin) + '\u2013' + C.fromMin(x.endMin) + ' \u00B7 ' + x.typeCode]; }), r.uid, function (v) {
+				var n = alts.filter(function (x) { return x.uid === v; })[0]; if (n) { M.row = n; render(); }
+			}, { id: 'vp-pick-slot' }), 'vp-wide'));
+		}
 		if (M.full) {
 			kids.push(el('div', { class: 'vp-row' }, [
 				field(tr('Appointment type'), select(S.cfg.types.map(function (t) { return [t.id, t.code + ' \u2013 ' + t.name]; }), M.typeId, function (v) { M.typeId = v; }, { id: 'vp-edit-type' })),
@@ -1093,7 +1100,7 @@
 			el('p', { class: 'vp-hint' }, tr('* Required to book')));
 		var extra = [];
 		// opened from the link in a calendar entry: a way back to the calendar
-		if (M.fromLink) { var OC = root.OC || {}; extra.push(el('a', { class: 'vp-back', href: typeof OC.generateUrl === 'function' ? OC.generateUrl('/apps/calendar/') : '/index.php/apps/calendar/' }, '\u2190 ' + tr('Back to the calendar'))); }
+		if (M.fromLink) { var OC = root.OC || {}; extra.push(el('a', { class: 'vp-back', href: (typeof OC.generateUrl === 'function' ? OC.generateUrl('/apps/calendar/') : '/index.php/apps/calendar/') + 'timeGridWeek/' + r.date }, '\u2190 ' + tr('Back to the calendar'))); }
 		if (M.full) {
 			if (r.state === 'free' && removable(r)) { extra.push(button(tr('Delete'), function () { finish(D.deleteEvent(r.href, r.etag), 'deleteSlot'); })); }
 			if (r.state === 'booked') { extra.push(button(tr('Mark for cancellation'), function () { finish(putSlot(r, { state: 'cancel' }), 'markCancel'); })); }

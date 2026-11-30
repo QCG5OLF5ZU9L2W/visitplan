@@ -25,7 +25,8 @@ Der Termin heißt jetzt zum Beispiel „GYN: Erika Muster“.
 
 In der App **Kalender** den Termin anklicken. Oben in der Beschreibung steht
 „▶ In VisitPlan bearbeiten“. Auf den Link klicken: VisitPlan öffnet sich mit genau diesem Termin.
-Nach dem Speichern führt **Zurück zum Kalender** zurück.
+Passt die Uhrzeit nicht, bei **Freie Termine an diesem Tag** eine andere wählen. Nach dem Speichern
+führt **Zurück zum Kalender** zur Woche des Termins.
 
 ## Direkt im Kalender belegen
 

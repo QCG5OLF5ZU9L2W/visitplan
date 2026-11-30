@@ -23,6 +23,7 @@ Ist die Oberfläche englisch, heißen die Knöpfe so:
 | Termine anzeigen | Show slots |
 | Belegen | Book |
 | Zurück zum Kalender | Back to the calendar |
+| Freie Termine an diesem Tag | Free slots on this day |
 | Bearbeiten | Edit |
 | Freigeben | Release |
 | Zur Absage markieren | Mark for cancellation |

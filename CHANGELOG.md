@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.20
+
+### Added
+- Booking dialog: another free slot of the same day can be chosen; what was typed stays
+
+### Fixed
+- "Back to the calendar" opens the week of the slot instead of today
+
 ## 0.5.19
 
 ### Added

@@ -230,6 +230,7 @@
   "Phone": "Telefon",
   "* Required to book": "* Pflicht zum Belegen",
   "Back to the calendar": "Zurück zum Kalender",
+  "Free slots on this day": "Freie Termine an diesem Tag",
   "Please fill in: {fields}.": "Bitte ausfüllen: {fields}.",
   "The slot from the link was not found. It may have been deleted.": "Der Termin aus dem Link wurde nicht gefunden. Vielleicht wurde er gelöscht.",
   "This slot is dropped and cannot be booked.": "Dieser Termin entfällt und kann nicht belegt werden.",

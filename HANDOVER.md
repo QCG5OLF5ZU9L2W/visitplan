@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 30.11.2026, Version 0.5.19, Zweig `main`.
+Stand: 30.11.2026, Version 0.5.20, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -202,7 +202,10 @@ deren Updates, fehlt am Handy und in Thunderbird.
   einer eigenen Zeile. Feldnamen mit Sternchen werden trotzdem erkannt.
 - Bestehende künftige Termine bekommen die Zeilen, wenn sie im Reiter „Termine“ angezeigt
   werden (wie andere veraltete Einträge). Vergangene Termine bleiben unverändert.
-- Ob die Kalender-App den Link anklickbar macht, ist nicht geprüft.
+- In der echten Nextcloud bestätigt (30.11.2026): Der Link öffnet den Dialog des Termins.
+- 0.5.20 nach Rückmeldung: Im Dialog lässt sich ein anderer freier Termin desselben Tages
+  wählen. „Zurück zum Kalender“ führt zu `…/apps/calendar/timeGridWeek/<Datum>`, der Woche des
+  Termins; ob die Kalender-App diese Adresse überall so versteht, ist noch nicht bestätigt.
 
 ## Warteliste (Vorschlag, Stand 29.11.2026)
 

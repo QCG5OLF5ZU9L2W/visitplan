@@ -469,6 +469,13 @@ const count = (f) => slotsIn().filter(f).length;
 	const lo = objOf(linkH), linkOf = (o, date) => '#slot=' + encodeURIComponent(o.practId) + '/' + (date || o.date) + '/' + encodeURIComponent(o.uid);
 	globalThis.location.hash = linkOf(lo); await UI.openFromLink(); await flush(); noError();
 	assert.ok(byId('vp-person'), 'the link opens the dialog of the slot'); assert.ok(rootEl.textContent.includes('Back to the calendar'));
+	const backA = all(n => n.tagName === 'a' && /Back to the calendar/.test(n.textContent))[0]; assert.equal(backA.attrs.href, '/index.php/apps/calendar/timeGridWeek/' + lo.date, 'back to the day of the slot, not to today');
+	const pick = byId('vp-pick-slot'), sameDay = UI.state().slots.rows.filter(r => r.date === lo.date && r.state === 'free' && r.practId === lo.practId);
+	if (sameDay.length > 1) {
+		assert.equal(pick.value, lo.uid); await setVal(byId('vp-person'), 'Wahl'); const alt = sameDay.find(r => r.uid !== lo.uid);
+		await setVal(pick, alt.uid); assert.equal(UI.state().modal.row.uid, alt.uid, 'another free slot of the day chosen in the dialog'); assert.equal(byId('vp-person').value, 'Wahl', 'what was typed stays');
+		await setVal(byId('vp-pick-slot'), lo.uid); assert.equal(UI.state().modal.row.uid, lo.uid);
+	} else { assert.ok(!pick, 'no choice with a single free slot'); }
 	assert.ok(unf(linkH).includes('\u25B6 In VisitPlan bearbeiten: https://cloud.example.org/index.php/apps/visitplan/' + linkOf(lo)), 'slots shown get the link written in');
 	assert.ok(unf(linkH).includes('\\nPflichtfelder: Name\\, Vorname\\, Telefon\\nName: '), 'and the line with the required fields');
 	await setVal(byId('vp-person'), 'Link'); await setVal(byId('vp-first'), 'Lina'); await click('Save'); assert.equal(noteText(), 'Please fill in: Phone.');
