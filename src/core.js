@@ -417,6 +417,7 @@
 			if (ev.state !== 'free' && ev.state !== 'booked') { if (ev.reason) { L.push('X-VISITPLAN-REASON:' + esc(ev.reason)); } if (ev.offRef) { L.push('X-VISITPLAN-OFFREF:' + esc(ev.offRef)); } }
 			L.push('X-VISITPLAN-STATE:' + esc(ev.state || 'free'));
 			if ((ev.state || 'free') === 'free' && ev.freed) { L.push('X-VISITPLAN-FREED:' + esc(ev.freed)); }
+			if ((ev.state || 'free') === 'free' && ev.freedBy) { L.push('X-VISITPLAN-FREED-BY:' + esc(ev.freedBy)); }
 			L.push('X-VISITPLAN-TYPE:' + esc(ev.typeCode || ''));
 			L.push('X-VISITPLAN-PAID:' + (ev.paid ? '1' : '0'));
 			if (hasPerson(ev.state)) {
@@ -496,7 +497,9 @@
 			o.paid = g('X-VISITPLAN-PAID') === '1'; o.colorHex = g('X-VISITPLAN-COLOR');
 			o.person = g('X-VISITPLAN-PERSON'); o.firstName = g('X-VISITPLAN-FIRSTNAME'); o.email = g('X-VISITPLAN-EMAIL'); o.phone = g('X-VISITPLAN-PHONE'); o.sms = g('X-VISITPLAN-SMS') === '1'; o.note = g('X-VISITPLAN-NOTE'); o.reason = g('X-VISITPLAN-REASON'); o.offRef = g('X-VISITPLAN-OFFREF');
 			// The description is what people edit in the calendar app, so it wins over the hidden fields.
-			o.freed = g('X-VISITPLAN-FREED');
+			o.freed = g('X-VISITPLAN-FREED'); o.freedBy = g('X-VISITPLAN-FREED-BY');
+			// left over on a slot that is no longer free: the name of whoever cancelled must not stay in the next booking
+			var leftover = !!(o.freed || o.freedBy);
 			var pd = parseDescription(o.description), changed = false, st = o.state;
 			o.notes = pd.found ? pd.notes : o.description;
 			/** noLink: the template lacks the link to VisitPlan; such slots are rewritten when shown, if they lie in the future. */
@@ -521,7 +524,7 @@
 			/** dirty: the entry was changed outside VisitPlan (or predates the template) and should be written back in full. */
 			// a booked slot that became free: a patient cancelled; the moment lets the slot be offered to someone on the waiting list
 			if (o.state === 'booked' && st === 'free') { o.freed = utcStamp(new Date()); }
-			if (st !== 'free') { o.freed = ''; }
+			if (st !== 'free') { if (leftover) { changed = true; } o.freed = ''; o.freedBy = ''; }
 			o.dirty = st !== o.state || changed || !pd.found; o.state = st;
 			if (cancelPrefix !== undefined && o.label !== summaryFor(o, cancelPrefix)) { o.dirty = true; }
 			// written in UTC by an older version although the zone can be written now

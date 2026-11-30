@@ -99,7 +99,8 @@ längsten wartet. „Anbieten“ hält den Termin für diese Person fest, mit �
 Antwortfrist: 24 Stunden, 1 bis 3 Tage vorher 4 Stunden, unter einem Tag 1 Stunde. John schickt
 dann das Angebot. Unter 24 Stunden steht zusätzlich „Bitte anrufen“ mit der Nummer. „Zusage“ bucht
 den Termin; „Absage“ gibt ihn für den Nächsten frei. Wer einen Termin abgelehnt hat, bekommt ihn
-nicht noch einmal angeboten.
+nicht noch einmal angeboten. Hat ein Dienst wie John den Termin freigegeben, zeigt die Liste auch,
+wer abgesagt hat („Abgesagt: …“); der Vermerk verschwindet mit der nächsten Belegung.
 
 ## Urlaub
 

@@ -30,7 +30,7 @@ function props(string $ics): array {
 
 $data = json_decode((string)file_get_contents(__DIR__ . '/sync_cases.json'), true);
 $now = new DateTimeImmutable($data['now']);
-$managed = '/^(SUMMARY|DESCRIPTION|COLOR|TRANSP|X-VISITPLAN-(STATE|REASON|OFFREF|PERSON|FIRSTNAME|SMS|NOTE|EMAIL|PHONE|FREED))[;:]/';
+$managed = '/^(SUMMARY|DESCRIPTION|COLOR|TRANSP|X-VISITPLAN-(STATE|REASON|OFFREF|PERSON|FIRSTNAME|SMS|NOTE|EMAIL|PHONE|FREED|FREED-BY))[;:]/';
 foreach ($data['cases'] as $case) {
 	$name = $case['name'];
 	$ics = implode("\r\n", $case['ics']) . "\r\n";
@@ -52,6 +52,9 @@ foreach ($data['cases'] as $case) {
 	check((($p['X-VISITPLAN-SMS'] ?? '0') === '1') === $e['sms'], "$name: sms");
 	if (array_key_exists('freed', $e)) {
 		check(isset($p['X-VISITPLAN-FREED']) === $e['freed'] && (!$e['freed'] || $p['X-VISITPLAN-FREED'] === '20291201T100000Z'), "$name: moment the slot became free");
+	}
+	if (array_key_exists('freedBy', $e)) {
+		check(($p['X-VISITPLAN-FREED-BY'] ?? '') === $e['freedBy'], "$name: who cancelled");
 	}
 	if (array_key_exists('reason', $e)) {
 		check(($p['X-VISITPLAN-REASON'] ?? '') === $e['reason'], "$name: reason");

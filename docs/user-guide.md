@@ -99,7 +99,8 @@ then whoever waits longest. "Offer" holds the slot for that person, with "Reserv
 time to answer: 24 hours, 4 hours from 1 to 3 days before, 1 hour under a day. John then sends
 the offer. Under 24 hours the list also says "Call the person" with the number. "Accepted" books
 the slot; "Declined" frees it again for the next one. Someone who declined a slot is not offered
-it again.
+it again. When a service such as John released the slot, the list also shows who cancelled
+("Given back: …"); this note disappears with the next booking.
 
 ## Vacation
 

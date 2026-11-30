@@ -21,7 +21,7 @@ namespace OCA\VisitPlan\Service;
 final class SlotSync {
 	/** Lines this sync rewrites. Other X-VISITPLAN fields (kind, type, paid, colour of the type, practitioner, ref, batch) stay. */
 	private const MANAGED = ['SUMMARY', 'DESCRIPTION', 'COLOR', 'TRANSP', 'X-VISITPLAN-STATE', 'X-VISITPLAN-REASON', 'X-VISITPLAN-OFFREF',
-		'X-VISITPLAN-PERSON', 'X-VISITPLAN-FIRSTNAME', 'X-VISITPLAN-SMS', 'X-VISITPLAN-NOTE', 'X-VISITPLAN-EMAIL', 'X-VISITPLAN-PHONE', 'X-VISITPLAN-FREED'];
+		'X-VISITPLAN-PERSON', 'X-VISITPLAN-FIRSTNAME', 'X-VISITPLAN-SMS', 'X-VISITPLAN-NOTE', 'X-VISITPLAN-EMAIL', 'X-VISITPLAN-PHONE', 'X-VISITPLAN-FREED', 'X-VISITPLAN-FREED-BY'];
 	private const DISPLAY = ['offPrefix' => 'ENTFÄLLT', 'donePrefix' => 'ABGESAGT', 'offColor' => '#D3D3D3', 'cancelColor' => '#FFA07A', 'doneColor' => '#D8BFD8'];
 	private const LABELS = ['person' => 'Name', 'firstName' => 'Vorname', 'email' => 'E-Mail', 'phone' => 'Telefon', 'sms' => 'SMS-Erinnerung', 'note' => 'Anmerkung', 'reason' => 'Grund'];
 	private const ALIASES = ['person' => ['name', 'nachname', 'last name', 'surname'], 'firstName' => ['vorname', 'first name', 'given name'], 'email' => ['e-mail', 'email', 'mail'],
@@ -180,6 +180,10 @@ final class SlotSync {
 				$same = false;
 			}
 		}
+		// left over on a slot that is no longer free: the name of whoever cancelled must not stay in the next booking
+		if ($st !== 'free' && ($g('X-VISITPLAN-FREED') !== '' || $g('X-VISITPLAN-FREED-BY') !== '')) {
+			$same = false;
+		}
 		if ($same) {
 			return null;
 		}
@@ -225,6 +229,10 @@ final class SlotSync {
 			$freed = $raw['state'] === 'booked' ? gmdate('Ymd\\THis\\Z', $now->getTimestamp()) : $g('X-VISITPLAN-FREED');
 			if ($freed !== '') {
 				$own[] = 'X-VISITPLAN-FREED:' . self::esc($freed);
+			}
+			// who cancelled, set by the service that released the slot; kept while the slot stays free
+			if ($g('X-VISITPLAN-FREED-BY') !== '') {
+				$own[] = 'X-VISITPLAN-FREED-BY:' . self::esc($g('X-VISITPLAN-FREED-BY'));
 			}
 		}
 		if (self::hasPerson($st)) {

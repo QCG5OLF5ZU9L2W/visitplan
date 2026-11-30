@@ -418,6 +418,7 @@
 			if (ev.state !== 'free' && ev.state !== 'booked') { if (ev.reason) { L.push('X-VISITPLAN-REASON:' + esc(ev.reason)); } if (ev.offRef) { L.push('X-VISITPLAN-OFFREF:' + esc(ev.offRef)); } }
 			L.push('X-VISITPLAN-STATE:' + esc(ev.state || 'free'));
 			if ((ev.state || 'free') === 'free' && ev.freed) { L.push('X-VISITPLAN-FREED:' + esc(ev.freed)); }
+			if ((ev.state || 'free') === 'free' && ev.freedBy) { L.push('X-VISITPLAN-FREED-BY:' + esc(ev.freedBy)); }
 			L.push('X-VISITPLAN-TYPE:' + esc(ev.typeCode || ''));
 			L.push('X-VISITPLAN-PAID:' + (ev.paid ? '1' : '0'));
 			if (hasPerson(ev.state)) {
@@ -497,7 +498,9 @@
 			o.paid = g('X-VISITPLAN-PAID') === '1'; o.colorHex = g('X-VISITPLAN-COLOR');
 			o.person = g('X-VISITPLAN-PERSON'); o.firstName = g('X-VISITPLAN-FIRSTNAME'); o.email = g('X-VISITPLAN-EMAIL'); o.phone = g('X-VISITPLAN-PHONE'); o.sms = g('X-VISITPLAN-SMS') === '1'; o.note = g('X-VISITPLAN-NOTE'); o.reason = g('X-VISITPLAN-REASON'); o.offRef = g('X-VISITPLAN-OFFREF');
 			// The description is what people edit in the calendar app, so it wins over the hidden fields.
-			o.freed = g('X-VISITPLAN-FREED');
+			o.freed = g('X-VISITPLAN-FREED'); o.freedBy = g('X-VISITPLAN-FREED-BY');
+			// left over on a slot that is no longer free: the name of whoever cancelled must not stay in the next booking
+			var leftover = !!(o.freed || o.freedBy);
 			var pd = parseDescription(o.description), changed = false, st = o.state;
 			o.notes = pd.found ? pd.notes : o.description;
 			/** noLink: the template lacks the link to VisitPlan; such slots are rewritten when shown, if they lie in the future. */
@@ -522,7 +525,7 @@
 			/** dirty: the entry was changed outside VisitPlan (or predates the template) and should be written back in full. */
 			// a booked slot that became free: a patient cancelled; the moment lets the slot be offered to someone on the waiting list
 			if (o.state === 'booked' && st === 'free') { o.freed = utcStamp(new Date()); }
-			if (st !== 'free') { o.freed = ''; }
+			if (st !== 'free') { if (leftover) { changed = true; } o.freed = ''; o.freedBy = ''; }
 			o.dirty = st !== o.state || changed || !pd.found; o.state = st;
 			if (cancelPrefix !== undefined && o.label !== summaryFor(o, cancelPrefix)) { o.dirty = true; }
 			// written in UTC by an older version although the zone can be written now
@@ -1733,7 +1736,7 @@
 				return runJobs(dirty.map(function (r) { return function () { return putSlot(r, {}); }; }), tr('Taking over changes from the calendar')).then(loadSlots, function (e) { F.syncing = false; render(); throw e; });
 			});
 	}
-	var FREE = { state: 'free', person: '', firstName: '', email: '', phone: '', sms: false, note: '', reason: '', offRef: '' };
+	var FREE = { state: 'free', person: '', firstName: '', email: '', phone: '', sms: false, note: '', reason: '', offRef: '', freedBy: '' };
 	/** A service reserved the slot until a moment that has passed and did not release it. */
 	function expired(r) { var u = C.hasPerson(r.state) ? C.reservedUntil(r.note, tz()) : null; return !!u && u.getTime() < nowMs(); }
 	/** Why and when a cancellation was done, kept in the entry. */
@@ -1795,7 +1798,7 @@
 			var wi = waitInfo(r); acts = wi.acts.concat(acts);
 			var t = typeByCode(r.typeCode), contact = [r.email, r.phone].filter(Boolean).join(' \u00B7 ');
 			body.push(el('tr', { class: 'vp-state-' + r.state }, [el('td', {}, C.fromMin(r.startMin) + '\u2013' + C.fromMin(r.endMin)), el('td', {}, badge(r.typeCode, r.colorHex || (t && t.color))),
-				el('td', {}, stateLabel(r.state)), el('td', {}, [!C.hasPerson(r.state) ? (r.reason ? el('div', { class: 'vp-hint' }, r.reason) : '') : [C.fullName(r), r.sms ? [' ', el('span', { class: 'vp-sms' }, tr('SMS'))] : null, contact ? el('div', { class: 'vp-hint' }, contact) : el('div', { class: 'vp-warn' }, tr('no contact details')), r.note ? el('div', { class: expired(r) ? 'vp-warn' : 'vp-hint' }, expired(r) ? r.note + ' \u00B7 ' + tr('reservation expired') : r.note) : null, r.reason ? el('div', { class: 'vp-hint' }, r.reason) : null], wi.hint]), el('td', { class: 'vp-actions' }, acts)]));
+				el('td', {}, stateLabel(r.state)), el('td', {}, [!C.hasPerson(r.state) ? [r.reason ? el('div', { class: 'vp-hint' }, r.reason) : '', r.state === 'free' && r.freedBy ? el('div', { class: 'vp-hint' }, tr('Given back: {who}', { who: r.freedBy })) : null] : [C.fullName(r), r.sms ? [' ', el('span', { class: 'vp-sms' }, tr('SMS'))] : null, contact ? el('div', { class: 'vp-hint' }, contact) : el('div', { class: 'vp-warn' }, tr('no contact details')), r.note ? el('div', { class: expired(r) ? 'vp-warn' : 'vp-hint' }, expired(r) ? r.note + ' \u00B7 ' + tr('reservation expired') : r.note) : null, r.reason ? el('div', { class: 'vp-hint' }, r.reason) : null], wi.hint]), el('td', { class: 'vp-actions' }, acts)]));
 		});
 		kids.push(el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Time'), tr('Type'), tr('State'), tr('Person'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, body)]));
 		return el('div', { class: 'vp-card' }, kids);

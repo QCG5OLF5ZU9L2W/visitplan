@@ -26,6 +26,7 @@ types, absences) is described in [planning-data.md](planning-data.md).
 | `X-VISITPLAN-PRACTITIONER` | Identifier of the practitioner | `a1b2c3d4` |
 | `X-VISITPLAN-REF` | Imported slots only: `imp:` + UID and start of the old entry. A second import tells by it what has been taken over | `imp:abc123:20270114T071500Z` |
 | `X-VISITPLAN-FREED` | From 0.5.21: when a booked slot became free (UTC); only on free slots. Set by VisitPlan and by the sync on save. It marks a slot a patient gave back, which may be offered to the waiting list | `20270105T101200Z` |
+| `X-VISITPLAN-FREED-BY` | From 0.5.22: who cancelled and how, set by the service that releases the slot, for example John/johm; only on free slots. VisitPlan and the sync on save remove it, together with `X-VISITPLAN-FREED`, as soon as the slot is booked again, also when a service books in full. It is shown in the slot list | `Erika Beispiel\, Absage per Mail` |
 | `X-VISITPLAN-BATCH` | Identifier of the action that created the entry (for undo); services leave it unchanged | `9c41e07ab2d3` |
 | `DESCRIPTION` | Template with the person's details, see below | |
 | `X-VISITPLAN-PERSON` | Name (surname), only when not free | `Muster` |

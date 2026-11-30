@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 30.11.2026, Version 0.5.21, Zweig `main`.
+Stand: 30.11.2026, Version 0.5.22, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -233,7 +233,7 @@ deren Updates, fehlt am Handy und in Thunderbird.
 (`MKCALENDAR` mit `VTODO`, `REPORT` auf `VTODO`), ob die App „Aufgaben“ sie zeigt. Die Tests laufen
 gegen einen nachgebauten Server. Der XML-Teil von `src/dav.js` ist nicht automatisch getestet.
 
-**Frei gewordener Termin, entschieden am 30.11.2026, noch nicht gebaut** (Vorschlag der
+**Frei gewordener Termin, entschieden am 30.11.2026, gebaut in 0.5.22** (Vorschlag der
 John/johm-Seite):
 - Der Termin bleibt `free` und buchbar, **keine eigene Farbe**; er behält die Farbe der Terminart.
 - Neues Feld `X-VISITPLAN-FREED-BY`, gesetzt von John/johm, **mit dem Namen der Patientin** und dem
@@ -242,8 +242,9 @@ John/johm-Seite):
 - Beim Belegen löschen VisitPlan und der Abgleich beim Speichern `X-VISITPLAN-FREED` und
   `X-VISITPLAN-FREED-BY`, auch wenn John vollständig bucht und die Felder sonst passen würden. So
   steht der alte Name nie im neuen Termin. Im Protokoll stehen weiter keine Namen.
-- Offen: ein eigener Vorsatz im Titel, etwa „FREI GEWORDEN · GYN“. Falls ja, muss „Name im Titel“
-  den Vorsatz kennen, sonst liest es „GEWORDEN“ als Namen.
+- Kein eigener Vorsatz im Titel (nicht entschieden, deshalb weggelassen): ein frei gewordener
+  Termin heißt wie jeder freie nur mit dem Kürzel. VisitPlan zeigt „Abgesagt: …“ in der Terminliste.
+  Ein Vorsatz wie „FREI GEWORDEN · GYN“ ginge, „Name im Titel“ müsste ihn dann kennen.
 
 **Noch offen:** Zustimmung von John/johm zu `X-VISITPLAN-FREED` (gebaut, im Papier als Frage);
 Bearbeiten eines Nachrückers in VisitPlan (bisher nur Eintragen, dringend, entfernen).

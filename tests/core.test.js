@@ -270,6 +270,7 @@ ok('save-time sync: same rules as lib/Service/SlotSync.php (tests/sync_cases.jso
 		['person', 'firstName', 'note', 'phone', 'sms'].forEach(k => assert.deepEqual(o[k], e[k], c.name + ': ' + k));
 		if ('reason' in e) { assert.equal(o.reason, e.reason, c.name + ': reason'); }
 		if ('freed' in e) { assert.equal(!!o.freed, e.freed, c.name + ': freed'); assert.equal(/\r\nX-VISITPLAN-FREED:/.test(C.buildIcs(o, st.cancelPrefix)), e.freed, c.name + ': freed written'); }
+		if ('freedBy' in e) { assert.equal(o.freedBy, e.freedBy, c.name + ': who cancelled'); if (!c.unchanged) { assert.equal(C.buildIcs(o, st.cancelPrefix).replace(/\r\n /g, '').includes('X-VISITPLAN-FREED-BY:'), e.freedBy !== '', c.name + ': who cancelled written'); } }
 		if ('notes' in e) { assert.equal(o.notes, e.notes, c.name + ': the fixed lines are no note'); }
 		assert.equal(o.noLink, !c.ics.some(l => l.indexOf('In VisitPlan bearbeiten') >= 0), c.name + ': link noticed');
 		if (c.unchanged) { return; }

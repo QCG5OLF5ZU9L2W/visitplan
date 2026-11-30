@@ -18,11 +18,13 @@ Sagt jemand ab, bekommt ein Nachrücker den frei gewordenen Termin.
 ## Wenn jemand absagt
 
 1. Den Termin wie immer freigeben (siehe [Termin ändern oder freigeben](2%20Termin%20%C3%A4ndern%20oder%20freigeben.md)).
-2. In der Terminliste steht dann zum Beispiel „1 Nachrücker passen. Als Nächstes: Erika Muster“.
-3. Auf **Anbieten** klicken. Der Termin ist jetzt für Erika Muster festgehalten.
-4. John schickt das Angebot per Mail oder SMS. Ist der Termin schon in weniger als 24 Stunden,
+2. Hat John die Absage per Mail bekommen, steht in der Terminliste „Abgesagt: …“ mit dem Namen.
+   Dieser Vermerk verschwindet, sobald der Termin wieder belegt ist.
+3. In der Terminliste steht dann zum Beispiel „1 Nachrücker passen. Als Nächstes: Erika Muster“.
+4. Auf **Anbieten** klicken. Der Termin ist jetzt für Erika Muster festgehalten.
+5. John schickt das Angebot per Mail oder SMS. Ist der Termin schon in weniger als 24 Stunden,
    steht dort **Bitte anrufen** mit der Nummer.
-5. Sagt die Patientin zu: **Zusage** klicken. Sagt sie ab: **Absage** klicken.
+6. Sagt die Patientin zu: **Zusage** klicken. Sagt sie ab: **Absage** klicken.
    Dann ist der Termin wieder frei, und der Nächste passt.
 
 ## Gut zu wissen

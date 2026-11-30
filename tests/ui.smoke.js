@@ -529,5 +529,13 @@ const count = (f) => slotsIn().filter(f).length;
 	const emil = waits().find(w => w.person === 'Eilig'); assert.equal(emil.status, 'booked'); assert.equal(emil.booked, lo.uid);
 	await click('Waiting list'); await click('Show waiting list'); assert.ok(!rootEl.textContent.includes('Emil Eilig'), 'finished entries hidden'); assert.ok(rootEl.textContent.includes('Wanda Warte'));
 	await click('Remove'); noError(); assert.equal(waits().find(w => w.person === 'Warte').status, 'gone');
+	// ----- 0.5.22: who cancelled stays on the freed slot and is cleared with the next booking -----
+	const fbH = Object.keys(events).find(h => { const o = objOf(h); return o && o.kind === 'slot' && o.state === 'free' && o.date === lo.date && o.practId === lo.practId && h !== linkH; });
+	events[fbH] = { etag: '"fb1"', ics: events[fbH].ics.replace('END:VEVENT', 'X-VISITPLAN-FREED:20270105T101200Z\r\nX-VISITPLAN-FREED-BY:Erika Beispiel\\, Absage per Mail\r\nEND:VEVENT') };
+	const fbo = objOf(fbH); assert.equal(fbo.freedBy, 'Erika Beispiel, Absage per Mail');
+	await click('Slots'); await click('Show slots'); noError(); assert.ok(rootEl.textContent.includes('Given back: Erika Beispiel, Absage per Mail'));
+	fire(all(n => n.tagName === 'button' && n.textContent.trim() === 'Book').find(b => inRow(b, C.fromMin(fbo.startMin) + '\u2013')), 'click'); await flush();
+	await setVal(byId('vp-person'), 'Neu'); await setVal(byId('vp-first'), 'Nina'); await setVal(byId('vp-phone'), '0151 5550107'); await click('Save'); noError();
+	assert.equal(objOf(fbH).state, 'booked'); assert.ok(!/FREED/.test(events[fbH].ics), 'who cancelled is gone with the new booking');
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });

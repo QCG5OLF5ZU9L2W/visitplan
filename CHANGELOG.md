@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.22
+
+### Added
+- `X-VISITPLAN-FREED-BY`: who cancelled a freed slot, set by the service that released it and shown in the slot list ("Given back: …")
+
+### Changed
+- Booking a slot removes `X-VISITPLAN-FREED` and `X-VISITPLAN-FREED-BY`, in VisitPlan and in the sync on save, also when a service books in full and leaves them behind, so that the name of whoever cancelled never stays in the next booking
+
 ## 0.5.21
 
 ### Added
