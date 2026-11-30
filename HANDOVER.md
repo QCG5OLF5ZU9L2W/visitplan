@@ -265,6 +265,27 @@ erschienen.
   Zahl der Nichterscheinen, und dürfen John oder johm sie lesen? Ein Merkmal „erscheint oft
   nicht“ an einer Person wäre eine Bewertung von Patienten und braucht eine eigene Entscheidung.
 
+## Listen auf dem Smartphone (Fehlermeldung 30.11.2026)
+
+**Problem.** Auf dem Smartphone (Screenshot des Auftraggebers, Reiter „Termine“, etwa 390 px breit)
+ist die Terminliste eine breite Tabelle. Die Spalte mit den Knöpfen liegt rechts außerhalb des
+Bildschirms, die Knöpfe werden dort untereinander gestapelt; dadurch werden die Zeilen sehr hoch,
+und Hinweise wie „ohne Kontaktdaten“ werden abgeschnitten. Ursache: die Regel für schmale
+Bildschirme in `css/style.css` macht Tabellen nur waagrecht scrollbar.
+
+**Plan.**
+- Unter 720 px Breite werden die Listen „Termine“ und „Nachrückliste“ als Karten gezeigt, nicht als
+  Tabelle: oben Zeit, Terminart und Zustand in einer Zeile, darunter die Person mit ihren
+  Hinweisen, darunter die Knöpfe nebeneinander, bei Bedarf umbrechend. Die Kopfzeile entfällt, die
+  Tageszeile bleibt.
+- Nur Darstellung: eine Klasse an den beiden Tabellen und Regeln in `css/style.css`. Am Verhalten
+  ändert sich nichts.
+- Nicht Teil davon: die Kalenderwoche (Ziehen mit dem Finger) und das Wochenmuster. Die sind für
+  große Bildschirme gebaut; eine Anpassung für Smartphones wäre ein eigener Schritt.
+- Prüfung: Bildschirmfoto in Chrome mit 390 px Breite gegen den nachgebauten Server aus
+  `tests/browser/`, vorher und nachher. Ob es in der Nextcloud am Smartphone genauso aussieht
+  (Nextclouds eigene Ränder und Schriften), bestätigt erst der Auftraggeber.
+
 ## Dokumentation für den Alltag
 
 `docs/wiki/de/` enthält eine kurze Anleitung in einfacher Sprache für die Menschen am Tresen,
@@ -364,6 +385,7 @@ Nach Dringlichkeit, das Wichtigste zuerst.
     belegt für seinen eigenen Behandler bzw. sein Raster, nicht für alles zur selben Zeit im
     Kalender. Bei VisitPlan-Terminen trennt `X-VISITPLAN-PRACTITIONER`.
 17. **Erschienen:** dauert noch (Auftraggeber, 30.11.2026).
+18. **Listen auf dem Smartphone** als Karten statt Tabelle. Siehe „Listen auf dem Smartphone“.
 
 ## Bekannte Schwächen
 
