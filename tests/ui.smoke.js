@@ -114,14 +114,14 @@ const count = (f) => slotsIn().filter(f).length;
 	await click('Book', 0); await setVal(inputsOf('text')[0], 'Muster'); await setVal(inputsOf('text')[1], 'Erika'); await setVal(inputsOf('email')[0], 'erika@example.org');
 	await setVal(inputsOf('checkbox').pop(), true); await click('Save'); assert.ok(/phone number/.test(noteText()), 'SMS needs a phone number'); await setVal(inputsOf('tel')[0], '0151 5550101'); await click('Save'); noError();
 	assert.ok(Object.values(events).some(e => /DESCRIPTION:Name: Muster\\nVorname: Erika\\nE-Mail: erika@example.org\\nTelefon: 0151 5550101\\nSMS-Erinnerung: ja\\nAnmerkung: /.test(e.ics.replace(/\r\n /g, ''))), 'template filled in the entry');
-	await click('Book', 0); await setVal(inputsOf('text')[0], 'Beispiel'); await setVal(inputsOf('text')[1], 'Max'); await click('Save'); noError();
+	await click('Book', 0); await setVal(inputsOf('text')[0], 'Beispiel'); await setVal(inputsOf('text')[1], 'Max'); await click('Save'); assert.equal(noteText(), 'Please fill in: Phone.', 'the phone is required to book'); await setVal(inputsOf('tel')[0], '0151 5550102'); await click('Save'); noError();
 	// a third slot is filled in directly in the calendar app, then cleared again: the list follows both times
 	const freeHref = Object.keys(events).find(h => /X-VISITPLAN-STATE:free/.test(events[h].ics) && /DTSTART[^:\r\n]*:20270510T/.test(events[h].ics));
 	events[freeHref] = { etag: '"ext1"', ics: events[freeHref].ics.replace(/\r\n /g, '').replace('Name: \\nVorname: ', 'Name: Probe\\nVorname: Jana') };
 	await click('Show slots'); noError(); assert.equal(count(e => e.kind === 'slot' && e.state === 'booked'), 3); assert.ok(/SUMMARY:KG: Jana Probe\r\n/.test(events[freeHref].ics.replace(/\r\n /g, '')), 'title synced'); assert.ok(/X-VISITPLAN-STATE:booked/.test(events[freeHref].ics));
 	events[freeHref] = { etag: '"ext2"', ics: events[freeHref].ics.replace(/\r\n /g, '').replace('Name: Probe\\nVorname: Jana', 'Name: \\nVorname: ') };
 	await click('Show slots'); noError(); assert.ok(/X-VISITPLAN-STATE:free/.test(events[freeHref].ics)); assert.ok(/SUMMARY:KG\r\n/.test(events[freeHref].ics));
-	assert.equal(count(e => e.kind === 'slot' && e.state === 'booked'), 2); assert.ok(rootEl.textContent.includes('no contact details'));
+	assert.equal(count(e => e.kind === 'slot' && e.state === 'booked'), 2); assert.ok(rootEl.textContent.includes('0151 5550102'), 'the required phone is shown');
 	// vacation over booked slots
 	await click('Vacation');
 	sels = all(n => n.tagName === 'select'); sels[0].value = JSON.parse(stored.payload).practitioners[0].id; fire(sels[0], 'change'); await flush();
@@ -254,8 +254,8 @@ const count = (f) => slotsIn().filter(f).length;
 	// edit a free slot: Tue 22 June 08:00, make it MT, 08:00-08:30 is taken by the next slot, so shorten to 08:15, and book it
 	const tue = all(n => /vp-slot( |$)/.test(n.className)).find(n => /22\.06\.2027|06\/22\/2027|22\.6\.2027/.test(n.attrs['aria-label']) && n.textContent.startsWith('08:00'));
 	assert.ok(tue, 'slot button found'); fire(tue, 'click'); await flush(); assert.ok(rootEl.textContent.includes('Edit slot'));
-	byId('vp-edit-type').value = tid('MT'); fire(byId('vp-edit-type'), 'change'); await setVal(byId('vp-edit-to'), '08:15'); await setVal(byId('vp-person'), 'Woche'); await setVal(byId('vp-edit-note'), 'MA Sono'); await click('Save'); noError();
-	const edited = objOf(hrefAt('2027-06-22', 480)); assert.equal(edited.typeCode, 'MT'); assert.equal(edited.endMin, 495); assert.equal(edited.state, 'booked'); assert.equal(edited.note, 'MA Sono'); assert.equal(edited.label, 'MT: Woche');
+	byId('vp-edit-type').value = tid('MT'); fire(byId('vp-edit-type'), 'change'); await setVal(byId('vp-edit-to'), '08:15'); await setVal(byId('vp-person'), 'Woche'); await setVal(byId('vp-first'), 'Wim'); await setVal(byId('vp-phone'), '0151 5550103'); await setVal(byId('vp-edit-note'), 'MA Sono'); await click('Save'); noError();
+	const edited = objOf(hrefAt('2027-06-22', 480)); assert.equal(edited.typeCode, 'MT'); assert.equal(edited.endMin, 495); assert.equal(edited.state, 'booked'); assert.equal(edited.note, 'MA Sono'); assert.equal(edited.label, 'MT: Wim Woche');
 	assert.ok(/Anmerkung: MA Sono/.test(events[hrefAt('2027-06-22', 480)].ics.replace(/\r\n /g, '')));
 	// drag on Saturday 26 June 09:00-10:00 with KG (20 min): three slots
 	const satReal = all(n => n.attrs['data-date'] === '2027-06-26')[0]; const yr = (min) => 100 + (min - 420) * 1.4; const nBefore = count(e => e.kind === 'slot');
@@ -462,5 +462,28 @@ const count = (f) => slotsIn().filter(f).length;
 	assert.equal(syncBox().checked, true, 'the sync is on by default'); await setVal(syncBox(), false); await click('Save', 0); noError();
 	assert.equal(JSON.parse(stored.payload).settings.serverSync, false, 'switching it off is stored for the server');
 	await setVal(syncBox(), true); await click('Save', 0); noError(); assert.equal(JSON.parse(stored.payload).settings.serverSync, true);
+	// ----- 0.5.19: every slot links to its own dialog in VisitPlan; name, first name and phone are required to book -----
+	globalThis.location = { origin: 'https://cloud.example.org', hash: '' };
+	const UI = globalThis.VisitPlan.ui, unf = (h) => events[h].ics.replace(/\r\n /g, '');
+	const linkH = Object.keys(events).find(h => { const o = objOf(h); return o && o.kind === 'slot' && o.state === 'free' && o.start.getTime() > Date.now() && /\\nAnmerkung: /.test(unf(h)) && !/In VisitPlan bearbeiten/.test(unf(h)); });
+	const lo = objOf(linkH), linkOf = (o, date) => '#slot=' + encodeURIComponent(o.practId) + '/' + (date || o.date) + '/' + encodeURIComponent(o.uid);
+	globalThis.location.hash = linkOf(lo); await UI.openFromLink(); await flush(); noError();
+	assert.ok(byId('vp-person'), 'the link opens the dialog of the slot'); assert.ok(rootEl.textContent.includes('Back to the calendar'));
+	assert.ok(unf(linkH).includes('\u25B6 In VisitPlan bearbeiten: https://cloud.example.org/index.php/apps/visitplan/' + linkOf(lo)), 'slots shown get the link written in');
+	assert.ok(unf(linkH).includes('\\nPflichtfelder: Name\\, Vorname\\, Telefon\\nName: '), 'and the line with the required fields');
+	await setVal(byId('vp-person'), 'Link'); await setVal(byId('vp-first'), 'Lina'); await click('Save'); assert.equal(noteText(), 'Please fill in: Phone.');
+	await setVal(byId('vp-phone'), '0151 5550104'); await click('Save'); noError();
+	const booked = objOf(linkH); assert.equal(booked.state, 'booked'); assert.equal(booked.phone, '0151 5550104'); assert.equal(booked.noLink, false);
+	assert.equal(C.parseDescription(booked.description).notes, '', 'the fixed lines are not kept as a note');
+	// moved in the Calendar app: the link still finds the slot within the year
+	const movedDay = C.addDays(lo.date, lo.date.endsWith('-12-31') ? -1 : 1); globalThis.location.hash = linkOf(lo, movedDay); await UI.openFromLink(); await flush(); noError();
+	assert.ok(byId('vp-person') && byId('vp-person').value === 'Link', 'found on its real day');
+	await click('Cancel');
+	globalThis.location.hash = '#slot=' + encodeURIComponent(lo.practId) + '/' + lo.date + '/nope'; await UI.openFromLink(); await flush();
+	assert.ok(/not found/.test(noteText())); assert.ok(!byId('vp-person'));
+	// a booking typed into the Calendar app without contact details is still shown with a warning
+	const calH = Object.keys(events).find(h => { const o = objOf(h); return o && o.kind === 'slot' && o.state === 'free' && o.date === lo.date && o.practId === lo.practId && h !== linkH; });
+	if (calH) { fillName(calH, 'Ohne', 'Olga'); await click('Show slots'); noError(); assert.ok(rootEl.textContent.includes('no contact details')); }
+	globalThis.location = undefined;
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message); process.exit(1); });

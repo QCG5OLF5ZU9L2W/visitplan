@@ -60,6 +60,8 @@ Every slot carries this template in its description, also while it is free. The 
 German in this version:
 
 ```
+▶ In VisitPlan bearbeiten: https://cloud.example.org/index.php/apps/visitplan/#slot=a1b2c3d4/2027-06-14/vp-3f9a…
+Pflichtfelder: Name, Vorname, Telefon
 Name: 
 Vorname: 
 E-Mail: 
@@ -67,6 +69,15 @@ Telefon:
 SMS-Erinnerung: nein
 Anmerkung: 
 ```
+
+- **The two lines on top (from 0.5.19)** are written anew with every write: the link that opens
+  this slot in VisitPlan (`#slot=<practitioner id>/<date>/<UID>`, date in local time of the
+  practice) and the required fields. They are neither fields nor a note. Services keep them or
+  leave them out; they do not change them. Slots without these lines are still read; future ones
+  get them when they are shown in VisitPlan.
+- The labels stay without stars. "Name*:" and similar spellings are recognised all the same.
+- **Required fields:** VisitPlan books only with name, first name and phone. Services fill in
+  these three as well. For the state, a name or a first name is still enough to count as booked.
 
 - The template can be filled in right in the Calendar app. If "Name" or "Vorname" holds a value, the slot counts as booked; if both are empty, it counts as free.
 - **Sync on save (from 0.5.18):** When a slot is saved through CalDAV, in the Calendar app or by a service, the server updates title, state, colour and the `X-VISITPLAN` fields from the description at once. It changes only these lines and only slots that are not over yet. When the sync is switched off in the settings, this happens as before, the next time the slots are shown in VisitPlan. **The description takes precedence over the `X-VISITPLAN` fields.**

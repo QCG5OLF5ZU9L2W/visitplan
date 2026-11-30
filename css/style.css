@@ -163,3 +163,4 @@
 .vp-app .vp-state-sample { font-weight: 600; padding: 5px 12px; white-space: nowrap; }
 .vp-app ul.vp-howto { margin: 4px 0 10px 18px; padding: 0; list-style: disc; color: #4a5058; font-size: 14px; line-height: 1.6; }
 .vp-app .vp-note:not(.vp-hidden) { position: sticky; top: 8px; z-index: 20; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
+.vp-back { display: inline-flex; align-items: center; min-height: 44px; margin-right: auto; font-weight: 600; color: var(--color-primary-element, #0b5cad); }

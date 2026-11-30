@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 29.11.2026, Version 0.5.18, Zweig `main`.
+Stand: 30.11.2026, Version 0.5.19, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -178,6 +178,32 @@ John oder johm. Das gilt für VisitPlan und für beide Dienste.
 - Der Kalendereintrag ist eine Schnittstelle: `docs/kalendereintrag.md` und
   `docs/calendar-entry.md` erst mit dem Bau anpassen, John und johm gleichzeitig.
 
+## Termin per Link bearbeiten (Weg A, entschieden am 30.11.2026, gebaut in 0.5.19)
+
+**Problem.** In der Kalender-App ist nicht zu erkennen, welche Felder eines VisitPlan-Termins
+auszufüllen sind. Die Kalender-App lässt sich nicht anpassen: keine Pflichtfelder, keine
+ausgeblendeten Felder.
+
+**Entscheidung.** Weg A aus den Mockups vom 30.11.2026
+(<https://claude.ai/artifact/G4WBeCCtx45teV7jrVtPP8>). Weg B, ein per Skript in die Kalender-App
+eingeklinktes Formular, wurde verworfen: hängt am inneren Aufbau der Kalender-App, bricht mit
+deren Updates, fehlt am Handy und in Thunderbird.
+
+- Jeder Termin trägt oben in der Beschreibung zwei feste Zeilen:
+  `▶ In VisitPlan bearbeiten: <Adresse>` und `Pflichtfelder: Name, Vorname, Telefon`.
+  Die Adresse ist `…/apps/visitplan/#slot=<Behandler-ID>/<Datum>/<UID>`.
+- Der Link öffnet VisitPlan im Reiter „Termine“ mit dem Dialog für genau diesen Termin. Findet
+  VisitPlan ihn am Datum nicht (in der Kalender-App verschoben), sucht es im ganzen Jahr.
+- Pflichtfelder beim Belegen in VisitPlan: Name, Vorname, Telefon. Ohne sie wird nicht
+  gespeichert. In der Kalender-App kann VisitPlan nichts erzwingen; dort gilt weiter: ein Name
+  oder Vorname macht den Termin belegt.
+- **Abweichung vom Mockup:** keine Sternchen an den Feldnamen der Vorlage. John und johm lesen
+  die Vorlage; geänderte Feldnamen hätten sie brechen können. Die Pflichtfelder stehen deshalb in
+  einer eigenen Zeile. Feldnamen mit Sternchen werden trotzdem erkannt.
+- Bestehende künftige Termine bekommen die Zeilen, wenn sie im Reiter „Termine“ angezeigt
+  werden (wie andere veraltete Einträge). Vergangene Termine bleiben unverändert.
+- Ob die Kalender-App den Link anklickbar macht, ist nicht geprüft.
+
 ## Warteliste (Vorschlag, Stand 29.11.2026)
 
 Noch nicht entschieden und nicht gebaut. Vom Auftraggeber als Vorschlag aufgenommen; wird
@@ -302,10 +328,12 @@ Nach Dringlichkeit, das Wichtigste zuerst.
    in 0.5.9 nicht. In Chrome ließ sich das nicht nachstellen. Browser und Fehlermeldung fehlen.
 2. **Verschwundene Termine klären.** In der Woche vom 04.01.2027 fehlten am Dienstag zwei
    Termine (09:45 und 15:15). Ursache unbekannt. Im Reiter „Protokoll“ nachsehen lassen.
-3. **Abgleich beim Speichern in der echten Nextcloud prüfen** (gebaut in 0.5.18). Siehe
-   „Abgleich beim Speichern“, Absatz „Nur in der echten Nextcloud zu klären“. Danach kommt die
-   Warteliste dran.
-4. **John und johm umstellen.** Nach einer Absage `X-VISITPLAN-STATE:cancelled` setzen statt löschen.
+3. **Abgleich beim Speichern (0.5.18) und Link im Termin (0.5.19) in der echten Nextcloud
+   prüfen.** Für den Abgleich siehe „Abgleich beim Speichern“, Absatz „Nur in der echten
+   Nextcloud zu klären“. Für den Link: Ist er in der Kalender-App anklickbar, öffnet er den
+   richtigen Termin? Danach kommt die Warteliste dran.
+4. **John und johm umstellen.** Seit 0.5.19 auch Telefon beim Buchen ausfüllen und die beiden
+   festen Zeilen oben in der Vorlage stehen lassen. Nach einer Absage `X-VISITPLAN-STATE:cancelled` setzen statt löschen.
    `off` ist kein freier Termin. Lesezugang und Adresse freigegebener Kalender gegen die
    Testinstanz prüfen. Vor jeder Zusage den Eintrag neu lesen, die Beschreibung auswerten und
    mit dem gerade gelesenen ETag (`If-Match`) buchen; bei 412 neu suchen. Das gilt auch nach

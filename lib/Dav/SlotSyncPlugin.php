@@ -9,6 +9,7 @@ namespace OCA\VisitPlan\Dav;
 use OCA\VisitPlan\AppInfo\Application;
 use OCA\VisitPlan\Service\SlotSync;
 use OCP\IAppConfig;
+use OCP\IURLGenerator;
 use Sabre\CalDAV\ICalendar;
 use Sabre\CalDAV\ICalendarObject;
 use Sabre\DAV\ICollection;
@@ -26,6 +27,7 @@ use Sabre\DAV\ServerPlugin;
 class SlotSyncPlugin extends ServerPlugin {
 	public function __construct(
 		private IAppConfig $appConfig,
+		private IURLGenerator $urlGenerator,
 	) {
 	}
 
@@ -64,6 +66,11 @@ class SlotSyncPlugin extends ServerPlugin {
 		}
 		$planning = json_decode($this->appConfig->getValueString(Application::APP_ID, 'planning_data', '', true), true);
 		$settings = is_array($planning) && is_array($planning['settings'] ?? null) ? $planning['settings'] : [];
+		try {
+			$settings['appUrl'] = $this->urlGenerator->linkToRouteAbsolute('visitplan.page.index');
+		} catch (\Throwable $e) {
+			$settings['appUrl'] = '';
+		}
 		try {
 			$new = SlotSync::apply($data, $settings, new \DateTimeImmutable('now'));
 		} catch (\Throwable $e) {

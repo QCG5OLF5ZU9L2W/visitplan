@@ -105,7 +105,9 @@
 	function guard(promise) { return Promise.resolve(promise).catch(function (e) { progress(''); note(e && e.message ? e.message : String(e), 'error'); }); }
 	function tz() { return S.cfg.settings.tz || 'Europe/Berlin'; }
 	/** Hand the settings that shape a calendar entry to the core. */
-	function applyOptions() { if (S.cfg) { var s = S.cfg.settings; C.setOptions({ zone: tz(), noteInTitle: !!s.noteInTitle, offPrefix: s.offPrefix, donePrefix: s.donePrefix, offColor: s.offColor, cancelColor: s.cancelColor, doneColor: s.doneColor }); } }
+	/** Absolute address of VisitPlan, for the link in every slot; empty outside Nextcloud. */
+	function appUrl() { var OC = root.OC || {}, origin = root.location && root.location.origin; return origin && typeof OC.generateUrl === 'function' ? origin + OC.generateUrl('/apps/visitplan/') : ''; }
+	function applyOptions() { if (S.cfg) { var s = S.cfg.settings; C.setOptions({ zone: tz(), appUrl: appUrl(), noteInTitle: !!s.noteInTitle, offPrefix: s.offPrefix, donePrefix: s.donePrefix, offColor: s.offColor, cancelColor: s.cancelColor, doneColor: s.doneColor }); } }
 	function pract(id) { return C.byId(S.cfg.practitioners, id); }
 	/** Colour of a type for a practitioner: the practitioner's own colour takes precedence over the colour of the type. */
 	function typeColor(t, practId) { var p = pract(practId), c = p && p.colors ? p.colors[t.id] : ''; return C.isHex(c) ? c : t.color; }
@@ -917,11 +919,11 @@
 		var F = S.slots; return (F.rows || []).filter(function (r) { return (!F.type || r.typeCode === F.type) && (!F.state || r.state === F.state) && (!F.weekday || String(C.weekday(r.date)) === F.weekday); });
 	}
 	function loadSlots() {
-		var F = S.slots, p = pract(F.practId); note('');
+		var F = S.slots, p = pract(F.practId); note(''); applyOptions();
 		return Promise.resolve().then(function () { checkRange(F.from, F.to); progress(tr('Reading the calendar \u2026')); return loadEvents(p, F.from, F.to, false); })
 			.then(function (events) {
 				progress(''); F.rows = mySlots(events, p);
-				var dirty = F.rows.filter(function (r) { return r.dirty; });
+				var link = !!appUrl(), dirty = F.rows.filter(function (r) { return r.dirty || (link && r.noLink && removable(r)); });
 				if (!dirty.length || F.syncing) { F.syncing = false; render(); return null; }
 				// Entries filled in or cleared in the calendar app: write title, state and template back in full, then read again.
 				F.syncing = true;
@@ -1046,6 +1048,31 @@
 			typeId: t ? t.id : '', start: C.fromMin(r.startMin), end: C.fromMin(r.endMin) };
 		render();
 	}
+	/**
+	 * Open the slot a calendar entry links to (#slot=practitioner/date/UID): the slots tab for that day and the dialog of the slot.
+	 * When the slot was moved to another day in the Calendar app, it is looked up in the whole year.
+	 */
+	function openFromLink() {
+		var L = C.parseSlotLink(root.location && root.location.hash), p = L ? pract(L.practId) : null, F = S.slots;
+		if (!L) { return Promise.resolve(); }
+		function notFound() { note(tr('The slot from the link was not found. It may have been deleted.'), 'error'); render(); }
+		if (!p) { notFound(); return Promise.resolve(); }
+		function find() { return (F.rows || []).filter(function (r) { return r.uid === L.uid; })[0]; }
+		function show(r) {
+			if (r.state === 'off') { note(tr('This slot is dropped and cannot be booked.'), 'error'); render(); return; }
+			openBooking(r); S.modal.fromLink = true; render();
+		}
+		function day(d) { S.tab = 'slots'; S.modal = null; F.practId = p.id; F.from = d; F.to = d; F.type = ''; F.state = ''; F.weekday = ''; return loadSlots(); }
+		return day(L.date).then(function () {
+			var r = find(); if (r) { show(r); return; }
+			var y = C.parseYmd(L.date).y;
+			return loadEvents(p, y + '-01-01', y + '-12-31', false).then(function (events) {
+				var o = mySlots(events, p).filter(function (e) { return e.uid === L.uid; })[0];
+				if (!o) { notFound(); return; }
+				return day(o.date).then(function () { var r2 = find(); if (r2) { show(r2); } else { notFound(); } });
+			});
+		});
+	}
 	function modal() {
 		var M = S.modal; if (!M) { return null; }
 		var r = M.row;
@@ -1057,13 +1084,16 @@
 				field(tr('Appointment type'), select(S.cfg.types.map(function (t) { return [t.id, t.code + ' \u2013 ' + t.name]; }), M.typeId, function (v) { M.typeId = v; }, { id: 'vp-edit-type' })),
 				field(tr('From'), input('time', M.start, function (v) { M.start = v; }, { id: 'vp-edit-from' })), field(tr('To'), input('time', M.end, function (v) { M.end = v; }, { id: 'vp-edit-to' }))]));
 		}
-		kids.push(field(tr('Name'), input('text', M.person, function (v) { M.person = v; }, { id: 'vp-person', autocomplete: 'off' }), 'vp-wide'),
-			field(tr('First name'), input('text', M.firstName, function (v) { M.firstName = v; }, { autocomplete: 'off' }), 'vp-wide'),
+		kids.push(field(tr('Name') + ' *', input('text', M.person, function (v) { M.person = v; }, { id: 'vp-person', autocomplete: 'off' }), 'vp-wide'),
+			field(tr('First name') + ' *', input('text', M.firstName, function (v) { M.firstName = v; }, { id: 'vp-first', autocomplete: 'off' }), 'vp-wide'),
 			field(tr('Email (optional)'), input('email', M.email, function (v) { M.email = v; }, { autocomplete: 'off' }), 'vp-wide'),
-			field(tr('Phone (optional)'), input('tel', M.phone, function (v) { M.phone = v; }, { autocomplete: 'off' }), 'vp-wide'),
+			field(tr('Phone') + ' *', input('tel', M.phone, function (v) { M.phone = v; }, { id: 'vp-phone', autocomplete: 'off' }), 'vp-wide'),
 			el('label', { class: 'vp-check' }, [input('checkbox', M.sms, function (v) { M.sms = v; }), tr('SMS reminder')]),
-			field(tr('Remark (optional)'), input('text', M.note, function (v) { M.note = v; }, { id: 'vp-edit-note', autocomplete: 'off' }), 'vp-wide'));
+			field(tr('Remark (optional)'), input('text', M.note, function (v) { M.note = v; }, { id: 'vp-edit-note', autocomplete: 'off' }), 'vp-wide'),
+			el('p', { class: 'vp-hint' }, tr('* Required to book')));
 		var extra = [];
+		// opened from the link in a calendar entry: a way back to the calendar
+		if (M.fromLink) { var OC = root.OC || {}; extra.push(el('a', { class: 'vp-back', href: typeof OC.generateUrl === 'function' ? OC.generateUrl('/apps/calendar/') : '/index.php/apps/calendar/' }, '\u2190 ' + tr('Back to the calendar'))); }
 		if (M.full) {
 			if (r.state === 'free' && removable(r)) { extra.push(button(tr('Delete'), function () { finish(D.deleteEvent(r.href, r.etag), 'deleteSlot'); })); }
 			if (r.state === 'booked') { extra.push(button(tr('Mark for cancellation'), function () { finish(putSlot(r, { state: 'cancel' }), 'markCancel'); })); }
@@ -1071,8 +1101,12 @@
 		}
 		kids.push(el('div', { class: 'vp-row vp-end' }, [extra, button(tr('Cancel'), close), button(tr('Save'), function () {
 			var name = M.person.trim(), first = M.firstName.trim(), has = !!(name || first), ch = {};
-			if (!M.full && !name) { note(tr('Please enter a name.'), 'error'); return; }
 			if (M.sms && !M.phone.trim()) { note(tr('An SMS reminder needs a phone number.'), 'error'); return; }
+			// required to book: name, first name, phone; leaving all empty releases the slot
+			if (!M.full || has) {
+				var miss = [[name, tr('Name')], [first, tr('First name')], [M.phone.trim(), tr('Phone')]].filter(function (f) { return !f[0]; }).map(function (f) { return f[1]; });
+				if (miss.length) { note(tr('Please fill in: {fields}.', { fields: miss.join(', ') }), 'error'); return; }
+			}
 			if (M.full) {
 				var t = C.byId(S.cfg.types, M.typeId);
 				if (t && t.code !== r.typeCode) { ch.typeCode = t.code; ch.colorHex = typeColor(t, r.practId); ch.paid = !!t.paid; }
@@ -1617,10 +1651,13 @@
 		rootEl = document.getElementById('visitplan-root'); if (!rootEl) { return; }
 		rootEl.textContent = tr('Loading \u2026');
 		return loadCfg().then(function () { D.init(S.uid); return D.listCalendars().then(function (l) { S.cals = l; }, function (e) { S.msg = { text: tr('The calendars could not be read: {msg}', { msg: e.message }), kind: 'error' }; }); })
-			.then(function () { render(); return autoRoll(); }, function (e) { rootEl.textContent = e.message; });
+			.then(function () { render(); return autoRoll(); }, function (e) { rootEl.textContent = e.message; })
+			.then(function () { return guard(openFromLink()); });
 	}
 	if (typeof document !== 'undefined') {
 		if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); } else { start(); }
+		// a link to another slot while VisitPlan is open
+		if (root.addEventListener) { root.addEventListener('hashchange', function () { if (S.cfg) { guard(openFromLink()); } }); }
 	}
-	VP.ui = { TABS: TABS, autoRoll: autoRoll, state: function () { return S; } };
+	VP.ui = { TABS: TABS, autoRoll: autoRoll, openFromLink: openFromLink, state: function () { return S; } };
 })(typeof window !== 'undefined' ? window : globalThis);

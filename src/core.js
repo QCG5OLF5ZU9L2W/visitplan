@@ -7,12 +7,15 @@
 	'use strict';
 	var VP = root.VisitPlan = root.VisitPlan || {};
 
-	/** zone: write times in this time zone instead of UTC where its rules are known. noteInTitle: show the remark in the title. */
-	var opts = { zone: '', noteInTitle: false };
+	/**
+	 * zone: write times in this time zone instead of UTC where its rules are known. noteInTitle: show the remark in the title.
+	 * appUrl: absolute address of VisitPlan; when set, every slot carries a link to edit it in VisitPlan.
+	 */
+	var opts = { zone: '', noteInTitle: false, appUrl: '' };
 	/** How slots that do not take place are shown: free slot dropped (off), booked slot to be cancelled (cancel), cancellation done (cancelled). */
 	var DISPLAY = { offPrefix: 'ENTF\u00C4LLT', donePrefix: 'ABGESAGT', offColor: '#D3D3D3', cancelColor: '#FFA07A', doneColor: '#D8BFD8' };
 	function setOptions(o) {
-		o = o || {}; opts.zone = o.zone || ''; opts.noteInTitle = !!o.noteInTitle;
+		o = o || {}; opts.zone = o.zone || ''; opts.noteInTitle = !!o.noteInTitle; opts.appUrl = o.appUrl || '';
 		Object.keys(DISPLAY).forEach(function (k) { opts[k] = typeof o[k] === 'string' && o[k].trim() ? o[k].trim() : DISPLAY[k]; });
 	}
 	/** True when the slot carries a person: booked, to be cancelled or cancelled. */
@@ -320,9 +323,22 @@
 	var YES = /^(ja|j|yes|y|x|1|true|oui|si|s\u00ED|tak)$/i;
 	/** First name, then name: the order used in the title and in lists. */
 	function fullName(ev) { return [ev.firstName, ev.person].filter(Boolean).join(' '); }
-	/** The template every slot carries in its description, so that it can be filled in right in the calendar. */
-	function describe(ev) {
-		var L = FIELD_LABELS, lines = [L.person + ': ' + (ev.person || ''), L.firstName + ': ' + (ev.firstName || ''), L.email + ': ' + (ev.email || ''), L.phone + ': ' + (ev.phone || ''), L.sms + ': ' + (ev.sms ? 'ja' : 'nein'), L.note + ': ' + (ev.note || '')];
+	/** The two fixed lines on top of the template: the link to the slot in VisitPlan and the required fields. */
+	var LINK_LINE = '\u25B6 In VisitPlan bearbeiten: ', REQUIRED_LINE = 'Pflichtfelder: Name, Vorname, Telefon';
+	/** Address that opens one slot in VisitPlan: #slot=practitioner/local date/UID. Empty without an app address. */
+	function slotLink(ev) {
+		if (!opts.appUrl || !ev.uid || !ev.practId || !ev.start) { return ''; }
+		return opts.appUrl + '#slot=' + encodeURIComponent(ev.practId) + '/' + utcToZoned(ev.start, opts.zone || 'UTC').date + '/' + encodeURIComponent(ev.uid);
+	}
+	/** Practitioner, date and UID from such an address or its hash; null when it is none. */
+	function parseSlotLink(s) {
+		var m = /#slot=([^/]+)\/(\d{4}-\d{2}-\d{2})\/(.+)$/.exec(String(s || ''));
+		try { return m ? { practId: decodeURIComponent(m[1]), date: m[2], uid: decodeURIComponent(m[3]) } : null; } catch (e) { return null; }
+	}
+	/** The template every slot carries in its description, so that it can be filled in right in the calendar; with a link, two fixed lines on top. */
+	function describe(ev, link) {
+		var L = FIELD_LABELS, lines = link ? [LINK_LINE + link, REQUIRED_LINE] : [];
+		lines = lines.concat([L.person + ': ' + (ev.person || ''), L.firstName + ': ' + (ev.firstName || ''), L.email + ': ' + (ev.email || ''), L.phone + ': ' + (ev.phone || ''), L.sms + ': ' + (ev.sms ? 'ja' : 'nein'), L.note + ': ' + (ev.note || '')]);
 		// why the slot does not take place; only present on dropped and cancelled slots
 		if (ev.reason) { lines.push(L.reason + ': ' + ev.reason); }
 		if (ev.notes) { lines.push('', ev.notes); }
@@ -330,14 +346,17 @@
 	}
 	/** Read the template back: { found, fields, notes }. Lines that are not template fields are kept as notes. */
 	function parseDescription(text) {
-		var fields = {}, notes = [], found = false;
+		var fields = {}, notes = [], found = false, link = false;
 		String(text || '').split(/\r?\n/).forEach(function (line) {
+			// the fixed lines on top are written anew each time, never kept as a note
+			if (line.indexOf(LINK_LINE.trim()) >= 0 && /^\s*\u25B6/.test(line)) { link = true; return; }
+			if (/^\s*Pflichtfelder\s*:/i.test(line)) { return; }
 			var m = /^\s*([^:]{1,40}):\s*(.*)$/.exec(line), key = null;
-			if (m) { var label = m[1].trim().toLowerCase(); Object.keys(FIELD_ALIASES).forEach(function (k) { if (!key && (label === FIELD_LABELS[k].toLowerCase() || FIELD_ALIASES[k].indexOf(label) >= 0)) { key = k; } }); }
+			if (m) { var label = m[1].replace(/\*+\s*$/, '').trim().toLowerCase(); Object.keys(FIELD_ALIASES).forEach(function (k) { if (!key && (label === FIELD_LABELS[k].toLowerCase() || FIELD_ALIASES[k].indexOf(label) >= 0)) { key = k; } }); }
 			if (key && !(key in fields)) { fields[key] = m[2].trim(); found = true; } else { notes.push(line); }
 		});
 		if (found) { fields.sms = YES.test(fields.sms || ''); }
-		return { found: found, fields: fields, notes: notes.join('\n').trim() };
+		return { found: found, fields: fields, notes: notes.join('\n').trim(), link: link };
 	}
 	/**
 	 * End of a reservation a service has put into the remark: "Reserviert bis DD.MM.YYYY HH:MM" (local time of the practice).
@@ -381,7 +400,7 @@
 		}
 		L.push('SUMMARY:' + esc(summaryFor(ev, cancelPrefix)));
 		L.push('STATUS:CONFIRMED');
-		if (ev.kind === 'slot') { L.push('DESCRIPTION:' + esc(describe(hasPerson(ev.state) ? ev : { notes: ev.notes, reason: ev.state === 'off' ? ev.reason : '' }))); } else if (ev.description) { L.push('DESCRIPTION:' + esc(ev.description)); }
+		if (ev.kind === 'slot') { L.push('DESCRIPTION:' + esc(describe(hasPerson(ev.state) ? ev : { notes: ev.notes, reason: ev.state === 'off' ? ev.reason : '' }, slotLink(ev)))); } else if (ev.description) { L.push('DESCRIPTION:' + esc(ev.description)); }
 		if (ev.location) { L.push('LOCATION:' + esc(ev.location)); }
 		L.push('X-VISITPLAN-KIND:' + esc(ev.kind));
 		if (ev.practId) { L.push('X-VISITPLAN-PRACTITIONER:' + esc(ev.practId)); }
@@ -478,6 +497,8 @@
 			// The description is what people edit in the calendar app, so it wins over the hidden fields.
 			var pd = parseDescription(o.description), changed = false, st = o.state;
 			o.notes = pd.found ? pd.notes : o.description;
+			/** noLink: the template lacks the link to VisitPlan; such slots are rewritten when shown, if they lie in the future. */
+			o.noLink = pd.found && !pd.link;
 			if (pd.found) {
 				['person', 'firstName', 'email', 'phone', 'note'].forEach(function (k) { var val = pd.fields[k] || ''; if (st !== 'free' || val) { if (val !== o[k]) { changed = true; } o[k] = val; } });
 				if (!('note' in pd.fields)) { changed = true; }
@@ -562,5 +583,5 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, DISPLAY: DISPLAY };
+		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, DISPLAY: DISPLAY };
 })(typeof window !== 'undefined' ? window : globalThis);

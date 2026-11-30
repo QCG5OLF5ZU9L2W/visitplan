@@ -27,12 +27,16 @@ final class SlotSync {
 	private const ALIASES = ['person' => ['name', 'nachname', 'last name', 'surname'], 'firstName' => ['vorname', 'first name', 'given name'], 'email' => ['e-mail', 'email', 'mail'],
 		'phone' => ['telefon', 'telefonnummer', 'phone', 'tel', 'mobil'], 'sms' => ['sms-erinnerung', 'sms erinnerung', 'sms-reminder', 'sms reminder', 'sms'],
 		'note' => ['anmerkung', 'anmerkungen', 'bemerkung', 'notiz', 'note', 'remark', 'comment'], 'reason' => ['grund', 'reason']];
+	/** The two fixed lines on top of the template, as in src/core.js. */
+	private const LINK_LINE = '▶ In VisitPlan bearbeiten: ';
+	private const REQUIRED_LINE = 'Pflichtfelder: Name, Vorname, Telefon';
 	private const YES = '/^(ja|j|yes|y|x|1|true|oui|si|sí|tak)$/iu';
 	private const CSS3 = 'aliceblue:f0f8ff,antiquewhite:faebd7,aquamarine:7fffd4,azure:f0ffff,beige:f5f5dc,bisque:ffe4c4,blanchedalmond:ffebcd,burlywood:deb887,cornsilk:fff8dc,gainsboro:dcdcdc,honeydew:f0fff0,khaki:f0e68c,lavender:e6e6fa,lavenderblush:fff0f5,lemonchiffon:fffacd,lightblue:add8e6,lightcyan:e0ffff,lightgoldenrodyellow:fafad2,lightgray:d3d3d3,lightgreen:90ee90,lightpink:ffb6c1,lightsalmon:ffa07a,lightskyblue:87cefa,lightsteelblue:b0c4de,lightyellow:ffffe0,linen:faf0e6,mintcream:f5fffa,mistyrose:ffe4e1,moccasin:ffe4b5,navajowhite:ffdead,oldlace:fdf5e6,palegoldenrod:eee8aa,palegreen:98fb98,paleturquoise:afeeee,palevioletred:db7093,papayawhip:ffefd5,peachpuff:ffdab9,pink:ffc0cb,plum:dda0dd,powderblue:b0e0e6,seashell:fff5ee,silver:c0c0c0,skyblue:87ceeb,thistle:d8bfd8,wheat:f5deb3,whitesmoke:f5f5f5,red:ff0000,green:008000,blue:0000ff,yellow:ffff00,orange:ffa500,purple:800080,teal:008080,navy:000080,maroon:800000,olive:808000,gray:808080,black:000000,brown:a52a2a,crimson:dc143c,coral:ff7f50,tomato:ff6347,gold:ffd700,orchid:da70d6,violet:ee82ee,indigo:4b0082,turquoise:40e0d0,salmon:fa8072,sienna:a0522d,steelblue:4682b4,royalblue:4169e1,seagreen:2e8b57,forestgreen:228b22,darkgreen:006400,darkblue:00008b,darkred:8b0000,darkorange:ff8c00,slategray:708090,dimgray:696969,firebrick:b22222,chocolate:d2691e,peru:cd853f,tan:d2b48c,goldenrod:daa520,limegreen:32cd32,mediumseagreen:3cb371,cadetblue:5f9ea0,dodgerblue:1e90ff,cornflowerblue:6495ed,mediumpurple:9370db,slateblue:6a5acd,hotpink:ff69b4,deeppink:ff1493,darkviolet:9400d3,darkcyan:008b8b,darkkhaki:bdb76b,rosybrown:bc8f8f,sandybrown:f4a460,yellowgreen:9acd32,mediumaquamarine:66cdaa,darkseagreen:8fbc8f,mediumturquoise:48d1cc,darkslategray:2f4f4f,midnightblue:191970';
 
 	/**
 	 * @param string $ics the entry as it is being saved
-	 * @param array $settings the `settings` object of the planning data
+	 * @param array $settings the `settings` object of the planning data, plus `appUrl`: the absolute address of
+	 *                        VisitPlan for the link in the template (none: no link)
 	 * @return string|null the entry to store instead, or null when nothing has to change
 	 */
 	public static function apply(string $ics, array $settings, \DateTimeInterface $now): ?string {
@@ -186,7 +190,15 @@ final class SlotSync {
 			$d[$k] = is_string($v) && trim($v) !== '' ? trim($v) : $def;
 		}
 		$own = ['SUMMARY:' . self::esc(self::summaryFor($o, $code, $cancelPrefix, $d, !empty($settings['noteInTitle'])))];
-		$own[] = 'DESCRIPTION:' . self::esc(self::describe(self::hasPerson($st) ? $o : ['notes' => $o['notes'], 'reason' => $st === 'off' ? $o['reason'] : '']));
+		$link = '';
+		$appUrl = (string)($settings['appUrl'] ?? '');
+		$uid = $g('UID');
+		$practId = $g('X-VISITPLAN-PRACTITIONER');
+		if ($appUrl !== '' && $uid !== '' && $practId !== '') {
+			$day = $start->setTimezone(new \DateTimeZone($tz))->format('Y-m-d');
+			$link = $appUrl . '#slot=' . self::encodeUri($practId) . '/' . $day . '/' . self::encodeUri($uid);
+		}
+		$own[] = 'DESCRIPTION:' . self::esc(self::describe(self::hasPerson($st) ? $o : ['notes' => $o['notes'], 'reason' => $st === 'off' ? $o['reason'] : ''], $link));
 		$typeColor = $g('X-VISITPLAN-COLOR');
 		$shown = $st === 'off' ? $d['offColor'] : ($st === 'cancel' ? $d['cancelColor'] : ($st === 'cancelled' ? $d['doneColor'] : $typeColor));
 		if (!self::isHex($shown)) {
@@ -298,8 +310,15 @@ final class SlotSync {
 		$found = false;
 		foreach (preg_split('/\r?\n/', $text) as $line) {
 			$key = null;
+			// the fixed lines on top are written anew each time, never kept as a note
+			if (preg_match('/^\s*▶/u', $line) && str_contains($line, trim(self::LINK_LINE))) {
+				continue;
+			}
+			if (preg_match('/^\s*Pflichtfelder\s*:/iu', $line)) {
+				continue;
+			}
 			if (preg_match('/^\s*([^:]{1,40}):\s*(.*)$/u', $line, $m)) {
-				$label = mb_strtolower(trim($m[1]));
+				$label = mb_strtolower(trim(preg_replace('/\*+\s*$/', '', $m[1])));
 				foreach (self::ALIASES as $k => $aliases) {
 					if ($key === null && ($label === mb_strtolower(self::LABELS[$k]) || in_array($label, $aliases, true))) {
 						$key = $k;
@@ -355,10 +374,11 @@ final class SlotSync {
 		return $pre !== '' ? $pre . ' · ' . $t : $t;
 	}
 
-	private static function describe(array $o): string {
+	private static function describe(array $o, string $link): string {
 		$L = self::LABELS;
-		$lines = [$L['person'] . ': ' . ($o['person'] ?? ''), $L['firstName'] . ': ' . ($o['firstName'] ?? ''), $L['email'] . ': ' . ($o['email'] ?? ''),
-			$L['phone'] . ': ' . ($o['phone'] ?? ''), $L['sms'] . ': ' . (!empty($o['sms']) ? 'ja' : 'nein'), $L['note'] . ': ' . ($o['note'] ?? '')];
+		$lines = $link !== '' ? [self::LINK_LINE . $link, self::REQUIRED_LINE] : [];
+		array_push($lines, $L['person'] . ': ' . ($o['person'] ?? ''), $L['firstName'] . ': ' . ($o['firstName'] ?? ''), $L['email'] . ': ' . ($o['email'] ?? ''),
+			$L['phone'] . ': ' . ($o['phone'] ?? ''), $L['sms'] . ': ' . (!empty($o['sms']) ? 'ja' : 'nein'), $L['note'] . ': ' . ($o['note'] ?? ''));
 		if (!empty($o['reason'])) {
 			$lines[] = $L['reason'] . ': ' . $o['reason'];
 		}
@@ -366,6 +386,11 @@ final class SlotSync {
 			array_push($lines, '', $o['notes']);
 		}
 		return implode("\n", $lines);
+	}
+
+	/** Like encodeURIComponent in JavaScript, so that both write the same link. */
+	private static function encodeUri(string $s): string {
+		return strtr(rawurlencode($s), ['%21' => '!', '%2A' => '*', '%27' => "'", '%28' => '(', '%29' => ')']);
 	}
 
 	private static function isHex(string $s): bool {

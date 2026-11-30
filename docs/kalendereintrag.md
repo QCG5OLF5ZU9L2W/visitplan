@@ -60,6 +60,8 @@ Farbe sind in den Einstellungen wählbar.
 Jeder Termin trägt in der Beschreibung diese Vorlage, auch wenn er frei ist:
 
 ```
+▶ In VisitPlan bearbeiten: https://cloud.example.org/index.php/apps/visitplan/#slot=a1b2c3d4/2027-06-14/vp-3f9a…
+Pflichtfelder: Name, Vorname, Telefon
 Name: 
 Vorname: 
 E-Mail: 
@@ -67,6 +69,16 @@ Telefon:
 SMS-Erinnerung: nein
 Anmerkung: 
 ```
+
+- **Die beiden Zeilen oben (ab 0.5.19)** schreibt VisitPlan bei jedem Schreiben neu: den Link, der
+  diesen Termin in VisitPlan öffnet (`#slot=<Behandler-ID>/<Datum>/<UID>`, Datum in Ortszeit der
+  Praxis), und die Pflichtfelder. Sie sind keine Felder und keine Notiz. Dienste lassen sie stehen
+  oder lassen sie weg; ändern sollen sie sie nicht. Termine ohne diese Zeilen werden weiter
+  gelesen; künftige bekommen sie, wenn sie in VisitPlan angezeigt werden.
+- Die Feldnamen bleiben ohne Sternchen. „Name*:“ und ähnliche Schreibweisen werden trotzdem erkannt.
+- **Pflichtfelder:** In VisitPlan wird nur mit Name, Vorname und Telefon belegt. Dienste füllen
+  diese drei ebenfalls aus. Für den Zustand gilt weiter: Name oder Vorname genügt, damit der Termin
+  als belegt gilt.
 
 - Die Vorlage lässt sich direkt in der Kalender-App ausfüllen. Steht bei „Name“ oder „Vorname“ etwas, gilt der Termin als belegt; sind beide leer, gilt er als frei.
 - **Abgleich beim Speichern (ab 0.5.18):** Wird ein Termin über CalDAV gespeichert, in der Kalender-App oder von einem Dienst, zieht der Server Titel, Zustand, Farbe und die `X-VISITPLAN`-Felder sofort aus der Beschreibung nach. Er ändert dabei nur diese Zeilen und nur Termine, die noch nicht vorbei sind. Ist der Abgleich in den Einstellungen ausgeschaltet, geschieht das wie bisher erst beim nächsten Anzeigen der Termine in VisitPlan. **Die Beschreibung hat Vorrang vor den `X-VISITPLAN`-Feldern.**

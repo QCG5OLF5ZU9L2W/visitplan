@@ -8,12 +8,15 @@
 	'use strict';
 	var VP = root.VisitPlan = root.VisitPlan || {};
 
-	/** zone: write times in this time zone instead of UTC where its rules are known. noteInTitle: show the remark in the title. */
-	var opts = { zone: '', noteInTitle: false };
+	/**
+	 * zone: write times in this time zone instead of UTC where its rules are known. noteInTitle: show the remark in the title.
+	 * appUrl: absolute address of VisitPlan; when set, every slot carries a link to edit it in VisitPlan.
+	 */
+	var opts = { zone: '', noteInTitle: false, appUrl: '' };
 	/** How slots that do not take place are shown: free slot dropped (off), booked slot to be cancelled (cancel), cancellation done (cancelled). */
 	var DISPLAY = { offPrefix: 'ENTF\u00C4LLT', donePrefix: 'ABGESAGT', offColor: '#D3D3D3', cancelColor: '#FFA07A', doneColor: '#D8BFD8' };
 	function setOptions(o) {
-		o = o || {}; opts.zone = o.zone || ''; opts.noteInTitle = !!o.noteInTitle;
+		o = o || {}; opts.zone = o.zone || ''; opts.noteInTitle = !!o.noteInTitle; opts.appUrl = o.appUrl || '';
 		Object.keys(DISPLAY).forEach(function (k) { opts[k] = typeof o[k] === 'string' && o[k].trim() ? o[k].trim() : DISPLAY[k]; });
 	}
 	/** True when the slot carries a person: booked, to be cancelled or cancelled. */
@@ -321,9 +324,22 @@
 	var YES = /^(ja|j|yes|y|x|1|true|oui|si|s\u00ED|tak)$/i;
 	/** First name, then name: the order used in the title and in lists. */
 	function fullName(ev) { return [ev.firstName, ev.person].filter(Boolean).join(' '); }
-	/** The template every slot carries in its description, so that it can be filled in right in the calendar. */
-	function describe(ev) {
-		var L = FIELD_LABELS, lines = [L.person + ': ' + (ev.person || ''), L.firstName + ': ' + (ev.firstName || ''), L.email + ': ' + (ev.email || ''), L.phone + ': ' + (ev.phone || ''), L.sms + ': ' + (ev.sms ? 'ja' : 'nein'), L.note + ': ' + (ev.note || '')];
+	/** The two fixed lines on top of the template: the link to the slot in VisitPlan and the required fields. */
+	var LINK_LINE = '\u25B6 In VisitPlan bearbeiten: ', REQUIRED_LINE = 'Pflichtfelder: Name, Vorname, Telefon';
+	/** Address that opens one slot in VisitPlan: #slot=practitioner/local date/UID. Empty without an app address. */
+	function slotLink(ev) {
+		if (!opts.appUrl || !ev.uid || !ev.practId || !ev.start) { return ''; }
+		return opts.appUrl + '#slot=' + encodeURIComponent(ev.practId) + '/' + utcToZoned(ev.start, opts.zone || 'UTC').date + '/' + encodeURIComponent(ev.uid);
+	}
+	/** Practitioner, date and UID from such an address or its hash; null when it is none. */
+	function parseSlotLink(s) {
+		var m = /#slot=([^/]+)\/(\d{4}-\d{2}-\d{2})\/(.+)$/.exec(String(s || ''));
+		try { return m ? { practId: decodeURIComponent(m[1]), date: m[2], uid: decodeURIComponent(m[3]) } : null; } catch (e) { return null; }
+	}
+	/** The template every slot carries in its description, so that it can be filled in right in the calendar; with a link, two fixed lines on top. */
+	function describe(ev, link) {
+		var L = FIELD_LABELS, lines = link ? [LINK_LINE + link, REQUIRED_LINE] : [];
+		lines = lines.concat([L.person + ': ' + (ev.person || ''), L.firstName + ': ' + (ev.firstName || ''), L.email + ': ' + (ev.email || ''), L.phone + ': ' + (ev.phone || ''), L.sms + ': ' + (ev.sms ? 'ja' : 'nein'), L.note + ': ' + (ev.note || '')]);
 		// why the slot does not take place; only present on dropped and cancelled slots
 		if (ev.reason) { lines.push(L.reason + ': ' + ev.reason); }
 		if (ev.notes) { lines.push('', ev.notes); }
@@ -331,14 +347,17 @@
 	}
 	/** Read the template back: { found, fields, notes }. Lines that are not template fields are kept as notes. */
 	function parseDescription(text) {
-		var fields = {}, notes = [], found = false;
+		var fields = {}, notes = [], found = false, link = false;
 		String(text || '').split(/\r?\n/).forEach(function (line) {
+			// the fixed lines on top are written anew each time, never kept as a note
+			if (line.indexOf(LINK_LINE.trim()) >= 0 && /^\s*\u25B6/.test(line)) { link = true; return; }
+			if (/^\s*Pflichtfelder\s*:/i.test(line)) { return; }
 			var m = /^\s*([^:]{1,40}):\s*(.*)$/.exec(line), key = null;
-			if (m) { var label = m[1].trim().toLowerCase(); Object.keys(FIELD_ALIASES).forEach(function (k) { if (!key && (label === FIELD_LABELS[k].toLowerCase() || FIELD_ALIASES[k].indexOf(label) >= 0)) { key = k; } }); }
+			if (m) { var label = m[1].replace(/\*+\s*$/, '').trim().toLowerCase(); Object.keys(FIELD_ALIASES).forEach(function (k) { if (!key && (label === FIELD_LABELS[k].toLowerCase() || FIELD_ALIASES[k].indexOf(label) >= 0)) { key = k; } }); }
 			if (key && !(key in fields)) { fields[key] = m[2].trim(); found = true; } else { notes.push(line); }
 		});
 		if (found) { fields.sms = YES.test(fields.sms || ''); }
-		return { found: found, fields: fields, notes: notes.join('\n').trim() };
+		return { found: found, fields: fields, notes: notes.join('\n').trim(), link: link };
 	}
 	/**
 	 * End of a reservation a service has put into the remark: "Reserviert bis DD.MM.YYYY HH:MM" (local time of the practice).
@@ -382,7 +401,7 @@
 		}
 		L.push('SUMMARY:' + esc(summaryFor(ev, cancelPrefix)));
 		L.push('STATUS:CONFIRMED');
-		if (ev.kind === 'slot') { L.push('DESCRIPTION:' + esc(describe(hasPerson(ev.state) ? ev : { notes: ev.notes, reason: ev.state === 'off' ? ev.reason : '' }))); } else if (ev.description) { L.push('DESCRIPTION:' + esc(ev.description)); }
+		if (ev.kind === 'slot') { L.push('DESCRIPTION:' + esc(describe(hasPerson(ev.state) ? ev : { notes: ev.notes, reason: ev.state === 'off' ? ev.reason : '' }, slotLink(ev)))); } else if (ev.description) { L.push('DESCRIPTION:' + esc(ev.description)); }
 		if (ev.location) { L.push('LOCATION:' + esc(ev.location)); }
 		L.push('X-VISITPLAN-KIND:' + esc(ev.kind));
 		if (ev.practId) { L.push('X-VISITPLAN-PRACTITIONER:' + esc(ev.practId)); }
@@ -479,6 +498,8 @@
 			// The description is what people edit in the calendar app, so it wins over the hidden fields.
 			var pd = parseDescription(o.description), changed = false, st = o.state;
 			o.notes = pd.found ? pd.notes : o.description;
+			/** noLink: the template lacks the link to VisitPlan; such slots are rewritten when shown, if they lie in the future. */
+			o.noLink = pd.found && !pd.link;
 			if (pd.found) {
 				['person', 'firstName', 'email', 'phone', 'note'].forEach(function (k) { var val = pd.fields[k] || ''; if (st !== 'free' || val) { if (val !== o[k]) { changed = true; } o[k] = val; } });
 				if (!('note' in pd.fields)) { changed = true; }
@@ -563,7 +584,7 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, DISPLAY: DISPLAY };
+		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, DISPLAY: DISPLAY };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /**
@@ -792,7 +813,9 @@
 	function guard(promise) { return Promise.resolve(promise).catch(function (e) { progress(''); note(e && e.message ? e.message : String(e), 'error'); }); }
 	function tz() { return S.cfg.settings.tz || 'Europe/Berlin'; }
 	/** Hand the settings that shape a calendar entry to the core. */
-	function applyOptions() { if (S.cfg) { var s = S.cfg.settings; C.setOptions({ zone: tz(), noteInTitle: !!s.noteInTitle, offPrefix: s.offPrefix, donePrefix: s.donePrefix, offColor: s.offColor, cancelColor: s.cancelColor, doneColor: s.doneColor }); } }
+	/** Absolute address of VisitPlan, for the link in every slot; empty outside Nextcloud. */
+	function appUrl() { var OC = root.OC || {}, origin = root.location && root.location.origin; return origin && typeof OC.generateUrl === 'function' ? origin + OC.generateUrl('/apps/visitplan/') : ''; }
+	function applyOptions() { if (S.cfg) { var s = S.cfg.settings; C.setOptions({ zone: tz(), appUrl: appUrl(), noteInTitle: !!s.noteInTitle, offPrefix: s.offPrefix, donePrefix: s.donePrefix, offColor: s.offColor, cancelColor: s.cancelColor, doneColor: s.doneColor }); } }
 	function pract(id) { return C.byId(S.cfg.practitioners, id); }
 	/** Colour of a type for a practitioner: the practitioner's own colour takes precedence over the colour of the type. */
 	function typeColor(t, practId) { var p = pract(practId), c = p && p.colors ? p.colors[t.id] : ''; return C.isHex(c) ? c : t.color; }
@@ -1604,11 +1627,11 @@
 		var F = S.slots; return (F.rows || []).filter(function (r) { return (!F.type || r.typeCode === F.type) && (!F.state || r.state === F.state) && (!F.weekday || String(C.weekday(r.date)) === F.weekday); });
 	}
 	function loadSlots() {
-		var F = S.slots, p = pract(F.practId); note('');
+		var F = S.slots, p = pract(F.practId); note(''); applyOptions();
 		return Promise.resolve().then(function () { checkRange(F.from, F.to); progress(tr('Reading the calendar \u2026')); return loadEvents(p, F.from, F.to, false); })
 			.then(function (events) {
 				progress(''); F.rows = mySlots(events, p);
-				var dirty = F.rows.filter(function (r) { return r.dirty; });
+				var link = !!appUrl(), dirty = F.rows.filter(function (r) { return r.dirty || (link && r.noLink && removable(r)); });
 				if (!dirty.length || F.syncing) { F.syncing = false; render(); return null; }
 				// Entries filled in or cleared in the calendar app: write title, state and template back in full, then read again.
 				F.syncing = true;
@@ -1733,6 +1756,31 @@
 			typeId: t ? t.id : '', start: C.fromMin(r.startMin), end: C.fromMin(r.endMin) };
 		render();
 	}
+	/**
+	 * Open the slot a calendar entry links to (#slot=practitioner/date/UID): the slots tab for that day and the dialog of the slot.
+	 * When the slot was moved to another day in the Calendar app, it is looked up in the whole year.
+	 */
+	function openFromLink() {
+		var L = C.parseSlotLink(root.location && root.location.hash), p = L ? pract(L.practId) : null, F = S.slots;
+		if (!L) { return Promise.resolve(); }
+		function notFound() { note(tr('The slot from the link was not found. It may have been deleted.'), 'error'); render(); }
+		if (!p) { notFound(); return Promise.resolve(); }
+		function find() { return (F.rows || []).filter(function (r) { return r.uid === L.uid; })[0]; }
+		function show(r) {
+			if (r.state === 'off') { note(tr('This slot is dropped and cannot be booked.'), 'error'); render(); return; }
+			openBooking(r); S.modal.fromLink = true; render();
+		}
+		function day(d) { S.tab = 'slots'; S.modal = null; F.practId = p.id; F.from = d; F.to = d; F.type = ''; F.state = ''; F.weekday = ''; return loadSlots(); }
+		return day(L.date).then(function () {
+			var r = find(); if (r) { show(r); return; }
+			var y = C.parseYmd(L.date).y;
+			return loadEvents(p, y + '-01-01', y + '-12-31', false).then(function (events) {
+				var o = mySlots(events, p).filter(function (e) { return e.uid === L.uid; })[0];
+				if (!o) { notFound(); return; }
+				return day(o.date).then(function () { var r2 = find(); if (r2) { show(r2); } else { notFound(); } });
+			});
+		});
+	}
 	function modal() {
 		var M = S.modal; if (!M) { return null; }
 		var r = M.row;
@@ -1744,13 +1792,16 @@
 				field(tr('Appointment type'), select(S.cfg.types.map(function (t) { return [t.id, t.code + ' \u2013 ' + t.name]; }), M.typeId, function (v) { M.typeId = v; }, { id: 'vp-edit-type' })),
 				field(tr('From'), input('time', M.start, function (v) { M.start = v; }, { id: 'vp-edit-from' })), field(tr('To'), input('time', M.end, function (v) { M.end = v; }, { id: 'vp-edit-to' }))]));
 		}
-		kids.push(field(tr('Name'), input('text', M.person, function (v) { M.person = v; }, { id: 'vp-person', autocomplete: 'off' }), 'vp-wide'),
-			field(tr('First name'), input('text', M.firstName, function (v) { M.firstName = v; }, { autocomplete: 'off' }), 'vp-wide'),
+		kids.push(field(tr('Name') + ' *', input('text', M.person, function (v) { M.person = v; }, { id: 'vp-person', autocomplete: 'off' }), 'vp-wide'),
+			field(tr('First name') + ' *', input('text', M.firstName, function (v) { M.firstName = v; }, { id: 'vp-first', autocomplete: 'off' }), 'vp-wide'),
 			field(tr('Email (optional)'), input('email', M.email, function (v) { M.email = v; }, { autocomplete: 'off' }), 'vp-wide'),
-			field(tr('Phone (optional)'), input('tel', M.phone, function (v) { M.phone = v; }, { autocomplete: 'off' }), 'vp-wide'),
+			field(tr('Phone') + ' *', input('tel', M.phone, function (v) { M.phone = v; }, { id: 'vp-phone', autocomplete: 'off' }), 'vp-wide'),
 			el('label', { class: 'vp-check' }, [input('checkbox', M.sms, function (v) { M.sms = v; }), tr('SMS reminder')]),
-			field(tr('Remark (optional)'), input('text', M.note, function (v) { M.note = v; }, { id: 'vp-edit-note', autocomplete: 'off' }), 'vp-wide'));
+			field(tr('Remark (optional)'), input('text', M.note, function (v) { M.note = v; }, { id: 'vp-edit-note', autocomplete: 'off' }), 'vp-wide'),
+			el('p', { class: 'vp-hint' }, tr('* Required to book')));
 		var extra = [];
+		// opened from the link in a calendar entry: a way back to the calendar
+		if (M.fromLink) { var OC = root.OC || {}; extra.push(el('a', { class: 'vp-back', href: typeof OC.generateUrl === 'function' ? OC.generateUrl('/apps/calendar/') : '/index.php/apps/calendar/' }, '\u2190 ' + tr('Back to the calendar'))); }
 		if (M.full) {
 			if (r.state === 'free' && removable(r)) { extra.push(button(tr('Delete'), function () { finish(D.deleteEvent(r.href, r.etag), 'deleteSlot'); })); }
 			if (r.state === 'booked') { extra.push(button(tr('Mark for cancellation'), function () { finish(putSlot(r, { state: 'cancel' }), 'markCancel'); })); }
@@ -1758,8 +1809,12 @@
 		}
 		kids.push(el('div', { class: 'vp-row vp-end' }, [extra, button(tr('Cancel'), close), button(tr('Save'), function () {
 			var name = M.person.trim(), first = M.firstName.trim(), has = !!(name || first), ch = {};
-			if (!M.full && !name) { note(tr('Please enter a name.'), 'error'); return; }
 			if (M.sms && !M.phone.trim()) { note(tr('An SMS reminder needs a phone number.'), 'error'); return; }
+			// required to book: name, first name, phone; leaving all empty releases the slot
+			if (!M.full || has) {
+				var miss = [[name, tr('Name')], [first, tr('First name')], [M.phone.trim(), tr('Phone')]].filter(function (f) { return !f[0]; }).map(function (f) { return f[1]; });
+				if (miss.length) { note(tr('Please fill in: {fields}.', { fields: miss.join(', ') }), 'error'); return; }
+			}
 			if (M.full) {
 				var t = C.byId(S.cfg.types, M.typeId);
 				if (t && t.code !== r.typeCode) { ch.typeCode = t.code; ch.colorHex = typeColor(t, r.practId); ch.paid = !!t.paid; }
@@ -2304,10 +2359,13 @@
 		rootEl = document.getElementById('visitplan-root'); if (!rootEl) { return; }
 		rootEl.textContent = tr('Loading \u2026');
 		return loadCfg().then(function () { D.init(S.uid); return D.listCalendars().then(function (l) { S.cals = l; }, function (e) { S.msg = { text: tr('The calendars could not be read: {msg}', { msg: e.message }), kind: 'error' }; }); })
-			.then(function () { render(); return autoRoll(); }, function (e) { rootEl.textContent = e.message; });
+			.then(function () { render(); return autoRoll(); }, function (e) { rootEl.textContent = e.message; })
+			.then(function () { return guard(openFromLink()); });
 	}
 	if (typeof document !== 'undefined') {
 		if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); } else { start(); }
+		// a link to another slot while VisitPlan is open
+		if (root.addEventListener) { root.addEventListener('hashchange', function () { if (S.cfg) { guard(openFromLink()); } }); }
 	}
-	VP.ui = { TABS: TABS, autoRoll: autoRoll, state: function () { return S; } };
+	VP.ui = { TABS: TABS, autoRoll: autoRoll, openFromLink: openFromLink, state: function () { return S; } };
 })(typeof window !== 'undefined' ? window : globalThis);

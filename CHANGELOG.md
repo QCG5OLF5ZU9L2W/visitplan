@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.19
+
+### Added
+- Every slot carries a link on top of its description, "In VisitPlan bearbeiten", that opens VisitPlan with the dialog of exactly this slot, with a way back to the calendar. A slot moved in the Calendar app is found within its year
+- A line on top of the template names the required fields. Future slots without these lines get them when they are shown in the slot list
+- The server sync on save writes the same lines
+
+### Changed
+- Booking in VisitPlan needs name, first name and phone
+- Labels with a star ("Name*:") are recognised in the template
+
 ## 0.5.18
 
 ### Added

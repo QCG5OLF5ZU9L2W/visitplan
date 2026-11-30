@@ -55,7 +55,10 @@ foreach ($data['cases'] as $case) {
 	}
 	// the template carries the person, so that VisitPlan reads the same state later
 	check(str_contains($p['DESCRIPTION'], 'Name: ' . $e['person']) && str_contains($p['DESCRIPTION'], 'Vorname: ' . $e['firstName']), "$name: template");
-	// writing it again changes nothing
+	// the link to the slot in VisitPlan and the required fields on top, written once
+	check(str_starts_with($p['DESCRIPTION'], "▶ In VisitPlan bearbeiten: {$data['link']}\nPflichtfelder: Name, Vorname, Telefon\nName: "), "$name: link on top");
+	check(substr_count($p['DESCRIPTION'], 'Pflichtfelder') === 1 && !str_contains($p['DESCRIPTION'], '*:'), "$name: fixed lines once, labels without stars");
+		// writing it again changes nothing
 	check(SlotSync::apply($out, $settings, $now) === null, "$name: second save leaves it alone");
 	// every line VisitPlan does not manage here stays, in the same order
 	$keep = array_values(array_filter($case['ics'], fn ($l) => !preg_match($managed, $l)));

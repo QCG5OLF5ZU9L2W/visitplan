@@ -2,8 +2,10 @@
  "_": "Shared by tests/core.test.js (rules of eventToObj) and tests/slot_sync.php (lib/Service/SlotSync.php). Lines of an entry are joined with CRLF.",
  "settings": {
   "tz": "Europe/Berlin",
-  "cancelPrefix": "ABSAGEN"
+  "cancelPrefix": "ABSAGEN",
+  "appUrl": "https://cloud.example.org/index.php/apps/visitplan/"
  },
+ "link": "https://cloud.example.org/index.php/apps/visitplan/#slot=p1/2030-01-14/vp-test-1",
  "now": "2029-12-01T10:00:00Z",
  "cases": [
   {
@@ -367,6 +369,86 @@
     "summary": "KG: Erika Muster",
     "color": "palegreen",
     "transp": false,
+    "person": "Muster",
+    "firstName": "Erika",
+    "note": "",
+    "phone": "0221 5550101",
+    "sms": true
+   }
+  },
+  {
+   "name": "starred labels under the fixed lines, filled in the Calendar app",
+   "ics": [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//VisitPlan//VisitPlan//EN",
+    "BEGIN:VEVENT",
+    "UID:vp-test-1",
+    "DTSTAMP:20291201T100000Z",
+    "DTSTART;TZID=Europe/Berlin:20300114T081500",
+    "DTEND;TZID=Europe/Berlin:20300114T083500",
+    "SUMMARY:KG",
+    "STATUS:CONFIRMED",
+    "DESCRIPTION:▶ In VisitPlan bearbeiten: https://cloud.example.org/index.php/apps/visitplan/#slot=p1/2030-01-14/vp-test-1\\nPflichtfelder: Name\\, Vorname\\, Telefon\\nName*: Muster\\nVorname*: Erika\\nE-Mail: \\nTelefon*: 0221 5550101\\nSMS-Erinnerung: ja\\nAnmerkung: ",
+    "X-VISITPLAN-KIND:slot",
+    "X-VISITPLAN-PRACTITIONER:p1",
+    "X-VISITPLAN-BATCH:b1",
+    "CATEGORIES:KG",
+    "COLOR:palegreen",
+    "X-VISITPLAN-COLOR:#98FB98",
+    "X-VISITPLAN-STATE:free",
+    "X-VISITPLAN-TYPE:KG",
+    "X-VISITPLAN-PAID:1",
+    "END:VEVENT",
+    "END:VCALENDAR"
+   ],
+   "expect": {
+    "state": "booked",
+    "summary": "KG: Erika Muster",
+    "color": "palegreen",
+    "transp": false,
+    "notes": "",
+    "person": "Muster",
+    "firstName": "Erika",
+    "note": "",
+    "phone": "0221 5550101",
+    "sms": true
+   }
+  },
+  {
+   "name": "booked slot with the fixed lines as VisitPlan writes it",
+   "unchanged": true,
+   "ics": [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//VisitPlan//VisitPlan//EN",
+    "BEGIN:VEVENT",
+    "UID:vp-test-1",
+    "DTSTAMP:20291201T100000Z",
+    "DTSTART;TZID=Europe/Berlin:20300114T081500",
+    "DTEND;TZID=Europe/Berlin:20300114T083500",
+    "SUMMARY:KG: Erika Muster",
+    "STATUS:CONFIRMED",
+    "DESCRIPTION:▶ In VisitPlan bearbeiten: https://cloud.example.org/index.php/apps/visitplan/#slot=p1/2030-01-14/vp-test-1\\nPflichtfelder: Name\\, Vorname\\, Telefon\\nName: Muster\\nVorname: Erika\\nE-Mail: \\nTelefon: 0221 5550101\\nSMS-Erinnerung: ja\\nAnmerkung: ",
+    "X-VISITPLAN-KIND:slot",
+    "X-VISITPLAN-PRACTITIONER:p1",
+    "X-VISITPLAN-BATCH:b1",
+    "CATEGORIES:KG",
+    "COLOR:palegreen",
+    "X-VISITPLAN-COLOR:#98FB98",
+    "X-VISITPLAN-STATE:booked",
+    "X-VISITPLAN-TYPE:KG",
+    "X-VISITPLAN-PAID:1",
+    "X-VISITPLAN-PERSON:Muster",
+    "X-VISITPLAN-FIRSTNAME:Erika",
+    "X-VISITPLAN-SMS:1",
+    "X-VISITPLAN-PHONE:0221 5550101",
+    "END:VEVENT",
+    "END:VCALENDAR"
+   ],
+   "expect": {
+    "state": "booked",
+    "notes": "",
     "person": "Muster",
     "firstName": "Erika",
     "note": "",

@@ -9,7 +9,7 @@ So vergeben Sie einen freien Termin an eine Patientin.
 3. Bei **Von** und **Bis** den Tag oder die Woche eintragen.
 4. Auf **Termine anzeigen** klicken.
 5. Beim passenden freien Termin auf **Belegen** klicken.
-6. Name und Vorname eintragen. Wenn bekannt auch E-Mail und Telefon.
+6. Name, Vorname und Telefon eintragen. Diese drei sind Pflicht. Wenn bekannt auch die E-Mail.
 7. Haken bei **SMS-Erinnerung** setzen, wenn die Patientin das möchte.
 8. Auf **Speichern** klicken.
 
@@ -21,17 +21,26 @@ Der Termin heißt jetzt zum Beispiel „GYN: Erika Muster“.
 - **Kein Telefon, keine E-Mail:** Die Liste zeigt dann „ohne Kontaktdaten“. Bitte nachtragen, sonst kann niemand absagen.
 - **Anmerkung:** Für kurze Hinweise, zum Beispiel „bringt Überweisung mit“.
 
+## Aus dem Kalender heraus belegen
+
+In der App **Kalender** den Termin anklicken. Oben in der Beschreibung steht
+„▶ In VisitPlan bearbeiten“. Auf den Link klicken: VisitPlan öffnet sich mit genau diesem Termin.
+Nach dem Speichern führt **Zurück zum Kalender** zurück.
+
 ## Direkt im Kalender belegen
 
-Das geht auch in der App **Kalender**:
+Das geht auch ohne VisitPlan, in der App **Kalender**:
 
 1. Den Termin anklicken.
 2. In der Beschreibung steht eine Vorlage. Hinter „Name:“ und „Vorname:“ die Angaben schreiben.
 3. Speichern.
 
-Bitte nur die Vorlage ausfüllen und die Wörter davor stehen lassen. So sieht sie aus:
+Bitte nur die Vorlage ausfüllen und die Wörter davor stehen lassen. Die beiden Zeilen ganz oben
+nicht ändern. So sieht sie aus:
 
 ```
+▶ In VisitPlan bearbeiten: https://…
+Pflichtfelder: Name, Vorname, Telefon
 Name: Muster
 Vorname: Erika
 E-Mail: erika@example.org

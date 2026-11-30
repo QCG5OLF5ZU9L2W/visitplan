@@ -123,7 +123,7 @@ ok('person template in the description', () => {
 	const e = C.eventToObj(C.parseIcs(old)[0], 'Europe/Berlin', 'ABSAGEN'); assert.equal(e.state, 'booked'); assert.equal(e.person, 'Alt'); assert.equal(e.dirty, true);
 	// an entry with the template of 0.4 (no remark line) is completed as well
 	const v04 = synced.replace('\\nAnmerkung: MA Sono', ''); const f = C.eventToObj(C.parseIcs(v04)[0], 'Europe/Berlin', 'ABSAGEN'); assert.equal(f.dirty, true); assert.equal(f.state, 'booked');
-	assert.deepEqual(C.parseDescription('Hallo: Welt\nnur Text'), { found: false, fields: {}, notes: 'Hallo: Welt\nnur Text' });
+	assert.deepEqual(C.parseDescription('Hallo: Welt\nnur Text'), { found: false, fields: {}, notes: 'Hallo: Welt\nnur Text', link: false });
 });
 ok('alternating weeks', () => {
 	const two = { cycle: 2, cycleStart: '2027-08-04' }; // a Wednesday: its week (2 to 8 August) is week 1
@@ -263,17 +263,21 @@ ok('import of old entries by rules', () => {
 });
 ok('save-time sync: same rules as lib/Service/SlotSync.php (tests/sync_cases.json)', () => {
 	const data = require('./sync_cases.json'), st = data.settings;
-	C.setOptions({ zone: st.tz });
+	C.setOptions({ zone: st.tz, appUrl: st.appUrl });
 	data.cases.filter(c => !c.phpOnly).forEach(c => {
 		const o = C.eventToObj(C.parseIcs(c.ics.join('\r\n') + '\r\n')[0], st.tz, st.cancelPrefix), e = c.expect;
 		assert.equal(o.state, e.state, c.name + ': state');
 		['person', 'firstName', 'note', 'phone', 'sms'].forEach(k => assert.deepEqual(o[k], e[k], c.name + ': ' + k));
 		if ('reason' in e) { assert.equal(o.reason, e.reason, c.name + ': reason'); }
+		if ('notes' in e) { assert.equal(o.notes, e.notes, c.name + ': the fixed lines are no note'); }
+		assert.equal(o.noLink, !c.ics.some(l => l.indexOf('In VisitPlan bearbeiten') >= 0), c.name + ': link noticed');
 		if (c.unchanged) { return; }
 		assert.equal(C.summaryFor(o, st.cancelPrefix), e.summary, c.name + ': title');
 		const ics = C.buildIcs(o, st.cancelPrefix);
 		assert.equal((/\r\nCOLOR:([^\r]*)/.exec(ics) || [])[1], e.color, c.name + ': colour');
 		assert.equal(/\r\nTRANSP:/.test(ics), e.transp, c.name + ': blocks time');
+		const desc = C.parseIcs(ics)[0].DESCRIPTION.value.replace(/\\n/g, '\n').replace(/\\,/g, ',');
+		assert.ok(desc.indexOf('\u25B6 In VisitPlan bearbeiten: ' + data.link + '\nPflichtfelder: Name, Vorname, Telefon\nName: ') === 0, c.name + ': link on top');
 	});
 	C.setOptions({});
 });
