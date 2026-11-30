@@ -539,6 +539,14 @@
 		}
 		return o;
 	}
+	/** Blocks of a weekly pattern that overlap on the same weekday of the same week of the cycle, as pairs [a, b]. They are only warned about, not refused. */
+	function overlappingBlocks(blocks) {
+		var out = [], bs = (blocks || []).filter(function (b) { return b.start && b.end && toMin(b.end) > toMin(b.start); });
+		bs.forEach(function (a, i) { bs.slice(i + 1).forEach(function (b) {
+			if ((+a.week || 1) === (+b.week || 1) && +a.weekday === +b.weekday && toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end)) { out.push([a, b]); }
+		}); });
+		return out;
+	}
 	// ---------- waiting list (Nachrückliste): one task (VTODO) per person waiting for an earlier slot ----------
 	var WAIT_STATUS = { wait: 'NEEDS-ACTION', offered: 'IN-PROCESS', booked: 'COMPLETED', gone: 'CANCELLED' };
 	var CONSENT = { viaMail: 'Angebot per Mail', viaSms: 'Angebot per SMS' };
@@ -660,5 +668,5 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, todoToObj: todoToObj, buildTodo: buildTodo, matchWaiters: matchWaiters, offerDeadline: offerDeadline, reservedNote: reservedNote, WAIT_STATUS: WAIT_STATUS, DISPLAY: DISPLAY };
+		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, overlappingBlocks: overlappingBlocks, todoToObj: todoToObj, buildTodo: buildTodo, matchWaiters: matchWaiters, offerDeadline: offerDeadline, reservedNote: reservedNote, WAIT_STATUS: WAIT_STATUS, DISPLAY: DISPLAY };
 })(typeof window !== 'undefined' ? window : globalThis);

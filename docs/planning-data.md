@@ -79,7 +79,7 @@ know. When a field is renamed or removed, `version` is raised.
 | `settings.noteInTitle` | `true` when the remark is shown in the title of booked slots |
 | `settings.holidayOverrides` | Deviations from the holidays of the region: key of the holiday, `true` active in addition, `false` switched off |
 | `settings.closedDays` | Additional closed days of the whole practice with `date` (`YYYY-MM-DD`) and `label` |
-| `types[]` | Appointment types: `id`, `code` (short code, found in the calendar entry), `name`, `color` (hex), `duration` (minutes), `paid` |
+| `types[]` | Appointment types: `id`, `code` (short code, found in the calendar entry), `name`, `color` (hex), `duration` (minutes), `paid`, from 0.5.23 `resource`: name of a one-off resource (a device, a room) the type needs, empty when none. Two booked slots whose types name the same resource should not overlap; VisitPlan warns before booking, services should check the same |
 | `practitioners[]` | Practitioners: `id` (found as `X-VISITPLAN-PRACTITIONER` in the entry), `name`, calendars see below |
 | `practitioners[].waitlists` | From 0.5.21: the waiting lists (task lists, VTODO) of the practitioner, year → key, in the same key form as `calendars`; an entry is kept in the list of the year of its latest wished date. Layout of an entry: [calendar-entry.md](calendar-entry.md#waiting-list-entry) |
 | `vacations[]` | Absences: `practitionerId` (empty = whole practice), `from`, `to` (inclusive), `allDay`; with `allDay: false` also `fromMin` on the first and `toMin` on the last day, in minutes since midnight |

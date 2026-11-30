@@ -39,6 +39,8 @@ A slot carries its colour itself. A new colour of a type therefore only reaches 
 
 ## Weekly pattern
 
+Blocks that overlap on the same day are allowed but shown with a warning, because their slots then lie on top of each other.
+
 A pattern describes one week for one practitioner.
 
 - Choose a type next to "Draw with" and drag on a day to draw a block.
@@ -75,6 +77,8 @@ After you changed types or times in a pattern, the slots that are already rolled
 
 Show the slots of a practitioner for a period, then:
 
+- **Past slots** cannot be booked any more.
+- **One-off resources:** an appointment type can name a resource it needs, for example an ultrasound device (column "One-off resource" under Appointment types). When a slot is booked while another booked slot with the same resource overlaps it, at any practitioner, VisitPlan asks before booking.
 - **Book:** enter name, first name and phone (required), and if known email, whether an SMS reminder is wanted, and a remark. The title of a booked slot reads "code: first name name".
 - **From the Calendar app to VisitPlan:** The first line of every slot's description is a link, "In VisitPlan bearbeiten". It opens VisitPlan with the dialog of exactly this slot. Another free slot of the same day can be chosen in the dialog; what was typed stays. "Back to the calendar" leads to the week of the slot.
 - **Booking in the Calendar app:** Fill in the template in the description. Writing the name into the title instead ("SELF: Erika Muster") books the slot as well; the app then writes name and first name into the template.

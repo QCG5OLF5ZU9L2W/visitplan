@@ -317,6 +317,11 @@ ok('waiting list: entry as a task, who fits a slot, time to answer', () => {
 	assert.equal(C.reservedUntil(note, 'Europe/Berlin').toISOString(), '2027-01-11T09:00:00.000Z', 'read back as a reservation');
 	C.setOptions({});
 });
+ok('overlapping blocks of a weekly pattern', () => {
+	const b = (weekday, start, end, week) => ({ weekday, start, end, week });
+	const x = b(1, '08:00', '10:00'), y = b(1, '09:30', '11:00'), z = b(1, '10:00', '12:00'), w = b(2, '09:00', '10:00'), v = b(1, '09:00', '09:30', 2);
+	assert.deepEqual(C.overlappingBlocks([x, y, z, w, v]), [[x, y], [y, z]], 'touching blocks and other days or weeks do not count');
+});
 // CalDAV client: a delete that meets an entry that is gone already has done its job
 require('../src/dav.js');
 (async () => {

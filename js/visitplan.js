@@ -540,6 +540,14 @@
 		}
 		return o;
 	}
+	/** Blocks of a weekly pattern that overlap on the same weekday of the same week of the cycle, as pairs [a, b]. They are only warned about, not refused. */
+	function overlappingBlocks(blocks) {
+		var out = [], bs = (blocks || []).filter(function (b) { return b.start && b.end && toMin(b.end) > toMin(b.start); });
+		bs.forEach(function (a, i) { bs.slice(i + 1).forEach(function (b) {
+			if ((+a.week || 1) === (+b.week || 1) && +a.weekday === +b.weekday && toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end)) { out.push([a, b]); }
+		}); });
+		return out;
+	}
 	// ---------- waiting list (Nachrückliste): one task (VTODO) per person waiting for an earlier slot ----------
 	var WAIT_STATUS = { wait: 'NEEDS-ACTION', offered: 'IN-PROCESS', booked: 'COMPLETED', gone: 'CANCELLED' };
 	var CONSENT = { viaMail: 'Angebot per Mail', viaSms: 'Angebot per SMS' };
@@ -661,7 +669,7 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, todoToObj: todoToObj, buildTodo: buildTodo, matchWaiters: matchWaiters, offerDeadline: offerDeadline, reservedNote: reservedNote, WAIT_STATUS: WAIT_STATUS, DISPLAY: DISPLAY };
+		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, overlappingBlocks: overlappingBlocks, todoToObj: todoToObj, buildTodo: buildTodo, matchWaiters: matchWaiters, offerDeadline: offerDeadline, reservedNote: reservedNote, WAIT_STATUS: WAIT_STATUS, DISPLAY: DISPLAY };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /**
@@ -1232,6 +1240,13 @@
 		var typeOpts = S.cfg.types.map(function (t) { return [t.id, t.code + ' – ' + t.name + ' (' + t.duration + ' min)']; });
 		var dayOpts = [1, 2, 3, 4, 5, 6, 7].map(function (d) { return [String(d), weekdayName(d)]; });
 		kids.push(field(tr('Name of the pattern'), input('text', pat.name, function (v) { pat.name = v; }), 'vp-wide'));
+		// overlapping blocks are allowed (two rooms, two assistants), but usually a slip: say so
+		var clash = C.overlappingBlocks(pat.blocks);
+		if (clash.length) {
+			kids.push(el('p', { class: 'vp-warn', id: 'vp-overlap' }, tr('Blocks overlap: {list}. Both are rolled out, so their slots lie on top of each other.', { list: clash.map(function (c) {
+				return weekdayName(+c[0].weekday, 'short') + (C.cycleLength(pat) > 1 ? ' (' + tr('Week {letter}', { letter: 'ABCD'.charAt((+c[0].week || 1) - 1) }) + ')' : '') + ' ' + c[0].start + '\u2013' + c[0].end + ' / ' + c[1].start + '\u2013' + c[1].end;
+			}).join('; ') })));
+		}
 		var cyc = C.cycleLength(pat); if (!(P.week >= 1 && P.week <= cyc)) { P.week = 1; }
 		function inWeek(w) { return pat.blocks.filter(function (b) { return (+b.week || 1) === w; }); }
 		kids.push(el('div', { class: 'vp-row' }, [
@@ -1787,7 +1802,7 @@
 		rows.forEach(function (r) {
 			if (r.date !== lastDate) { lastDate = r.date; body.push(el('tr', { class: 'vp-dayrow' }, el('td', { colspan: '5' }, fmtDate(r.date)))); }
 			var acts = [];
-			if (r.state === 'free') { acts.push(button(tr('Book'), function () { openBooking(r); }, 'primary')); if (removable(r)) { acts.push(button(tr('Delete'), function () { act(D.deleteEvent(r.href, r.etag), 'deleteSlot', r); })); } } else if (r.state === 'off') {
+			if (r.state === 'free') { if (removable(r)) { acts.push(button(tr('Book'), function () { openBooking(r); }, 'primary')); } if (removable(r)) { acts.push(button(tr('Delete'), function () { act(D.deleteEvent(r.href, r.etag), 'deleteSlot', r); })); } } else if (r.state === 'off') {
 				acts.push(button(tr('Make free again'), function () { act(putSlot(r, FREE), 'restoreSlot', r); }));
 			} else {
 				acts.push(button(tr('Edit'), function () { openBooking(r); }));
@@ -1850,6 +1865,8 @@
 	}
 	/** Open the slot dialog. full: also offer type, times and removal (used by the calendar week view). after: what to reload. */
 	function openBooking(r, full, after) {
+		// the past is over: a free slot that has begun can no longer be booked
+		if (r.state === 'free' && !removable(r)) { note(tr('This slot lies in the past and cannot be booked.'), 'error'); render(); return; }
 		var t = typeByCode(r.typeCode);
 		S.modal = { row: r, full: !!full, after: after || loadSlots, person: r.person || '', firstName: r.firstName || '', email: r.email || '', phone: r.phone || '', sms: !!r.sms, note: r.note || '',
 			typeId: t ? t.id : '', start: C.fromMin(r.startMin), end: C.fromMin(r.endMin) };
@@ -1867,7 +1884,7 @@
 		function find() { return (F.rows || []).filter(function (r) { return r.uid === L.uid; })[0]; }
 		function show(r) {
 			if (r.state === 'off') { note(tr('This slot is dropped and cannot be booked.'), 'error'); render(); return; }
-			openBooking(r); S.modal.fromLink = true; render();
+			openBooking(r); if (S.modal) { S.modal.fromLink = true; render(); }
 		}
 		function day(d) { S.tab = 'slots'; S.modal = null; F.practId = p.id; F.from = d; F.to = d; F.type = ''; F.state = ''; F.weekday = ''; return loadSlots(); }
 		return day(L.date).then(function () {
@@ -1880,6 +1897,21 @@
 			});
 		});
 	}
+	/** Other booked slots that need the same one-off resource at the same time, as "practitioner time" texts; across all practitioners. */
+	function resourceClashes(r, ch, res) {
+		var start = ch.start || r.start, end = ch.end || r.end, out = [], chain = Promise.resolve();
+		S.cfg.practitioners.forEach(function (p) {
+			chain = chain.then(function () { return loadEvents(p, r.date, r.date, false).catch(function () { return []; }); }).then(function (events) {
+				mySlots(events, p).forEach(function (x) {
+					var xt = typeByCode(x.typeCode);
+					if (x.uid !== r.uid && C.hasPerson(x.state) && x.state !== 'cancelled' && xt && xt.resource && xt.resource.toLowerCase() === res.toLowerCase() && x.start < end && start < x.end) {
+						out.push(p.name + ' ' + C.fromMin(x.startMin) + '\u2013' + C.fromMin(x.endMin));
+					}
+				});
+			});
+		});
+		return chain.then(function () { return out; });
+	}
 	function modal() {
 		var M = S.modal; if (!M) { return null; }
 		var r = M.row;
@@ -1887,7 +1919,7 @@
 		function finish(promise, action) { guard(promise.then(function () { S.modal = null; return logAdd(action, slotInfo(r)); }).then(M.after)); }
 		var kids = [el('h3', {}, M.full ? tr('Edit slot') : tr('Book slot')), el('p', { class: 'vp-hint' }, fmtDate(r.date) + ', ' + C.fromMin(r.startMin) + '\u2013' + C.fromMin(r.endMin) + ' \u00B7 ' + r.typeCode + ' \u00B7 ' + stateLabel(r.state))];
 		// booking a free slot from the list: another free slot of the same day can be chosen right here, the entries typed so far stay
-		var alts = !M.full && r.state === 'free' ? (S.slots.rows || []).filter(function (x) { return x.date === r.date && x.practId === r.practId && x.state === 'free'; }) : [];
+		var alts = !M.full && r.state === 'free' ? (S.slots.rows || []).filter(function (x) { return x.date === r.date && x.practId === r.practId && x.state === 'free' && removable(x); }) : [];
 		if (alts.length > 1) {
 			kids.push(field(tr('Free slots on this day'), select(alts.map(function (x) { return [x.uid, C.fromMin(x.startMin) + '\u2013' + C.fromMin(x.endMin) + ' \u00B7 ' + x.typeCode]; }), r.uid, function (v) {
 				var n = alts.filter(function (x) { return x.uid === v; })[0]; if (n) { M.row = n; render(); }
@@ -1937,7 +1969,13 @@
 				if (!root.confirm(tr('Remove {name} from this slot?', { name: C.fullName(r) }))) { return; }
 				Object.assign(ch, FREE); action = 'release';
 			} else { action = 'editSlot'; }
-			finish(putSlot(r, ch), action);
+			function go() { finish(putSlot(r, ch), action); }
+			var rt = typeByCode(ch.typeCode || r.typeCode), res = rt && rt.resource;
+			if (!has || !res) { go(); return; }
+			// a one-off resource (a device, a room) in use by another slot at the same time: warn, do not refuse
+			guard(resourceClashes(r, ch, res).then(function (cl) {
+				if (!cl.length || root.confirm(tr('"{res}" is already in use at that time: {list}. Book anyway?', { res: res, list: cl.join(', ') }))) { go(); }
+			}));
 		}, 'primary')]));
 		return el('div', { class: 'vp-overlay', onclick: function (e) { if (e.target.classList.contains('vp-overlay')) { close(); } } }, el('div', { class: 'vp-dialog', role: 'dialog', 'aria-modal': 'true' }, kids));
 	}
@@ -2201,13 +2239,14 @@
 				el('td', {}, button([badge(t.code, t.color), ' ', tr('Choose colour')], function () { S.colorRow = S.colorRow === t.id ? null : t.id; render(); }, '', { 'aria-expanded': String(S.colorRow === t.id) })),
 				el('td', {}, input('number', t.duration, function (v) { t.duration = Math.max(5, Math.min(480, parseInt(v, 10) || 20)); render(); }, { min: '5', max: '480', step: '5', 'aria-label': tr('Duration in minutes') })),
 				el('td', {}, el('label', { class: 'vp-check' }, [input('checkbox', t.paid, function (v) { t.paid = v; }), tr('paid')])),
+				el('td', {}, input('text', t.resource || '', function (v) { t.resource = v.trim(); }, { 'aria-label': tr('One-off resource'), placeholder: tr('e.g. ultrasound'), size: '12' })),
 				el('td', {}, button(tr('Use colour for existing slots'), function () { guard(recolor(t)); }, '', { 'data-recolor': t.id, title: tr('Give the future slots of this type in the calendar the colour chosen here') })),
 				el('td', {}, button(tr('Remove'), function () {
 					if (S.cfg.patterns.some(function (p) { return p.blocks.some(function (b) { return b.typeId === t.id; }); })) { note(tr('This type is used in a weekly pattern. Remove it there first.'), 'error'); return; }
 					S.cfg.types.splice(i, 1); render();
 				}))]));
 			if (S.colorRow === t.id) {
-				rows.push(el('tr', { class: 'vp-palrow' }, el('td', { colspan: '6' }, [
+				rows.push(el('tr', { class: 'vp-palrow' }, el('td', { colspan: '8' }, [
 					el('div', { class: 'vp-palette' }, C.PASTELS.map(function (c) {
 						var sel = String(t.color).toUpperCase() === c[1], others = (used[c[1]] || []).filter(function (x) { return x !== t.code; });
 						return el('div', { class: 'vp-swatchbox' }, [el('button', { type: 'button', class: 'vp-swatch' + (sel ? ' vp-swatch-sel' : ''), style: 'background:' + c[1], 'aria-label': tr(c[0]), 'aria-pressed': String(sel), onclick: function () { t.color = c[1]; render(); } }),
@@ -2220,7 +2259,7 @@
 		var clashes = Object.keys(byName).filter(function (k) { return byName[k].length > 1; }).map(function (k) { return byName[k].join(', '); });
 		return el('div', { class: 'vp-card' }, [el('p', { class: 'vp-hint' }, tr('Short code and colour appear on every slot in the calendar. Changes apply to slots created from now on.')),
 			clashes.length ? el('p', { class: 'vp-warn' }, tr('The Calendar app only knows named colours. These types get the same colour there: {codes}. Choose colours from the palette to keep them apart.', { codes: clashes.join(' / ') })) : null,
-			el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Short code'), tr('Name'), tr('Colour'), tr('Minutes'), tr('Cost'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, rows)]),
+			el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Short code'), tr('Name'), tr('Colour'), tr('Minutes'), tr('Cost'), tr('One-off resource'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, rows)]),
 			el('div', { class: 'vp-row' }, [button(tr('Add type'), function () { S.cfg.types.push({ id: rnd(4), code: 'NEU', name: '', color: C.PASTELS[S.cfg.types.length % 16][1], duration: 20, paid: true }); render(); }),
 				button(tr('Save'), function () { guard(Promise.resolve().then(validateTypes).then(function () { return save(); })); }, 'primary')])]);
 	}

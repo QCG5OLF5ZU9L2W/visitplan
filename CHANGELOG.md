@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.23
+
+### Added
+- Weekly pattern: blocks that overlap on the same day are shown with a warning
+- Appointment types: an optional one-off resource (a device, a room); booking a slot while another booked slot with the same resource overlaps it, at any practitioner, asks first. The planning data carries it as `types[].resource`
+
+### Changed
+- Free slots that have begun can no longer be booked: no "Book" button, and the link from the calendar says so
+
 ## 0.5.22
 
 ### Added

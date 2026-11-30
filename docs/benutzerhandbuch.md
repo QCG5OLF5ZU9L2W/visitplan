@@ -39,6 +39,8 @@ Ein Termin trägt seine Farbe selbst. Eine neue Farbe einer Terminart gilt desha
 
 ## Wochenmuster
 
+Blöcke, die sich am selben Tag überschneiden, sind erlaubt, werden aber mit einem Hinweis angezeigt, weil ihre Termine dann übereinanderliegen.
+
 Ein Muster beschreibt eine Woche für einen Behandler.
 
 - Wählen Sie neben „Aufziehen mit“ eine Terminart und ziehen Sie auf einem Tag einen Block auf.
@@ -75,6 +77,8 @@ Nach einer Änderung von Terminarten oder Zeiten im Muster folgen die schon ausg
 
 Lassen Sie die Termine eines Behandlers für einen Zeitraum anzeigen, dann können Sie:
 
+- **Vergangene Termine** lassen sich nicht mehr belegen.
+- **Einmalige Ressourcen:** Eine Terminart kann eine Ressource nennen, die sie braucht, zum Beispiel ein Sono-Gerät (Spalte „Einmalige Ressource“ unter Terminarten). Wird ein Termin belegt, während ein anderer belegter Termin mit derselben Ressource zur selben Zeit liegt, auch bei einem anderen Behandler, fragt VisitPlan vor dem Belegen nach.
 - **Belegen:** Name, Vorname und Telefon eintragen (Pflicht), wenn bekannt auch E-Mail, den Wunsch nach einer SMS-Erinnerung und eine Anmerkung. Der Titel eines belegten Termins lautet „Kürzel: Vorname Name“.
 - **Aus der Kalender-App nach VisitPlan:** Die erste Zeile der Beschreibung jedes Termins ist ein Link, „In VisitPlan bearbeiten“. Er öffnet VisitPlan mit dem Dialog genau dieses Termins. Im Dialog lässt sich ein anderer freier Termin desselben Tages wählen; das bereits Eingetragene bleibt. „Zurück zum Kalender“ führt zur Woche des Termins.
 - **Belegen in der Kalender-App:** Die Vorlage in der Beschreibung ausfüllen. Wer stattdessen den Namen in den Titel schreibt („SELF: Erika Muster“), belegt den Termin ebenfalls; die App trägt Name und Vorname dann in die Vorlage ein.

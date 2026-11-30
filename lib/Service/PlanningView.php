@@ -47,6 +47,7 @@ class PlanningView {
 				'color' => self::str($t['color'] ?? ''),
 				'duration' => (int)($t['duration'] ?? 0),
 				'paid' => !empty($t['paid']),
+				'resource' => self::str($t['resource'] ?? ''),
 			];
 		}
 		$practitioners = [];

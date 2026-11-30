@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 30.11.2026, Version 0.5.22, Zweig `main`.
+Stand: 30.11.2026, Version 0.5.23, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -335,15 +335,17 @@ Nach Dringlichkeit, das Wichtigste zuerst.
 6. **Nur darstellbare Farben für Terminarten und Behandler-Farben.** Für die drei Zustände
    umgesetzt. Ein angefangener Stand liegt im Zweig `wip/named-colours` (Tests dort rot, nicht
    zusammenführen, nur als Vorlage).
-7. **Einmalige Ressourcen.** Ressourcen, die es nur einmal gibt, hängen an Terminarten und
-   dürfen nicht doppelt belegt werden. Offen: sperren oder nur warnen.
-8. **App Store.** Schlüssel und Zertifikatsanfrage hat der Auftraggeber erzeugt. Es fehlen: der
-   Antrag bei `nextcloud/app-certificate-requests`, Autor und Mailadresse in
-   `appinfo/info.xml`, ein Screenshot, ein Befehl zum Bauen des `.tar.gz`.
+7. **Einmalige Ressourcen: entschieden 30.11.2026 „warnen“, gebaut in 0.5.23.** Eine Terminart
+   nennt ihre Ressource; vor dem Belegen fragt VisitPlan nach, wenn dieselbe Ressource zur selben
+   Zeit schon belegt ist (über alle Behandler). Gilt nicht für Buchungen in der Kalender-App und
+   durch John; John soll `types[].resource` aus den Planungsdaten selbst prüfen.
+8. **App Store.** Zertifikatsantrag eingereicht: nextcloud/app-certificate-requests#1508
+   (Vorlage samt KI-Angabe ausgefüllt, Commit unterschrieben, 30.11.2026); wartet auf den
+   Prüfer. Es fehlen: Autor und Mailadresse in `appinfo/info.xml`, ein Screenshot, ein Befehl
+   zum Bauen des `.tar.gz`.
 9. **Aufräumen in der Vergangenheit.** Bisher bleiben vergangene Termine unberührt. Der
    Auftraggeber wurde gefragt, ob er hier eine Ausnahme will.
-10. **Ausrollen mit TOTP bauen,** sobald der Auftraggeber die Weisung gibt und die offenen
-    Fragen geklärt sind. Siehe „Ausrollen mit TOTP“.
+10. **Ausrollen mit TOTP:** vom Auftraggeber am 30.11.2026 zurückgestellt.
 11. **Gleichzeitiges Speichern der Planungsdaten absichern.** `ConfigController::set` prüft die
     Revision und schreibt danach. Speichern zwei Planer im selben Moment, kann eine Änderung
     verloren gehen. Der häufige Fall, ein veralteter Stand, wird schon mit 409 abgewiesen. Abhilfe:
@@ -355,8 +357,13 @@ Nach Dringlichkeit, das Wichtigste zuerst.
 14. **Anbindung an die Praxisverwaltung (PVS).** Patienten stehen als freier Text im Termin;
     Doppelungen und Tippfehler sind möglich, John erkennt Bestandspatienten nicht. Vom
     Auftraggeber als richtig, aber komplex eingestuft. Noch kein Plan.
-15. **Kleinere Fragen ohne Antwort:** überlappende Blöcke im Wochenplan sperren oder warnen;
-   sollen vergangene Termine auch für das Belegen gesperrt sein.
+15. **Kleinere Fragen, beantwortet 30.11.2026, gebaut in 0.5.23:** überlappende Blöcke im
+    Wochenplan nur warnen; vergangene Termine („sind weg“) lassen sich nicht mehr belegen.
+16. **Parallele Raster in einem Kalender** (Frage der John/johm-Seite): hängt von der
+    Einrichtung ab; derzeit zwei Behandler in einem Kalender. Ein Termin zählt also nur als
+    belegt für seinen eigenen Behandler bzw. sein Raster, nicht für alles zur selben Zeit im
+    Kalender. Bei VisitPlan-Terminen trennt `X-VISITPLAN-PRACTITIONER`.
+17. **Erschienen:** dauert noch (Auftraggeber, 30.11.2026).
 
 ## Bekannte Schwächen
 

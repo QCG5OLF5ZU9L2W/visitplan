@@ -79,7 +79,7 @@ unbekannte Felder. Wird ein Feld umbenannt oder entfernt, steigt `version`.
 | `settings.noteInTitle` | `true`, wenn die Anmerkung im Titel belegter Termine steht |
 | `settings.holidayOverrides` | Abweichungen von den Feiertagen der Region: Schlüssel des Feiertags, `true` zusätzlich aktiv, `false` abgeschaltet |
 | `settings.closedDays` | Zusätzliche Schließtage der ganzen Praxis mit `date` (`JJJJ-MM-TT`) und `label` |
-| `types[]` | Terminarten: `id`, `code` (Kürzel, steht im Kalendereintrag), `name`, `color` (Hex), `duration` (Minuten), `paid` |
+| `types[]` | Terminarten: `id`, `code` (Kürzel, steht im Kalendereintrag), `name`, `color` (Hex), `duration` (Minuten), `paid`, ab 0.5.23 `resource`: Name einer einmaligen Ressource (ein Gerät, ein Raum), die die Terminart braucht, leer wenn keine. Zwei belegte Termine mit derselben Ressource sollen sich nicht überschneiden; VisitPlan warnt vor dem Belegen, Dienste prüfen dasselbe |
 | `practitioners[]` | Behandler: `id` (steht als `X-VISITPLAN-PRACTITIONER` im Eintrag), `name`, Kalender siehe unten |
 | `practitioners[].waitlists` | Ab 0.5.21: die Nachrücklisten (Aufgabenlisten, VTODO) des Behandlers, Jahr → Schlüssel, in derselben Form wie `calendars`; ein Eintrag liegt in der Liste des Jahres seines spätesten Wunschdatums. Aufbau eines Eintrags: [kalendereintrag.md](kalendereintrag.md#eintrag-der-nachrückliste) |
 | `vacations[]` | Abwesenheiten: `practitionerId` (leer = ganze Praxis), `from`, `to` (einschließlich), `allDay`; bei `allDay: false` zusätzlich `fromMin` am ersten und `toMin` am letzten Tag, in Minuten seit Mitternacht |

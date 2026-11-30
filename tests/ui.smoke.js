@@ -537,5 +537,27 @@ const count = (f) => slotsIn().filter(f).length;
 	fire(all(n => n.tagName === 'button' && n.textContent.trim() === 'Book').find(b => inRow(b, C.fromMin(fbo.startMin) + '\u2013')), 'click'); await flush();
 	await setVal(byId('vp-person'), 'Neu'); await setVal(byId('vp-first'), 'Nina'); await setVal(byId('vp-phone'), '0151 5550107'); await click('Save'); noError();
 	assert.equal(objOf(fbH).state, 'booked'); assert.ok(!/FREED/.test(events[fbH].ics), 'who cancelled is gone with the new booking');
+	// ----- 0.5.23: warnings for overlapping blocks and one-off resources; past slots cannot be booked -----
+	await click('Weekly pattern'); assert.ok(!byId('vp-overlap'));
+	const patB = UI.state().cfg.patterns[0].blocks, first = patB[0]; patB.push(Object.assign({}, first, { id: 'ovl1' })); await click('Weekly pattern');
+	assert.ok(byId('vp-overlap') && /Blocks overlap/.test(byId('vp-overlap').textContent), 'overlap is warned about'); patB.pop(); await click('Weekly pattern'); assert.ok(!byId('vp-overlap'));
+	// past: no booking
+	const pastH = Object.keys(events).find(h => { const o = objOf(h); return o && o.kind === 'slot' && o.state === 'free' && o.date === lo.date && o.practId === lo.practId && h !== fbH && h !== linkH; }), po = objOf(pastH);
+	const nowReal = Date.now; Date.now = () => po.start.getTime() + 60000;
+	await click('Slots'); await click('Show slots'); noError();
+	assert.ok(!all(n => n.tagName === 'button' && n.textContent.trim() === 'Book').some(b => inRow(b, C.fromMin(po.startMin) + '\u2013')), 'no Book button on a past slot');
+	globalThis.location = { origin: 'https://cloud.example.org', hash: '#slot=' + encodeURIComponent(po.practId) + '/' + po.date + '/' + encodeURIComponent(po.uid) }; await UI.openFromLink(); await flush();
+	assert.ok(/in the past/.test(noteText())); assert.ok(!byId('vp-person')); globalThis.location = undefined; Date.now = nowReal;
+	// one-off resource: a parallel booking at the same time with the same resource is warned about
+	await click('Appointment types'); const resIn = all(n => n.tagName === 'input' && n.attrs['aria-label'] === 'One-off resource')[types.findIndex(t => t.code === lo.typeCode)];
+	await setVal(resIn, 'Sono'); await click('Save'); noError(); assert.equal(JSON.parse(stored.payload).types.find(t => t.code === lo.typeCode).resource, 'Sono');
+	const calOf = pastH.slice(0, pastH.lastIndexOf('/') + 1), paraH = calOf + 'para.ics';
+	events[paraH] = { etag: '"para"', ics: C.buildIcs(Object.assign({}, po, { uid: 'para', state: 'booked', person: 'Parallel', firstName: 'Paula', phone: '1', extra: [] }), 'ABSAGEN') };
+	let asked = ''; const realConfirm = globalThis.confirm; globalThis.confirm = (m) => { asked = m; return false; };
+	await click('Slots'); await click('Show slots'); noError();
+	fire(all(n => n.tagName === 'button' && n.textContent.trim() === 'Book').find(b => inRow(b, C.fromMin(po.startMin) + '\u2013')), 'click'); await flush();
+	await setVal(byId('vp-person'), 'Ressource'); await setVal(byId('vp-first'), 'Rita'); await setVal(byId('vp-phone'), '0151 5550108'); await click('Save');
+	assert.ok(/"Sono" is already in use at that time/.test(asked), 'asked before a double use'); assert.equal(objOf(pastH).state, 'free', 'not booked when the answer is no');
+	globalThis.confirm = () => true; await click('Save'); noError(); assert.equal(objOf(pastH).state, 'booked'); globalThis.confirm = realConfirm;
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });
