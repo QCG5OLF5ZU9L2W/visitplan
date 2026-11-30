@@ -25,6 +25,7 @@ types, absences) is described in [planning-data.md](planning-data.md).
 | `X-VISITPLAN-COLOR` | Exact colour value | `#BFE3C6` |
 | `X-VISITPLAN-PRACTITIONER` | Identifier of the practitioner | `a1b2c3d4` |
 | `X-VISITPLAN-REF` | Imported slots only: `imp:` + UID and start of the old entry. A second import tells by it what has been taken over | `imp:abc123:20270114T071500Z` |
+| `X-VISITPLAN-FREED` | From 0.5.21: when a booked slot became free (UTC); only on free slots. Set by VisitPlan and by the sync on save. It marks a slot a patient gave back, which may be offered to the waiting list | `20270105T101200Z` |
 | `X-VISITPLAN-BATCH` | Identifier of the action that created the entry (for undo); services leave it unchanged | `9c41e07ab2d3` |
 | `DESCRIPTION` | Template with the person's details, see below | |
 | `X-VISITPLAN-PERSON` | Name (surname), only when not free | `Muster` |
@@ -113,6 +114,63 @@ taken over (for example after the template was filled in). The rule:
 - **Cancel:** read entries with `X-VISITPLAN-STATE:cancel`, cancel the appointment, then set `X-VISITPLAN-STATE:cancelled`. The entry is not deleted; VisitPlan updates title and colour with its next write. The service may append to `X-VISITPLAN-REASON` when and how it cancelled. If a service deletes the entry anyway, VisitPlan copes with it, but the cancellation can no longer be traced.
 - **Do not book:** only `free` is bookable. Entries with `off` are not free slots.
 - **After saving:** When the sync has adjusted the entry, the server's answer carries no ETag. Read the entry again before the next change and write with the new ETag.
+
+## Waiting list entry
+
+From 0.5.21. People waiting for an earlier slot are tasks (VTODO) in a task list per practitioner
+and year (`waitlists` in the planning data). An entry lies in the list of the year of its latest
+wished date.
+
+| Property | Content | Example |
+| --- | --- | --- |
+| `UID` | Unique identifier | `vpw-3f9a…` |
+| `SUMMARY` | "code: first name name" | `KG: Erika Muster` |
+| `DTSTART;VALUE=DATE` | earliest wished date | `20270111` |
+| `DUE;VALUE=DATE` | latest wished date | `20270129` |
+| `PRIORITY` | `1` urgent, `5` normal | `5` |
+| `STATUS` | `NEEDS-ACTION` waiting, `IN-PROCESS` a slot is held and offered, `COMPLETED` booked, `CANCELLED` no longer wanted | `NEEDS-ACTION` |
+| `CREATED` | when the entry was added; who waits longest comes first | `20261130T140000Z` |
+| `DESCRIPTION` | template, see below | |
+| `X-VISITPLAN-KIND` | always `waiter` | `waiter` |
+| `X-VISITPLAN-TYPE` | short code of the appointment type | `KG` |
+| `X-VISITPLAN-PRACTITIONER` | practitioner the person waits for | `a1b2c3d4` |
+| `X-VISITPLAN-OFFER` | UID of the slot held for the person, only with `IN-PROCESS` | `vp-3f9a…` |
+| `X-VISITPLAN-OFFER-UNTIL` | end of the time to answer, UTC | `20270112T090000Z` |
+| `X-VISITPLAN-DECLINED` | UIDs of slots the person declined or let pass, separated by blanks | `vp-1 vp-2` |
+| `X-VISITPLAN-BOOKED` | UID of the slot booked, only with `COMPLETED` | `vp-3f9a…` |
+| `X-VISITPLAN-BY` | who added the entry: Nextcloud user, `john` or `johm` | `anna` |
+
+Template in the description; it takes precedence over the hidden fields:
+
+```
+Name: Muster
+Vorname: Erika
+Telefon: 0151 5550101
+E-Mail: erika@example.org
+Angebot per Mail: ja
+Angebot per SMS: nein
+Anmerkung: nur vormittags
+```
+
+"Angebot per Mail" and "Angebot per SMS" record the consent to be offered slots that way. A call
+by the practice is always allowed. Foreign properties are kept, as with slots.
+
+**Who fits a slot.** Only a booked slot that becomes free counts (see `X-VISITPLAN-FREED`), and
+only while it lies in the future. An entry fits when it is `NEEDS-ACTION`, has the type of the
+slot, the slot lies between earliest and latest date, and the slot is not in `DECLINED`. More than
+72 hours before the slot, the practitioner must match as well; within 72 hours any practitioner
+will do. Urgent entries first, then the oldest.
+
+**Time to answer:** more than 3 days before the slot 24 hours, 1 to 3 days 4 hours, under 24
+hours 1 hour; never after the start of the slot.
+
+**Offer, for now only after the reception presses "Offer":** VisitPlan holds the slot (booked,
+the person in the template, remark `Reserviert bis DD.MM.YYYY HH:MM`) and sets the entry to
+`IN-PROCESS` with `X-VISITPLAN-OFFER` and `X-VISITPLAN-OFFER-UNTIL`. A service that finds such an
+entry sends the offer by the ways allowed. **Yes:** remove the remark from the slot, set the entry
+to `COMPLETED` with `X-VISITPLAN-BOOKED`. **No or time passed:** clear the template of the slot
+(it becomes free again), set the entry back to `NEEDS-ACTION`, add the slot to `DECLINED`. Always
+with `If-Match`.
 
 ## All-day entries
 

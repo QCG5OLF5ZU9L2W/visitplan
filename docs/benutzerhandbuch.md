@@ -86,6 +86,21 @@ Lassen Sie die Termine eines Behandlers für einen Zeitraum anzeigen, dann könn
 Termine lassen sich auch direkt in der Kalender-App ausfüllen, über die Vorlage in der
 Beschreibung. VisitPlan übernimmt solche Änderungen, sobald Sie die Termine das nächste Mal anzeigen.
 
+## Nachrückliste
+
+Wer auf einen früheren Termin wartet, kommt auf die Nachrückliste eines Behandlers: Name, Vorname,
+Telefon (Pflicht), E-Mail, Terminart, frühestes und spätestes Datum, dringend, und ob Termine per
+Mail oder SMS angeboten werden dürfen. Ein Anruf der Praxis geht immer.
+
+Gibt ein Patient einen Termin zurück (ein belegter Termin wird frei), zeigt die Terminliste, wie
+viele Nachrücker passen und wer als Nächstes dran ist. Bis 72 Stunden vor dem Termin passen
+Nachrücker aller Behandler, davor nur die für diesen Behandler. Dringende zuerst, dann wer am
+längsten wartet. „Anbieten“ hält den Termin für diese Person fest, mit „Reserviert bis …“ und einer
+Antwortfrist: 24 Stunden, 1 bis 3 Tage vorher 4 Stunden, unter einem Tag 1 Stunde. John schickt
+dann das Angebot. Unter 24 Stunden steht zusätzlich „Bitte anrufen“ mit der Nummer. „Zusage“ bucht
+den Termin; „Absage“ gibt ihn für den Nächsten frei. Wer einen Termin abgelehnt hat, bekommt ihn
+nicht noch einmal angeboten.
+
 ## Urlaub
 
 Tragen Sie ein, wer abwesend ist, von wann bis wann, ganztägig oder mit Uhrzeit. „Betroffene

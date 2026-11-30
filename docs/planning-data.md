@@ -53,7 +53,7 @@ The data is found under `ocs.data`:
   ],
   "practitioners": [
     { "id": "c3d4", "name": "Dr. Erika Muster", "calendarMode": "yearly", "calendar": "",
-      "calendars": { "2027": "anna/visitplan-c3d4-2027" } },
+      "calendars": { "2027": "anna/visitplan-c3d4-2027" }, "waitlists": { "2027": "anna/visitplan-wait-c3d4-2027" } },
     { "id": "e5f6", "name": "Max Beispiel", "calendarMode": "fixed", "calendar": "max/sprechzeiten", "calendars": {} }
   ],
   "vacations": [
@@ -81,6 +81,7 @@ know. When a field is renamed or removed, `version` is raised.
 | `settings.closedDays` | Additional closed days of the whole practice with `date` (`YYYY-MM-DD`) and `label` |
 | `types[]` | Appointment types: `id`, `code` (short code, found in the calendar entry), `name`, `color` (hex), `duration` (minutes), `paid` |
 | `practitioners[]` | Practitioners: `id` (found as `X-VISITPLAN-PRACTITIONER` in the entry), `name`, calendars see below |
+| `practitioners[].waitlists` | From 0.5.21: the waiting lists (task lists, VTODO) of the practitioner, year → key, in the same key form as `calendars`; an entry is kept in the list of the year of its latest wished date. Layout of an entry: [calendar-entry.md](calendar-entry.md#waiting-list-entry) |
 | `vacations[]` | Absences: `practitionerId` (empty = whole practice), `from`, `to` (inclusive), `allDay`; with `allDay: false` also `fromMin` on the first and `toMin` on the last day, in minutes since midnight |
 
 Not included: weekly patterns, rules for reduced staffing, practitioners' own colours, the log

@@ -12,7 +12,7 @@ see or change a calendar.
 
 ## Status
 
-Version 0.5.20 is a test version. The planning logic and the complete flow of the interface
+Version 0.5.21 is a test version. The planning logic and the complete flow of the interface
 are covered by automated tests against an in-memory calendar. In a real Nextcloud the app has
 only been tried briefly so far. Please report what you find in the
 [issue tracker](https://github.com/QCG5OLF5ZU9L2W/visitplan/issues).
@@ -85,6 +85,9 @@ through Nextcloud's CalDAV interface. The layout of an entry is described in
 When a slot is saved, in the Calendar app or by a service, the server takes over the details
 from the template in the description at once, so that a slot filled in by hand no longer
 shows as free. This can be switched off in the settings.
+
+People waiting for an earlier slot are tasks (VTODO) in a waiting list per practitioner and
+year, reachable through CalDAV as well; see the same document.
 
 The planning data a service needs for that (practitioners with their calendars, appointment
 types, location settings, absences) can be read through a read-only endpoint with an app

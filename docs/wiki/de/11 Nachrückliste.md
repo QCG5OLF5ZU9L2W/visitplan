@@ -1,0 +1,36 @@
+# Nachrückliste
+
+Auf der Nachrückliste stehen Patienten, die auf einen früheren Termin warten.
+Sagt jemand ab, bekommt ein Nachrücker den frei gewordenen Termin.
+
+## Jemanden eintragen
+
+1. Oben auf **Nachrückliste** klicken.
+2. Bei **Behandler** die Ärztin wählen.
+3. Unten **Name**, **Vorname** und **Telefon** eintragen. Diese drei sind Pflicht.
+4. Die **Terminart** wählen.
+5. Bei **Frühestens** und **Spätestens** den Zeitraum eintragen, in dem der Termin liegen soll.
+6. Haken bei **Dringend**, wenn es eilt.
+7. Haken bei **Darf Angebote per Mail bekommen** und **per SMS**, wenn die Patientin das erlaubt.
+   Ohne Haken ruft die Praxis an.
+8. Auf **Eintragen** klicken.
+
+## Wenn jemand absagt
+
+1. Den Termin wie immer freigeben (siehe [Termin ändern oder freigeben](2%20Termin%20%C3%A4ndern%20oder%20freigeben.md)).
+2. In der Terminliste steht dann zum Beispiel „1 Nachrücker passen. Als Nächstes: Erika Muster“.
+3. Auf **Anbieten** klicken. Der Termin ist jetzt für Erika Muster festgehalten.
+4. John schickt das Angebot per Mail oder SMS. Ist der Termin schon in weniger als 24 Stunden,
+   steht dort **Bitte anrufen** mit der Nummer.
+5. Sagt die Patientin zu: **Zusage** klicken. Sagt sie ab: **Absage** klicken.
+   Dann ist der Termin wieder frei, und der Nächste passt.
+
+## Gut zu wissen
+
+- **Wer passt?** Die Terminart muss stimmen und der Termin im Zeitraum liegen. Ist der Termin
+  weiter als 3 Tage weg, muss auch der Behandler stimmen. Kurz vorher passt jeder Behandler.
+- **Wer zuerst?** Erst die Dringenden, dann wer am längsten wartet.
+- **Wie lange Zeit zum Antworten?** Mehr als 3 Tage vorher: 24 Stunden. 1 bis 3 Tage vorher:
+  4 Stunden. Unter einem Tag: 1 Stunde.
+- **Wer abgesagt hat**, bekommt denselben Termin nicht noch einmal angeboten.
+- **Jemand will nicht mehr:** In der Nachrückliste auf **Entfernen** klicken.

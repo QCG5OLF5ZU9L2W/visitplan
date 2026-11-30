@@ -12,7 +12,7 @@ Nextcloud, wer einen Kalender sehen oder ändern darf.
 
 ## Stand
 
-Version 0.5.20 ist eine Testversion. Die Planungslogik und der komplette Ablauf der Oberfläche
+Version 0.5.21 ist eine Testversion. Die Planungslogik und der komplette Ablauf der Oberfläche
 sind durch automatische Tests gegen einen Kalender im Speicher abgedeckt. In einer echten
 Nextcloud wurde die App bisher nur kurz ausprobiert. Bitte melden Sie Auffälligkeiten in der
 [Fehlerliste](https://github.com/QCG5OLF5ZU9L2W/visitplan/issues).
@@ -86,6 +86,9 @@ Nextcloud direkt auf den Kalendereinträgen. Den Aufbau eines Eintrags beschreib
 Wird ein Termin gespeichert, in der Kalender-App oder von einem Dienst, übernimmt der Server
 die Angaben aus der Vorlage in der Beschreibung sofort. Ein von Hand ausgefüllter Termin
 erscheint damit nicht mehr als frei. Das lässt sich in den Einstellungen abschalten.
+
+Wer auf einen früheren Termin wartet, steht als Aufgabe (VTODO) in einer Nachrückliste je
+Behandler und Jahr, ebenfalls über CalDAV erreichbar; siehe dasselbe Dokument.
 
 Die Planungsdaten, die ein Dienst dafür braucht (Behandler mit ihren Kalendern, Terminarten,
 Standort-Einstellungen, Abwesenheiten), lassen sich über einen nur lesenden Endpunkt mit

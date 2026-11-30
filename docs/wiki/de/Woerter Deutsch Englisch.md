@@ -8,6 +8,7 @@ Ist die Oberfläche englisch, heißen die Knöpfe so:
 | --- | --- |
 | Wochenmuster | Weekly pattern |
 | Termine | Slots |
+| Nachrückliste | Waiting list |
 | Urlaub | Vacation |
 | Reduzierte Besetzung | Reduced staffing |
 | Terminarten | Appointment types |
@@ -24,6 +25,11 @@ Ist die Oberfläche englisch, heißen die Knöpfe so:
 | Belegen | Book |
 | Zurück zum Kalender | Back to the calendar |
 | Freie Termine an diesem Tag | Free slots on this day |
+| Anbieten | Offer |
+| Zusage | Accepted |
+| Absage | Declined |
+| Eintragen | Add |
+| Dringend | Urgent |
 | Bearbeiten | Edit |
 | Freigeben | Release |
 | Zur Absage markieren | Mark for cancellation |

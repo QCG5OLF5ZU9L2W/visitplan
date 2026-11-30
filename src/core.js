@@ -416,6 +416,7 @@
 			if (ev.state === 'off' || ev.state === 'cancelled') { L.push('TRANSP:TRANSPARENT'); }
 			if (ev.state !== 'free' && ev.state !== 'booked') { if (ev.reason) { L.push('X-VISITPLAN-REASON:' + esc(ev.reason)); } if (ev.offRef) { L.push('X-VISITPLAN-OFFREF:' + esc(ev.offRef)); } }
 			L.push('X-VISITPLAN-STATE:' + esc(ev.state || 'free'));
+			if ((ev.state || 'free') === 'free' && ev.freed) { L.push('X-VISITPLAN-FREED:' + esc(ev.freed)); }
 			L.push('X-VISITPLAN-TYPE:' + esc(ev.typeCode || ''));
 			L.push('X-VISITPLAN-PAID:' + (ev.paid ? '1' : '0'));
 			if (hasPerson(ev.state)) {
@@ -439,11 +440,11 @@
 	 * Parse VEVENTs into { NAME: { value, params } } maps. `_extra` holds the unfolded lines VisitPlan does not own,
 	 * including nested components such as reminders (VALARM), in their original order.
 	 */
-	function parseIcs(text) {
-		var lines = String(text).replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '').split(/\r?\n/), evs = [], cur = null, depth = 0;
+	function parseIcs(text, comp) {
+		var lines = String(text).replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '').split(/\r?\n/), evs = [], cur = null, depth = 0, compName = typeof comp === 'string' && comp ? comp : 'VEVENT';
 		lines.forEach(function (line) {
-			if (!cur) { if (line === 'BEGIN:VEVENT') { cur = {}; Object.defineProperty(cur, '_extra', { value: [], enumerable: false }); depth = 0; } return; }
-			if (depth === 0 && line === 'END:VEVENT') { evs.push(cur); cur = null; return; }
+			if (!cur) { if (line === 'BEGIN:' + compName) { cur = {}; Object.defineProperty(cur, '_extra', { value: [], enumerable: false }); depth = 0; } return; }
+			if (depth === 0 && line === 'END:' + compName) { evs.push(cur); cur = null; return; }
 			if (/^BEGIN:/i.test(line)) { depth++; cur._extra.push(line); return; }
 			if (depth > 0) { cur._extra.push(line); if (/^END:/i.test(line)) { depth--; } return; }
 			var i = line.indexOf(':'); if (i < 0) { return; }
@@ -495,6 +496,7 @@
 			o.paid = g('X-VISITPLAN-PAID') === '1'; o.colorHex = g('X-VISITPLAN-COLOR');
 			o.person = g('X-VISITPLAN-PERSON'); o.firstName = g('X-VISITPLAN-FIRSTNAME'); o.email = g('X-VISITPLAN-EMAIL'); o.phone = g('X-VISITPLAN-PHONE'); o.sms = g('X-VISITPLAN-SMS') === '1'; o.note = g('X-VISITPLAN-NOTE'); o.reason = g('X-VISITPLAN-REASON'); o.offRef = g('X-VISITPLAN-OFFREF');
 			// The description is what people edit in the calendar app, so it wins over the hidden fields.
+			o.freed = g('X-VISITPLAN-FREED');
 			var pd = parseDescription(o.description), changed = false, st = o.state;
 			o.notes = pd.found ? pd.notes : o.description;
 			/** noLink: the template lacks the link to VisitPlan; such slots are rewritten when shown, if they lie in the future. */
@@ -517,6 +519,9 @@
 			if (!hasPerson(st)) { o.person = ''; o.firstName = ''; o.email = ''; o.phone = ''; o.sms = false; o.note = ''; }
 			if (st === 'free' || st === 'booked') { if (o.reason) { changed = true; } o.reason = ''; o.offRef = ''; }
 			/** dirty: the entry was changed outside VisitPlan (or predates the template) and should be written back in full. */
+			// a booked slot that became free: a patient cancelled; the moment lets the slot be offered to someone on the waiting list
+			if (o.state === 'booked' && st === 'free') { o.freed = utcStamp(new Date()); }
+			if (st !== 'free') { o.freed = ''; }
 			o.dirty = st !== o.state || changed || !pd.found; o.state = st;
 			if (cancelPrefix !== undefined && o.label !== summaryFor(o, cancelPrefix)) { o.dirty = true; }
 			// written in UTC by an older version although the zone can be written now
@@ -531,6 +536,75 @@
 		}
 		return o;
 	}
+	// ---------- waiting list (Nachrückliste): one task (VTODO) per person waiting for an earlier slot ----------
+	var WAIT_STATUS = { wait: 'NEEDS-ACTION', offered: 'IN-PROCESS', booked: 'COMPLETED', gone: 'CANCELLED' };
+	var CONSENT = { viaMail: 'Angebot per Mail', viaSms: 'Angebot per SMS' };
+	function ymdCompact(d) { return String(d || '').replace(/-/g, ''); }
+	function dateFromCompact(v) { var m = /^(\d{4})(\d{2})(\d{2})/.exec(v || ''); return m ? m[1] + '-' + m[2] + '-' + m[3] : ''; }
+	function stampToDate(v) { var m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(v || ''); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6])) : null; }
+	/** Waiting-list entry from a parsed VTODO, or null when it is not one of ours. The description wins over the hidden fields. */
+	function todoToObj(v) {
+		if (!v || !v['X-VISITPLAN-KIND'] || unesc(v['X-VISITPLAN-KIND'].value) !== 'waiter') { return null; }
+		function g(n) { return v[n] ? unesc(v[n].value) : ''; }
+		var status = 'wait', st = g('STATUS').toUpperCase();
+		Object.keys(WAIT_STATUS).forEach(function (k) { if (WAIT_STATUS[k] === st) { status = k; } });
+		var prio = +g('PRIORITY');
+		var w = { uid: g('UID'), status: status, practId: g('X-VISITPLAN-PRACTITIONER'), typeCode: g('X-VISITPLAN-TYPE'), from: dateFromCompact(g('DTSTART')), to: dateFromCompact(g('DUE')),
+			urgent: prio >= 1 && prio <= 4, created: stampToDate(g('CREATED')), offer: g('X-VISITPLAN-OFFER'), offerUntil: stampToDate(g('X-VISITPLAN-OFFER-UNTIL')),
+			declined: g('X-VISITPLAN-DECLINED').split(/[\s,]+/).filter(Boolean), booked: g('X-VISITPLAN-BOOKED'), by: g('X-VISITPLAN-BY'), extra: (v._extra || []).slice() };
+		var pd = parseDescription(g('DESCRIPTION')), f = pd.fields, rest = [];
+		['person', 'firstName', 'email', 'phone', 'note'].forEach(function (k) { w[k] = f[k] || ''; });
+		w.viaMail = false; w.viaSms = false;
+		pd.notes.split('\n').forEach(function (line) {
+			var m = /^\s*(Angebot per Mail|Angebot per SMS)\s*:\s*(.*)$/i.exec(line);
+			if (m) { w[/mail/i.test(m[1]) ? 'viaMail' : 'viaSms'] = YES.test(m[2].trim()); } else { rest.push(line); }
+		});
+		w.notes = rest.join('\n').trim();
+		return w;
+	}
+	function describeWaiter(w) {
+		var L = FIELD_LABELS, lines = [L.person + ': ' + (w.person || ''), L.firstName + ': ' + (w.firstName || ''), L.phone + ': ' + (w.phone || ''), L.email + ': ' + (w.email || ''),
+			CONSENT.viaMail + ': ' + (w.viaMail ? 'ja' : 'nein'), CONSENT.viaSms + ': ' + (w.viaSms ? 'ja' : 'nein'), L.note + ': ' + (w.note || '')];
+		if (w.notes) { lines.push('', w.notes); }
+		return lines.join('\n');
+	}
+	/** The waiting-list entry as a VTODO. Lines VisitPlan does not own stay as they were read. */
+	function buildTodo(w, now) {
+		now = now || new Date();
+		var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'CALSCALE:GREGORIAN', 'PRODID:-//VisitPlan//VisitPlan//EN', 'BEGIN:VTODO', 'UID:' + esc(w.uid), 'DTSTAMP:' + utcStamp(now), 'LAST-MODIFIED:' + utcStamp(now),
+			'CREATED:' + utcStamp(w.created || now), 'SUMMARY:' + esc((w.typeCode || '') + ': ' + fullName(w))];
+		if (w.from) { L.push('DTSTART;VALUE=DATE:' + ymdCompact(w.from)); }
+		if (w.to) { L.push('DUE;VALUE=DATE:' + ymdCompact(w.to)); }
+		L.push('PRIORITY:' + (w.urgent ? 1 : 5), 'STATUS:' + WAIT_STATUS[w.status || 'wait'], 'DESCRIPTION:' + esc(describeWaiter(w)), 'X-VISITPLAN-KIND:waiter', 'X-VISITPLAN-TYPE:' + esc(w.typeCode || ''));
+		if (w.practId) { L.push('X-VISITPLAN-PRACTITIONER:' + esc(w.practId)); }
+		if (w.status === 'offered' && w.offer) { L.push('X-VISITPLAN-OFFER:' + esc(w.offer)); if (w.offerUntil) { L.push('X-VISITPLAN-OFFER-UNTIL:' + utcStamp(w.offerUntil)); } }
+		if ((w.declined || []).length) { L.push('X-VISITPLAN-DECLINED:' + w.declined.join(' ')); }
+		if (w.status === 'booked' && w.booked) { L.push('X-VISITPLAN-BOOKED:' + esc(w.booked)); }
+		if (w.status === 'booked' || w.status === 'gone') { L.push('PERCENT-COMPLETE:100', 'COMPLETED:' + utcStamp(now)); }
+		if (w.by) { L.push('X-VISITPLAN-BY:' + esc(w.by)); }
+		(w.extra || []).filter(function (line) { return !/^(PERCENT-COMPLETE|COMPLETED)[;:]/i.test(line); }).forEach(function (line) { L.push(line); });
+		L.push('END:VTODO', 'END:VCALENDAR');
+		return L.map(fold).join('\r\n') + '\r\n';
+	}
+	/**
+	 * Who on the waiting list fits a free slot, best first. The type must match and the slot lie in the wished period.
+	 * Up to 72 hours before the slot any practitioner will do, after that only the one the person is waiting for.
+	 * Urgent ones first, then whoever waits longest. A slot someone declined is not offered to them again.
+	 */
+	function matchWaiters(slot, waiters, nowMs) {
+		var soon = slot.start.getTime() - nowMs <= 72 * 3600000;
+		return (waiters || []).filter(function (w) {
+			return w.status === 'wait' && w.typeCode === slot.typeCode && (!w.from || slot.date >= w.from) && (!w.to || slot.date <= w.to)
+				&& w.declined.indexOf(slot.uid) < 0 && (soon || !w.practId || w.practId === slot.practId);
+		}).sort(function (a, b) { return (a.urgent === b.urgent ? 0 : a.urgent ? -1 : 1) || ((a.created ? a.created.getTime() : 0) - (b.created ? b.created.getTime() : 0)); });
+	}
+	/** End of the time to answer an offer: 24 hours when the slot is more than 3 days away, 4 hours from 1 to 3 days, 1 hour under a day; never after the slot starts. */
+	function offerDeadline(start, nowMs) {
+		var left = start.getTime() - nowMs, h = left > 72 * 3600000 ? 24 : left >= 24 * 3600000 ? 4 : 1;
+		return new Date(Math.min(nowMs + h * 3600000, start.getTime()));
+	}
+	/** The remark that holds a slot: "Reserviert bis DD.MM.YYYY HH:MM" in local time, as reservedUntil reads it. */
+	function reservedNote(until, zone) { var z = utcToZoned(until, zone || opts.zone || 'UTC'), p = parseYmd(z.date); return 'Reserviert bis ' + pad(p.d) + '.' + pad(p.m) + '.' + p.y + ' ' + fromMin(z.min); }
 	function parseDuration(s) {
 		var m = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(s || '');
 		return m ? (((+m[1] || 0) * 7 + (+m[2] || 0)) * 86400 + (+m[3] || 0) * 3600 + (+m[4] || 0) * 60 + (+m[5] || 0)) * 1000 : 0;
@@ -583,5 +657,5 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, DISPLAY: DISPLAY };
+		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, todoToObj: todoToObj, buildTodo: buildTodo, matchWaiters: matchWaiters, offerDeadline: offerDeadline, reservedNote: reservedNote, WAIT_STATUS: WAIT_STATUS, DISPLAY: DISPLAY };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.21
+
+### Added
+- Waiting list ("Nachrückliste"): people waiting for an earlier slot, as tasks (VTODO) in a task list per practitioner and year, with phone, type, wished period, urgency and consent to offers by email or SMS
+- Slot list: a booked slot that became free shows who on the waiting list fits; "Offer" holds it for that person with a time to answer (24 hours, 4 hours from 1 to 3 days before, 1 hour under a day); "Accepted" and "Declined" finish the offer; under 24 hours the number to call is shown
+- Within 72 hours of the slot, people waiting for any practitioner fit; further ahead the practitioner has to match
+- `X-VISITPLAN-FREED` marks when a booked slot became free, written by VisitPlan and by the sync on save
+- Planning data: `waitlists` per practitioner
+
 ## 0.5.20
 
 ### Added

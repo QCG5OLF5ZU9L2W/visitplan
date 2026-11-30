@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 30.11.2026, Version 0.5.20, Zweig `main`.
+Stand: 30.11.2026, Version 0.5.21, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -73,7 +73,7 @@ Diese Punkte hat der Auftraggeber entschieden. Sie sehen im Code wie Absicht aus
 
 ## Abgleich beim Speichern (entschieden am 29.11.2026, gebaut in 0.5.18)
 
-Auf Weisung des Auftraggebers gebaut, vor der Warteliste. In der echten Nextcloud noch nicht
+Auf Weisung des Auftraggebers gebaut, vor der Nachrückliste. In der echten Nextcloud noch nicht
 ausprobiert.
 
 **Problem.** Die Beschreibung hat Vorrang vor den `X-VISITPLAN-…`-Feldern. Übertragen wird sie
@@ -207,59 +207,34 @@ deren Updates, fehlt am Handy und in Thunderbird.
   wählen. „Zurück zum Kalender“ führt zu `…/apps/calendar/timeGridWeek/<Datum>`, der Woche des
   Termins; ob die Kalender-App diese Adresse überall so versteht, ist noch nicht bestätigt.
 
-## Warteliste (Vorschlag, Stand 29.11.2026)
+## Nachrückliste (entschieden und gebaut in 0.5.21, Stand 30.11.2026)
 
-Noch nicht entschieden und nicht gebaut. Vom Auftraggeber als Vorschlag aufgenommen; wird
-hier weiter gepflegt, bis die offenen Fragen geklärt sind.
+„Warteliste“ heißt in der Praxis das Wartezimmer; deshalb **Nachrückliste**, die Leute darauf
+**Nachrücker**. Abgestimmt mit der John/johm-Seite im Papier
+<https://claude.ai/artifact/2YN8YW7k7VgrByfLvshcRg>; Aufbau eines Eintrags in
+`docs/kalendereintrag.md`, Abschnitt „Eintrag der Nachrückliste“.
 
-**Zweck.** Sagt ein Patient ab, rückt jemand nach, der auf einen früheren Termin wartet.
+**Entscheidungen des Auftraggebers.**
+- Ablage als Aufgaben (VTODO) in einer Aufgabenliste je Behandler und Jahr (Jahr des spätesten
+  Wunschdatums), gelöscht mit dem Jahrgang. In den Planungsdaten: `waitlists` je Behandler.
+- Angebot **vorläufig nur nach Freigabe** durch den Empfang: Klick auf „Anbieten“. VisitPlan hält
+  dann den Termin fest und setzt den Eintrag auf `IN-PROCESS`; John schickt das Angebot.
+- **Wer passt:** bis 72 Stunden vor dem Termin jeder Nachrücker mit der Terminart, gleich welcher
+  Behandler; davor Terminart und Behandler. Auslegung von „zeitnah bis 72h werden die Termine
+  vergeben, danach nach Art, Behandler“ – vom Auftraggeber noch zu bestätigen.
+- **Fristen:** über 3 Tage 24 Stunden, 1 bis 3 Tage 4 Stunden, unter 24 Stunden 1 Stunde (Mail,
+  SMS oder Anruf; VisitPlan zeigt „Bitte anrufen“).
+- **Nur bei Absagen**, nicht bei neu ausgerollten Terminen. Erkannt an `X-VISITPLAN-FREED`.
+- SMS über das Gateway von John. Einwilligung: in der Mail an den Nachrücker (John) bzw. per Haken
+  beim Eintragen in VisitPlan.
+- John fragt alle 2 Minuten über `sync-collection`. Qwen läuft lokal über Ollama.
 
-**Ablage.**
-- Je Behandler und Jahr ein eigener Kalender „Warteliste …“. Er lässt sich in der Kalender-App
-  ausblenden und wird mit dem Jahrgang gelöscht (siehe „Löschen nach Jahrgängen“ unter
-  „Was gilt“). Keine Personendaten in den Planungsdaten.
-- Ein Wartender ist ein Eintrag mit `X-VISITPLAN-KIND:wait`. In der Beschreibung dieselbe
-  Vorlage wie beim Termin (Name, Vorname, E-Mail, Telefon, Anmerkung), dazu Terminart,
-  gewünschter Zeitraum (frühestens, spätestens), eingetragen am, auf Wunsch „dringend“.
-- Zustände: `wait` wartet, `offered` Angebot läuft (mit UID des Termins), `done` gebucht,
-  `withdrawn` will nicht mehr. Erledigte Einträge bleiben bis zum Löschen des Jahrgangs stehen.
-- Eintragen: der Empfang in VisitPlan oder John, wenn jemand per Mail nach einem früheren
-  Termin fragt. Geschrieben wird wie bei Terminen mit `If-Match`.
+**Nicht geprüft:** ob die Nextcloud der Praxis Aufgabenlisten wie erwartet anlegt und liefert
+(`MKCALENDAR` mit `VTODO`, `REPORT` auf `VTODO`), ob die App „Aufgaben“ sie zeigt. Die Tests laufen
+gegen einen nachgebauten Server. Der XML-Teil von `src/dav.js` ist nicht automatisch getestet.
 
-**Auslöser.**
-- Nur ein belegter Termin, der wieder frei wird (Absage durch den Patienten), und neu
-  ausgerollte Termine.
-- `off` und `cancel` (Urlaub, weniger Personal) lösen nichts aus; sie sind nicht frei.
-- VisitPlan läuft nur im Browser und bemerkt nichts von selbst. John fragt den Kalender
-  regelmäßig nach Änderungen ab (CalDAV liefert die Änderungen seit der letzten Abfrage).
-
-**Angebot.**
-1. John wählt den ersten passenden Wartenden: Terminart stimmt, Termin liegt im Wunschzeitraum;
-   „dringend“ zuerst, sonst wer am längsten wartet.
-2. John hält den Termin mit „Reserviert bis …“ fest (siehe `docs/kalendereintrag.md`) und setzt
-   den Wartelisten-Eintrag auf `offered`, beides mit `If-Match`.
-3. johm schickt das Angebot. Ja: buchen, Eintrag `done`. Nein oder Frist abgelaufen: Termin
-   freigeben, nächster Wartender.
-4. Ein Termin wird immer nur einem Wartenden zur Zeit angeboten, sonst wird er doppelt
-   versprochen.
-
-**Fristen (Vorschlag).**
-- Mehr als 3 Tage bis zum Termin: 24 Stunden zum Antworten.
-- 1 bis 3 Tage: 4 Stunden.
-- Unter 24 Stunden: kein Angebot per Mail; VisitPlan zeigt am Termin „Nachrücker anrufen“.
-
-**In VisitPlan.**
-- Liste der Wartenden je Terminart, mit Eintragen, Ändern und „dringend“.
-- Am frei gewordenen Termin der Hinweis „3 Wartende passen“ und ein Knopf zum Anbieten.
-
-**Offen.**
-1. Bietet John von sich aus an oder erst nach Freigabe durch den Empfang?
-2. Warteliste je Behandler oder je Terminart über alle Behandler?
-3. Passen die Fristen?
-4. Braucht es eine ausdrückliche Einwilligung, dass Termine per Mail angeboten werden dürfen?
-
-Wenn gebaut wird: `docs/kalendereintrag.md` und `docs/calendar-entry.md` um den Eintrag
-`wait` ergänzen; John und johm gleichzeitig umstellen.
+**Noch offen:** Zustimmung von John/johm zu `X-VISITPLAN-FREED` (gebaut, im Papier als Frage);
+Bearbeiten eines Nachrückers in VisitPlan (bisher nur Eintragen, dringend, entfernen).
 
 ## Erschienen (Idee, zu beschreiben, Stand 29.11.2026)
 
@@ -334,7 +309,7 @@ Nach Dringlichkeit, das Wichtigste zuerst.
 3. **Abgleich beim Speichern (0.5.18) und Link im Termin (0.5.19) in der echten Nextcloud
    prüfen.** Für den Abgleich siehe „Abgleich beim Speichern“, Absatz „Nur in der echten
    Nextcloud zu klären“. Für den Link: Ist er in der Kalender-App anklickbar, öffnet er den
-   richtigen Termin? Danach kommt die Warteliste dran.
+   richtigen Termin? Danach die Nachrückliste (Punkt 13).
 4. **John und johm umstellen.** Seit 0.5.19 auch Telefon beim Buchen ausfüllen und die beiden
    festen Zeilen oben in der Vorlage stehen lassen. Nach einer Absage `X-VISITPLAN-STATE:cancelled` setzen statt löschen.
    `off` ist kein freier Termin. Lesezugang und Adresse freigegebener Kalender gegen die
@@ -362,8 +337,8 @@ Nach Dringlichkeit, das Wichtigste zuerst.
     eine Sperre über Prüfen und Schreiben (Nextclouds Locking). Kein Kalenderzugriff, kein
     Konflikt mit Regel 3. Niedrige Dringlichkeit; vom Auftraggeber am 29.11.2026 angenommen.
 12. **Wer hat gebucht** festhalten, für VisitPlan, John und johm. Siehe „Wer hat gebucht“.
-13. **Warteliste:** offene Fragen klären, dann entscheiden. **Erschienen:** fertig
-    beschreiben. Siehe die beiden Abschnitte.
+13. **Nachrückliste (0.5.21) in der echten Nextcloud prüfen:** Aufgabenliste anlegen, Nachrücker
+    eintragen, Termin freigeben, anbieten, Zusage/Absage. **Erschienen:** fertig beschreiben.
 14. **Anbindung an die Praxisverwaltung (PVS).** Patienten stehen als freier Text im Termin;
     Doppelungen und Tippfehler sind möglich, John erkennt Bestandspatienten nicht. Vom
     Auftraggeber als richtig, aber komplex eingestuft. Noch kein Plan.

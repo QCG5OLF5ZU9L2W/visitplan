@@ -69,6 +69,8 @@ is not a dependency of the app; run them when you touch dragging in `src/ui.js`.
    - let `eventToObj` mark outdated entries as `dirty` so they are rewritten when slots are shown,
    - update `docs/calendar-entry.md` and `docs/kalendereintrag.md`,
    - keep every line VisitPlan does not own (`extra` from `parseIcs`) when an entry is rewritten.
+   The same holds for the waiting-list entry (VTODO): `buildTodo`, `todoToObj`, `matchWaiters`,
+   `offerDeadline` in `src/core.js`, documented in the same two files.
    `lib/Service/SlotSync.php` applies the rules of `eventToObj` on the server. Change both
    together and add a case to `tests/sync_cases.json`, which both test files read.
    The same holds for `lib/Service/PlanningView.php`, the read-only planning data for services:
@@ -103,7 +105,7 @@ The tests run against a fake calendar. They do not show that something works in 
 Nextcloud: how the Calendar app renders colours and time zones, whether it keeps custom
 properties on edit, how the CalDAV server expands repeating entries, how Nextcloud's own styles
 affect the interface, whether Nextcloud loads the DAV plugin and how clients react when it changes
-an entry on save. Say so when you report a change, and do not describe such behaviour as verified.
+an entry on save, whether task lists (VTODO) are created and served as expected. Say so when you report a change, and do not describe such behaviour as verified.
 
 ## Where to look
 

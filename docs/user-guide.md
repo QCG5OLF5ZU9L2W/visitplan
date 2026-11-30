@@ -86,6 +86,21 @@ Show the slots of a practitioner for a period, then:
 Slots can also be filled in right in the Calendar app, through the template in the
 description. VisitPlan takes such changes over the next time you show the slots.
 
+## Waiting list
+
+People waiting for an earlier slot go on the waiting list of a practitioner: name, first name,
+phone (required), email, appointment type, earliest and latest date, urgent, and whether slots
+may be offered by email or SMS. A call by the practice is always possible.
+
+When a patient gives a slot back (a booked slot becomes free), the slot list shows how many on the
+waiting list fit and who is next. Up to 72 hours before the slot, people waiting for any
+practitioner fit; before that only those waiting for this practitioner. Urgent ones come first,
+then whoever waits longest. "Offer" holds the slot for that person, with "Reserviert bis …" and a
+time to answer: 24 hours, 4 hours from 1 to 3 days before, 1 hour under a day. John then sends
+the offer. Under 24 hours the list also says "Call the person" with the number. "Accepted" books
+the slot; "Declined" frees it again for the next one. Someone who declined a slot is not offered
+it again.
+
 ## Vacation
 
 Enter who is away, from when to when, all day or with clock times. "Check affected slots"

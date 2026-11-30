@@ -12,7 +12,7 @@ $data = [
 		'closedDays' => [['date' => '2027-05-07', 'label' => 'Brückentag'], ['date' => 'nonsense']]],
 	'types' => [['id' => 't1', 'code' => 'KG', 'name' => 'Krankengymnastik', 'color' => '#98FB98', 'duration' => 20, 'paid' => true, 'internal' => 'x'], ['id' => 't2', 'code' => '']],
 	'practitioners' => [
-		['id' => 'p1', 'name' => 'Dr. Erika Muster', 'calMode' => 'auto', 'calendars' => ['2027' => 'anna/visitplan-p1-2027', 'x' => 'bad'], 'colors' => ['t1' => '#DDA0DD']],
+		['id' => 'p1', 'name' => 'Dr. Erika Muster', 'calMode' => 'auto', 'calendars' => ['2027' => 'anna/visitplan-p1-2027', 'x' => 'bad'], 'waitlists' => ['2027' => 'anna/visitplan-wait-p1-2027', 'y' => 'bad'], 'colors' => ['t1' => '#DDA0DD']],
 		['id' => 'p2', 'name' => 'Max Beispiel', 'calMode' => 'fixed', 'fixedCal' => 'max/sprechzeiten', 'calendars' => ['2026' => 'anna/alt']],
 	],
 	'patterns' => [['id' => 'pat1', 'practitionerId' => 'p1', 'blocks' => [['weekday' => 1]]]],
@@ -35,7 +35,7 @@ check($out['vacations'] === [
 	['practitionerId' => '', 'from' => '2027-08-02', 'to' => '2027-08-02', 'allDay' => false, 'fromMin' => 720, 'toMin' => 1080],
 ], 'absences: period and practitioner only');
 check($out['types'] === [['id' => 't1', 'code' => 'KG', 'name' => 'Krankengymnastik', 'color' => '#98FB98', 'duration' => 20, 'paid' => true]], 'types');
-check($out['practitioners'][0] === ['id' => 'p1', 'name' => 'Dr. Erika Muster', 'calendarMode' => 'yearly', 'calendar' => '', 'calendars' => ['2027' => 'anna/visitplan-p1-2027']], 'calendar per year');
+check($out['practitioners'][0] === ['id' => 'p1', 'name' => 'Dr. Erika Muster', 'calendarMode' => 'yearly', 'calendar' => '', 'calendars' => ['2027' => 'anna/visitplan-p1-2027'], 'waitlists' => ['2027' => 'anna/visitplan-wait-p1-2027']], 'calendar per year');
 check($out['practitioners'][1]['calendarMode'] === 'fixed' && $out['practitioners'][1]['calendar'] === 'max/sprechzeiten', 'fixed calendar');
 check(strpos($json, '"calendars":{}') !== false, 'empty calendar map is an object');
 check($out['settings']['closedDays'] === [['date' => '2027-05-07', 'label' => 'Brückentag']] && $out['settings']['holidayOverrides'] === ['corpuschristi' => false], 'settings');

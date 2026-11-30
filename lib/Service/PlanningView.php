@@ -63,12 +63,20 @@ class PlanningView {
 					}
 				}
 			}
+			// waiting lists (task lists, VTODO): one per year, for every calendar mode
+			$waitlists = [];
+			foreach (self::arr($p['waitlists'] ?? null) as $year => $key) {
+				if (preg_match('/^\d{4}$/', (string)$year) === 1 && is_string($key) && $key !== '') {
+					$waitlists[(string)$year] = $key;
+				}
+			}
 			$practitioners[] = [
 				'id' => self::str($p['id']),
 				'name' => self::str($p['name'] ?? ''),
 				'calendarMode' => $fixed ? 'fixed' : 'yearly',
 				'calendar' => $fixed ? self::str($p['fixedCal'] ?? '') : '',
 				'calendars' => $calendars === [] ? new \stdClass() : $calendars,
+				'waitlists' => $waitlists === [] ? new \stdClass() : $waitlists,
 			];
 		}
 		$vacations = [];

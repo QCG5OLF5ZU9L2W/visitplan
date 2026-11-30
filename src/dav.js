@@ -31,8 +31,9 @@
 	function first(node, ns, name) { var l = node.getElementsByTagNameNS(ns, name); return l.length ? l[0] : null; }
 	function textOf(node, ns, name) { var n = first(node, ns, name); return n ? (n.textContent || '').trim() : ''; }
 
-	/** Calendars in the user's calendar home, own and shared, that can hold events. */
-	function listCalendars() {
+	/** Calendars in the user's calendar home, own and shared, that can hold events; with comp 'VTODO' the task lists instead. */
+	function listCalendars(comp) {
+		comp = typeof comp === 'string' && comp ? comp : 'VEVENT';
 		var body = '<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/" xmlns:o="http://owncloud.org/ns">'
 			+ '<d:prop><d:displayname/><d:resourcetype/><a:calendar-color/><c:supported-calendar-component-set/><d:current-user-privilege-set/><o:owner-principal/></d:prop></d:propfind>';
 		return req('PROPFIND', home(), { headers: { Depth: '1', 'Content-Type': 'application/xml; charset=utf-8' }, body: body }).then(function (res) {
@@ -42,7 +43,7 @@
 				var rt = first(r, NS.d, 'resourcetype');
 				if (!rt || !first(rt, NS.c, 'calendar')) { return; }
 				var comps = Array.prototype.map.call(r.getElementsByTagNameNS(NS.c, 'comp'), function (c) { return c.getAttribute('name'); });
-				if (comps.length && comps.indexOf('VEVENT') < 0) { return; }
+				if (comps.length ? comps.indexOf(comp) < 0 : comp !== 'VEVENT') { return; }
 				var href = textOf(r, NS.d, 'href'), parts = href.replace(/\/+$/, '').split('/'), uri = decodeURIComponent(parts[parts.length - 1]);
 				var privs = [], ps = first(r, NS.d, 'current-user-privilege-set');
 				if (ps) { Array.prototype.forEach.call(ps.getElementsByTagNameNS(NS.d, 'privilege'), function (p) { if (p.firstElementChild) { privs.push(p.firstElementChild.localName); } }); }
@@ -56,10 +57,10 @@
 			return out;
 		});
 	}
-	function makeCalendar(uri, name, color) {
+	function makeCalendar(uri, name, color, comp) {
 		var body = '<c:mkcalendar xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:d="DAV:" xmlns:a="http://apple.com/ns/ical/"><d:set><d:prop>'
 			+ '<d:displayname>' + xmlEsc(name) + '</d:displayname><a:calendar-color>' + xmlEsc(color) + '</a:calendar-color>'
-			+ '<c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>';
+			+ '<c:supported-calendar-component-set><c:comp name="' + (comp === 'VTODO' ? 'VTODO' : 'VEVENT') + '"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>';
 		return req('MKCALENDAR', home() + encodeURIComponent(uri) + '/', { headers: { 'Content-Type': 'application/xml; charset=utf-8' }, body: body }).then(function (res) {
 			if (res.status !== 201) { throw fail('Create calendar', res); }
 			return true;
@@ -73,6 +74,17 @@
 			+ '<c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range start="' + s + '" end="' + e + '"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>';
 		return req('REPORT', calHref, { headers: { Depth: '1', 'Content-Type': 'application/xml; charset=utf-8' }, body: body }).then(function (res) {
 			if (res.status !== 207) { throw fail('Read calendar', res); }
+			return responses(res.text).map(function (r) {
+				return { href: textOf(r, NS.d, 'href'), etag: textOf(r, NS.d, 'getetag'), ics: textOf(r, NS.c, 'calendar-data') };
+			}).filter(function (x) { return x.ics; });
+		});
+	}
+	/** All tasks (VTODO) of one task list as [{ href, etag, ics }]. */
+	function queryTodos(listHref) {
+		var body = '<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/><c:calendar-data/></d:prop>'
+			+ '<c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VTODO"/></c:comp-filter></c:filter></c:calendar-query>';
+		return req('REPORT', listHref, { headers: { Depth: '1', 'Content-Type': 'application/xml; charset=utf-8' }, body: body }).then(function (res) {
+			if (res.status !== 207) { throw fail('Read task list', res); }
 			return responses(res.text).map(function (r) {
 				return { href: textOf(r, NS.d, 'href'), etag: textOf(r, NS.d, 'getetag'), ics: textOf(r, NS.c, 'calendar-data') };
 			}).filter(function (x) { return x.ics; });
@@ -113,6 +125,6 @@
 		return Promise.all(workers).then(function () { return errors; });
 	}
 
-	VP.dav = { init: function (u) { uid = u; }, listCalendars: listCalendars, makeCalendar: makeCalendar, query: query,
+	VP.dav = { init: function (u) { uid = u; }, listCalendars: listCalendars, makeCalendar: makeCalendar, query: query, queryTodos: queryTodos,
 		createEvent: createEvent, updateEvent: updateEvent, deleteEvent: deleteEvent, pool: pool };
 })(typeof window !== 'undefined' ? window : globalThis);

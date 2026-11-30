@@ -42,7 +42,7 @@
 	function badge(code, hex) { return el('span', { class: 'vp-badge', style: 'background:' + (C.isHex(hex) ? hex : '#D9DEE4') + ';color:' + C.textColorFor(hex) }, code || '?'); }
 
 	// ---------- state ----------
-	var S = { cfg: null, rev: 0, uid: '', tab: 'plan', cals: [], msg: null, progress: '', colorRow: null, setYear: new Date().getFullYear(),
+	var S = { cfg: null, rev: 0, uid: '', tab: 'plan', cals: [], lists: [], wl: { practId: '', rows: null, form: null, showDone: false }, msg: null, progress: '', colorRow: null, setYear: new Date().getFullYear(),
 		plan: { practId: '', patternId: '', from: '', to: '', replace: false, skipConflicts: true, drawType: '', week: 1, preview: null, selBlock: null, also: {}, view: 'pattern', weekStart: '', weekRows: null, weekKey: '', weekLoading: null, futureFrom: '', pend: {}, pendNew: [], tool: 'move', readTried: {}, reading: '' }, log: null,
 		red: { practIds: {}, weekdays: {}, from: '', to: '', every: 4, typeCode: '', label: '', check: null },
 		slots: { practId: '', from: today(), to: C.addDays(today(), 6), type: '', state: '', weekday: '', rows: null, bulkType: '' },
@@ -65,7 +65,7 @@
 		if (!Array.isArray(c.importRules)) { c.importRules = []; }
 		['types', 'practitioners', 'patterns', 'vacations', 'reductions'].forEach(function (k) { if (!Array.isArray(c[k])) { c[k] = k === 'types' ? d.types : []; } });
 		if (!Array.isArray(c.settings.closedDays)) { c.settings.closedDays = []; }
-		c.practitioners.forEach(function (p) { if (!p.calendars || Array.isArray(p.calendars)) { p.calendars = {}; } if (!p.colors || Array.isArray(p.colors)) { p.colors = {}; } if (!p.calMode) { p.calMode = 'auto'; } });
+		c.practitioners.forEach(function (p) { if (!p.calendars || Array.isArray(p.calendars)) { p.calendars = {}; } if (!p.colors || Array.isArray(p.colors)) { p.colors = {}; } if (!p.calMode) { p.calMode = 'auto'; } if (!p.waitlists || Array.isArray(p.waitlists)) { p.waitlists = {}; } });
 		c.patterns.forEach(function (p) { if (!Array.isArray(p.blocks)) { p.blocks = []; } });
 		return c;
 	}
@@ -155,7 +155,7 @@
 	function mySlots(events, p) { return events.filter(function (e) { return e.kind === 'slot' && e.practId === p.id; }).sort(function (a, b) { return a.start - b.start; }); }
 	/** Start and end of a slot for local times on a day, in the form putSlot takes. */
 	function timesFor(date, a, b) { return { start: C.zonedToUtc(date, a, tz()), end: C.zonedToUtc(date, b, tz()), startMin: a, endMin: b }; }
-	function putSlot(row, changes) { var o = Object.assign({}, row, changes); if (o.state === 'free' || o.state === 'booked') { o.reason = ''; o.offRef = ''; } return D.updateEvent(row.href, row.etag, C.buildIcs(o, S.cfg.settings.cancelPrefix)); }
+	function putSlot(row, changes) { var o = Object.assign({}, row, changes); if (o.state === 'free' || o.state === 'booked') { o.reason = ''; o.offRef = ''; } if (o.state === 'free' && row.state === 'booked') { o.freed = C.utcStamp(new Date(nowMs())); } return D.updateEvent(row.href, row.etag, C.buildIcs(o, S.cfg.settings.cancelPrefix)); }
 	function runJobs(jobs, label) {
 		// one bulk change at a time: a second click while the first is still writing would work on entries that are changing
 		if (S.running) { return Promise.reject(new Error(tr('Please wait. The calendar is still being changed.'))); }
@@ -242,6 +242,11 @@
 		case 'reduction': return tr('Reduced staffing, {from} to {to}. {text}. {n} free slots dropped, {m} marked for cancellation', i);
 		case 'reductionDelete': return tr('Deleted the rule for reduced staffing, {from} to {to}. {text}', i);
 		case 'undo': return tr('Undone: {text}', i);
+		case 'waitAdd': return tr('Added someone to the waiting list of {name} for {code}', i);
+		case 'waitRemove': return tr('Took someone off the waiting list of {name} for {code}', i);
+		case 'offer': return tr('Held {code} on {date} at {time} for someone on the waiting list ({name})', i);
+		case 'offerAccepted': return tr('Offer of {code} on {date} at {time} accepted ({name})', i);
+		case 'offerDeclined': return tr('Offer of {code} on {date} at {time} declined, slot free again ({name})', i);
 		default: return e.action;
 		}
 	}
@@ -924,7 +929,11 @@
 			.then(function (events) {
 				progress(''); F.rows = mySlots(events, p);
 				var link = !!appUrl(), dirty = F.rows.filter(function (r) { return r.dirty || (link && r.noLink && removable(r)); });
-				if (!dirty.length || F.syncing) { F.syncing = false; render(); return null; }
+				if (!dirty.length || F.syncing) {
+					F.syncing = false;
+					// the waiting list, for slots patients gave back; lists of all practitioners, as near slots go to anyone who fits
+					return loadWaiters(S.cfg.practitioners, C.parseYmd(F.from).y, C.parseYmd(F.to).y + 1).then(function (ws) { F.waiters = ws; render(); }, function () { F.waiters = []; render(); });
+				}
 				// Entries filled in or cleared in the calendar app: write title, state and template back in full, then read again.
 				F.syncing = true;
 				return runJobs(dirty.map(function (r) { return function () { return putSlot(r, {}); }; }), tr('Taking over changes from the calendar')).then(loadSlots, function (e) { F.syncing = false; render(); throw e; });
@@ -989,9 +998,10 @@
 				if (r.state === 'booked') { acts.push(button(tr('Mark for cancellation'), function () { act(putSlot(r, { state: 'cancel' }), 'markCancel', r); })); }
 				if (r.state === 'cancel') { acts.push(button(tr('Undo cancellation mark'), function () { act(putSlot(r, { state: 'booked' }), 'unmarkCancel', r); })); acts.push(button(tr('Cancellation done'), function () { act(putSlot(r, { state: 'cancelled', reason: doneReason(r) }), 'cancelDone', r); })); }
 			}
+			var wi = waitInfo(r); acts = wi.acts.concat(acts);
 			var t = typeByCode(r.typeCode), contact = [r.email, r.phone].filter(Boolean).join(' \u00B7 ');
 			body.push(el('tr', { class: 'vp-state-' + r.state }, [el('td', {}, C.fromMin(r.startMin) + '\u2013' + C.fromMin(r.endMin)), el('td', {}, badge(r.typeCode, r.colorHex || (t && t.color))),
-				el('td', {}, stateLabel(r.state)), el('td', {}, !C.hasPerson(r.state) ? (r.reason ? el('div', { class: 'vp-hint' }, r.reason) : '') : [C.fullName(r), r.sms ? [' ', el('span', { class: 'vp-sms' }, tr('SMS'))] : null, contact ? el('div', { class: 'vp-hint' }, contact) : el('div', { class: 'vp-warn' }, tr('no contact details')), r.note ? el('div', { class: expired(r) ? 'vp-warn' : 'vp-hint' }, expired(r) ? r.note + ' \u00B7 ' + tr('reservation expired') : r.note) : null, r.reason ? el('div', { class: 'vp-hint' }, r.reason) : null]), el('td', { class: 'vp-actions' }, acts)]));
+				el('td', {}, stateLabel(r.state)), el('td', {}, [!C.hasPerson(r.state) ? (r.reason ? el('div', { class: 'vp-hint' }, r.reason) : '') : [C.fullName(r), r.sms ? [' ', el('span', { class: 'vp-sms' }, tr('SMS'))] : null, contact ? el('div', { class: 'vp-hint' }, contact) : el('div', { class: 'vp-warn' }, tr('no contact details')), r.note ? el('div', { class: expired(r) ? 'vp-warn' : 'vp-hint' }, expired(r) ? r.note + ' \u00B7 ' + tr('reservation expired') : r.note) : null, r.reason ? el('div', { class: 'vp-hint' }, r.reason) : null], wi.hint]), el('td', { class: 'vp-actions' }, acts)]));
 		});
 		kids.push(el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Time'), tr('Type'), tr('State'), tr('Person'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, body)]));
 		return el('div', { class: 'vp-card' }, kids);
@@ -1596,6 +1606,129 @@
 		return el('div', { class: 'vp-card' }, kids);
 	}
 
+	// ---------- waiting list (Nachrückliste): task lists per practitioner and year ----------
+	function listByKey(key) { for (var i = 0; i < S.lists.length; i++) { if (S.lists[i].key === key) { return S.lists[i]; } } return null; }
+	/** Task list of a practitioner for one year; created on demand. Entries go into the list of the year of their latest wished date. */
+	function ensureList(p, year, create) {
+		var key = (p.waitlists || {})[year] || '', list = key ? listByKey(key) : null;
+		if (list) {
+			if (!list.writable && create) { return Promise.reject(new Error(tr('The waiting list "{name}" is read-only for you.', { name: list.displayname }))); }
+			return Promise.resolve(list);
+		}
+		if (key && !create) { return Promise.resolve(null); }
+		if (key) { return Promise.reject(new Error(tr('The waiting list of {name} for {year} is not available to you. Ask its owner to share it with you.', { name: p.name, year: year }))); }
+		if (!create) { return Promise.resolve(null); }
+		var uri = 'visitplan-wait-' + slug(p.name) + '-' + year + '-' + rnd(2);
+		return D.makeCalendar(uri, tr('Waiting list') + ' ' + p.name + ' ' + year, '#F5DEB3', 'VTODO').then(function () { return D.listCalendars('VTODO'); }).then(function (lists) {
+			S.lists = lists; var made = listByKey(S.uid + '/' + uri);
+			if (!made) { throw new Error(tr('The new waiting list could not be found after creating it.')); }
+			p.waitlists = p.waitlists || {}; p.waitlists[year] = made.key; return save(true).then(function () { return made; });
+		});
+	}
+	/** All waiting-list entries of these practitioners in the lists of these years. Lists the user cannot see are left out. */
+	function loadWaiters(ps, y1, y2) {
+		var out = [], chain = Promise.resolve();
+		ps.forEach(function (p) {
+			for (var y = y1; y <= y2; y++) {
+				chain = chain.then(ensureList.bind(null, p, y, false)).then(function (list) {
+					if (!list) { return; }
+					return D.queryTodos(list.href).then(function (res) {
+						res.forEach(function (r) { var w = C.todoToObj(C.parseIcs(r.ics, 'VTODO')[0]); if (w) { w.href = r.href; w.etag = r.etag; out.push(w); } });
+					});
+				});
+			}
+		});
+		return chain.then(function () { return out; });
+	}
+	function putWaiter(w, changes) { return D.updateEvent(w.href, w.etag, C.buildTodo(Object.assign({}, w, changes), new Date(nowMs()))); }
+	function waiterState(w) {
+		if (w.status === 'offered') { return tr('offered until {time}', { time: w.offerUntil ? fmtStamp(w.offerUntil) : '?' }); }
+		return w.status === 'booked' ? tr('booked') : w.status === 'gone' ? tr('no longer wanted') : tr('waiting');
+	}
+	function fmtStamp(d) { var z = C.utcToZoned(d, tz()); return fmtDate(z.date) + ' ' + C.fromMin(z.min); }
+	function loadWaitTab() {
+		var W = S.wl, p = pract(W.practId), y = C.parseYmd(today()).y;
+		return loadWaiters([p], y, y + 1).then(function (rows) {
+			W.rows = rows.sort(function (a, b) { return (a.status === 'wait' || a.status === 'offered' ? 0 : 1) - (b.status === 'wait' || b.status === 'offered' ? 0 : 1) || (a.urgent === b.urgent ? 0 : a.urgent ? -1 : 1) || ((a.created ? a.created.getTime() : 0) - (b.created ? b.created.getTime() : 0)); });
+			render();
+		});
+	}
+	function addWaiter() {
+		var W = S.wl, f = W.form, p = pract(W.practId), t = C.byId(S.cfg.types, f.typeId);
+		var miss = [[f.person.trim(), tr('Name')], [f.firstName.trim(), tr('First name')], [f.phone.trim(), tr('Phone')]].filter(function (x) { return !x[0]; }).map(function (x) { return x[1]; });
+		if (miss.length) { note(tr('Please fill in: {fields}.', { fields: miss.join(', ') }), 'error'); return Promise.resolve(); }
+		if (!t) { note(tr('Please choose an appointment type.'), 'error'); return Promise.resolve(); }
+		if (!C.isDate(f.from) || !C.isDate(f.to)) { note(tr('Please enter a start and an end date.'), 'error'); return Promise.resolve(); }
+		if (f.to < f.from) { note(tr('The end date is before the start date.'), 'error'); return Promise.resolve(); }
+		var w = { uid: 'vpw-' + rnd(8), status: 'wait', practId: p.id, typeCode: t.code, from: f.from, to: f.to, urgent: !!f.urgent, created: new Date(nowMs()), person: f.person.trim(), firstName: f.firstName.trim(),
+			phone: f.phone.trim(), email: f.email.trim(), note: f.note.trim(), viaMail: !!f.viaMail, viaSms: !!f.viaSms, declined: [], by: S.uid || '' };
+		return ensureList(p, C.parseYmd(f.to).y, true).then(function (list) { return D.createEvent(list.href, w.uid, C.buildTodo(w, new Date(nowMs()))); })
+			.then(function () { W.form = waitForm(); note(tr('Added to the waiting list.'), 'ok'); return logAdd('waitAdd', { code: t.code, name: p.name }); }).then(loadWaitTab);
+	}
+	function waitForm() { var t = S.cfg && S.cfg.types[0]; return { person: '', firstName: '', phone: '', email: '', note: '', typeId: t ? t.id : '', from: today(), to: '', urgent: false, viaMail: false, viaSms: false }; }
+	function tabWaitlist() {
+		var W = S.wl, ps = S.cfg.practitioners;
+		if (!ps.length) { return el('div', { class: 'vp-card' }, el('p', {}, tr('Add a practitioner first.'))); }
+		if (!pract(W.practId)) { W.practId = ps[0].id; W.rows = null; }
+		if (!W.form) { W.form = waitForm(); }
+		var f = W.form, kids = [el('p', { class: 'vp-hint' }, tr('People waiting for an earlier slot. When a patient cancels, the slot list shows who fits; the slot is offered to them only after you press "Offer".')),
+			el('div', { class: 'vp-row' }, [field(tr('Practitioner'), select(ps.map(function (x) { return [x.id, x.name]; }), W.practId, function (v) { W.practId = v; W.rows = null; render(); })),
+				button(tr('Show waiting list'), function () { guard(loadWaitTab()); }, 'primary'),
+				el('label', { class: 'vp-check' }, [input('checkbox', W.showDone, function (v) { W.showDone = v; render(); }), tr('Also show finished entries')])])];
+		if (W.rows) {
+			var rows = W.rows.filter(function (w) { return W.showDone || w.status === 'wait' || w.status === 'offered'; });
+			kids.push(rows.length ? el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Added'), tr('Person'), tr('Type'), tr('Wished period'), tr('Offer by'), tr('State'), ''].map(function (h) { return el('th', {}, h); }))),
+				el('tbody', {}, rows.map(function (w) {
+					var t = typeByCode(w.typeCode), via = [w.viaMail ? tr('email') : null, w.viaSms ? tr('SMS') : null, tr('phone')].filter(Boolean).join(', '), acts = [];
+					if (w.status === 'wait') {
+						acts.push(button(w.urgent ? tr('Not urgent') : tr('Urgent'), function () { guard(putWaiter(w, { urgent: !w.urgent }).then(loadWaitTab)); }));
+						acts.push(button(tr('Remove'), function () { if (root.confirm(tr('Take {name} off the waiting list?', { name: C.fullName(w) }))) { guard(putWaiter(w, { status: 'gone' }).then(function () { return logAdd('waitRemove', { code: w.typeCode, name: pract(w.practId) ? pract(w.practId).name : '' }); }).then(loadWaitTab)); } }));
+					}
+					return el('tr', { class: w.urgent && w.status === 'wait' ? 'vp-urgent' : '' }, [el('td', {}, w.created ? fmtDate(C.utcToZoned(w.created, tz()).date) : ''),
+						el('td', {}, [C.fullName(w), w.urgent ? [' ', el('span', { class: 'vp-warn' }, tr('urgent'))] : null, el('div', { class: 'vp-hint' }, [w.phone, w.email].filter(Boolean).join(' · ')), w.note ? el('div', { class: 'vp-hint' }, w.note) : null]),
+						el('td', {}, badge(w.typeCode, t && t.color)), el('td', {}, (w.from ? fmtDate(w.from) : '') + ' – ' + (w.to ? fmtDate(w.to) : '')), el('td', {}, via), el('td', {}, waiterState(w)), el('td', { class: 'vp-actions' }, acts)]);
+				}))]) : el('p', { class: 'vp-hint' }, tr('Nobody is waiting.')));
+		}
+		var form = el('div', { class: 'vp-card' }, [el('h3', {}, tr('Add to the waiting list')),
+			el('div', { class: 'vp-row' }, [field(tr('Name') + ' *', input('text', f.person, function (v) { f.person = v; }, { id: 'vp-wl-person', autocomplete: 'off' })),
+				field(tr('First name') + ' *', input('text', f.firstName, function (v) { f.firstName = v; }, { id: 'vp-wl-first', autocomplete: 'off' })),
+				field(tr('Phone') + ' *', input('tel', f.phone, function (v) { f.phone = v; }, { id: 'vp-wl-phone', autocomplete: 'off' })),
+				field(tr('Email (optional)'), input('email', f.email, function (v) { f.email = v; }, { id: 'vp-wl-email', autocomplete: 'off' }))]),
+			el('div', { class: 'vp-row' }, [field(tr('Appointment type'), select(S.cfg.types.map(function (t) { return [t.id, t.code + ' – ' + t.name]; }), f.typeId, function (v) { f.typeId = v; }, { id: 'vp-wl-type' })),
+				field(tr('Earliest'), input('date', f.from, function (v) { f.from = v; }, { id: 'vp-wl-from' })), field(tr('Latest'), input('date', f.to, function (v) { f.to = v; }, { id: 'vp-wl-to' })),
+				el('label', { class: 'vp-check' }, [input('checkbox', f.urgent, function (v) { f.urgent = v; }, { id: 'vp-wl-urgent' }), tr('Urgent')])]),
+			el('div', { class: 'vp-row' }, [el('label', { class: 'vp-check' }, [input('checkbox', f.viaMail, function (v) { f.viaMail = v; }, { id: 'vp-wl-mail' }), tr('May be offered a slot by email')]),
+				el('label', { class: 'vp-check' }, [input('checkbox', f.viaSms, function (v) { f.viaSms = v; }, { id: 'vp-wl-sms' }), tr('May be offered a slot by SMS')])]),
+			field(tr('Remark (optional)'), input('text', f.note, function (v) { f.note = v; }, { id: 'vp-wl-note', autocomplete: 'off' }), 'vp-wide'),
+			el('p', { class: 'vp-hint' }, tr('* Required. Without email or SMS the practice calls.')),
+			el('div', { class: 'vp-row vp-end' }, [button(tr('Add'), function () { guard(addWaiter()); }, 'primary')])]);
+		return [el('div', { class: 'vp-card' }, kids), form];
+	}
+	/** In the slot list: who fits a slot a patient gave back, and the state of an offer that holds a slot. */
+	function waitInfo(r) {
+		var F = S.slots, ws = F.waiters || [], out = { hint: null, acts: [] };
+		var held = ws.filter(function (w) { return w.status === 'offered' && w.offer === r.uid; })[0];
+		if (held && C.hasPerson(r.state)) {
+			var past = held.offerUntil && held.offerUntil.getTime() < nowMs(), soon = r.start.getTime() - nowMs() < 24 * 3600000;
+			out.hint = el('div', { class: past ? 'vp-warn' : 'vp-hint' }, [past ? tr('Offer to the waiting list expired') : tr('Offered from the waiting list until {time}', { time: held.offerUntil ? fmtStamp(held.offerUntil) : '?' }),
+				soon && !past ? el('div', { class: 'vp-warn' }, tr('Call the person: {phone}', { phone: held.phone || '?' })) : null]);
+			out.acts.push(button(tr('Accepted'), function () { act(putSlot(r, { note: '' }).then(function () { return putWaiter(held, { status: 'booked', booked: r.uid, offer: '', offerUntil: null }); }), 'offerAccepted', r); }, 'primary'));
+			out.acts.push(button(tr('Declined'), function () { act(putSlot(r, FREE).then(function () { return putWaiter(held, { status: 'wait', offer: '', offerUntil: null, declined: held.declined.concat([r.uid]) }); }), 'offerDeclined', r); }));
+			return out;
+		}
+		if (r.state !== 'free' || !r.freed || !removable(r)) { return out; }
+		var fits = C.matchWaiters(r, ws, nowMs()), w = fits[0];
+		if (!w) { return out; }
+		var until = C.offerDeadline(r.start, nowMs());
+		out.hint = el('div', { class: 'vp-hint' }, tr('{n} on the waiting list fit. Next: {name}', { n: fits.length, name: C.fullName(w) }));
+		out.acts.push(button(tr('Offer'), function () {
+			if (!root.confirm(tr('Hold this slot for {name} and offer it? The answer is due by {time}.', { name: C.fullName(w), time: fmtStamp(until) }))) { return; }
+			act(putSlot(r, { state: 'booked', person: w.person, firstName: w.firstName, phone: w.phone, email: w.email, sms: false, note: C.reservedNote(until, tz()) })
+				.then(function () { return putWaiter(w, { status: 'offered', offer: r.uid, offerUntil: until }); }), 'offer', r);
+		}, 'primary'));
+		return out;
+	}
+
 	// ---------- tab: settings ----------
 	function tabSettings() {
 		var s = S.cfg.settings, regions = C.REGIONS[s.country] || [];
@@ -1642,11 +1775,11 @@
 	}
 
 	// ---------- frame ----------
-	var TABS = [['plan', 'Weekly pattern'], ['slots', 'Slots'], ['vacation', 'Vacation'], ['staffing', 'Reduced staffing'], ['types', 'Appointment types'], ['practitioners', 'Practitioners'], ['import', 'Import'], ['settings', 'Settings'], ['log', 'Log']];
+	var TABS = [['plan', 'Weekly pattern'], ['slots', 'Slots'], ['waitlist', 'Waiting list'], ['vacation', 'Vacation'], ['staffing', 'Reduced staffing'], ['types', 'Appointment types'], ['practitioners', 'Practitioners'], ['import', 'Import'], ['settings', 'Settings'], ['log', 'Log']];
 	function render() {
 		if (!rootEl) { return; }
 		applyOptions();
-		var content = S.tab === 'plan' ? tabPlan() : S.tab === 'slots' ? tabSlots() : S.tab === 'vacation' ? tabVacation() : S.tab === 'staffing' ? tabStaffing() : S.tab === 'types' ? tabTypes() : S.tab === 'practitioners' ? tabPractitioners() : S.tab === 'import' ? tabImport() : S.tab === 'log' ? tabLog() : tabSettings();
+		var content = S.tab === 'plan' ? tabPlan() : S.tab === 'slots' ? tabSlots() : S.tab === 'waitlist' ? tabWaitlist() : S.tab === 'vacation' ? tabVacation() : S.tab === 'staffing' ? tabStaffing() : S.tab === 'types' ? tabTypes() : S.tab === 'practitioners' ? tabPractitioners() : S.tab === 'import' ? tabImport() : S.tab === 'log' ? tabLog() : tabSettings();
 		var nav = el('nav', { class: 'vp-tabs', 'aria-label': 'VisitPlan' }, TABS.map(function (t) { return el('button', { type: 'button', class: 'vp-tab' + (S.tab === t[0] ? ' vp-tab-active' : ''), 'aria-current': S.tab === t[0] ? 'page' : null, onclick: function () { S.tab = t[0]; if (t[0] === 'log') { S.log = null; } note(''); render(); } }, tr(t[1])); }));
 		rootEl.textContent = '';
 		rootEl.appendChild(el('div', { class: 'vp-app' }, [nav,
@@ -1657,7 +1790,7 @@
 	function start() {
 		rootEl = document.getElementById('visitplan-root'); if (!rootEl) { return; }
 		rootEl.textContent = tr('Loading \u2026');
-		return loadCfg().then(function () { D.init(S.uid); return D.listCalendars().then(function (l) { S.cals = l; }, function (e) { S.msg = { text: tr('The calendars could not be read: {msg}', { msg: e.message }), kind: 'error' }; }); })
+		return loadCfg().then(function () { D.init(S.uid); D.listCalendars('VTODO').then(function (l) { S.lists = l; }, function () { S.lists = []; }); return D.listCalendars().then(function (l) { S.cals = l; }, function (e) { S.msg = { text: tr('The calendars could not be read: {msg}', { msg: e.message }), kind: 'error' }; }); })
 			.then(function () { render(); return autoRoll(); }, function (e) { rootEl.textContent = e.message; })
 			.then(function () { return guard(openFromLink()); });
 	}

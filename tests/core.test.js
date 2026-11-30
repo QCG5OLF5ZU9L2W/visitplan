@@ -269,6 +269,7 @@ ok('save-time sync: same rules as lib/Service/SlotSync.php (tests/sync_cases.jso
 		assert.equal(o.state, e.state, c.name + ': state');
 		['person', 'firstName', 'note', 'phone', 'sms'].forEach(k => assert.deepEqual(o[k], e[k], c.name + ': ' + k));
 		if ('reason' in e) { assert.equal(o.reason, e.reason, c.name + ': reason'); }
+		if ('freed' in e) { assert.equal(!!o.freed, e.freed, c.name + ': freed'); assert.equal(/\r\nX-VISITPLAN-FREED:/.test(C.buildIcs(o, st.cancelPrefix)), e.freed, c.name + ': freed written'); }
 		if ('notes' in e) { assert.equal(o.notes, e.notes, c.name + ': the fixed lines are no note'); }
 		assert.equal(o.noLink, !c.ics.some(l => l.indexOf('In VisitPlan bearbeiten') >= 0), c.name + ': link noticed');
 		if (c.unchanged) { return; }
@@ -279,6 +280,40 @@ ok('save-time sync: same rules as lib/Service/SlotSync.php (tests/sync_cases.jso
 		const desc = C.parseIcs(ics)[0].DESCRIPTION.value.replace(/\\n/g, '\n').replace(/\\,/g, ',');
 		assert.ok(desc.indexOf('\u25B6 In VisitPlan bearbeiten: ' + data.link + '\nPflichtfelder: Name, Vorname, Telefon\nName: ') === 0, c.name + ': link on top');
 	});
+	C.setOptions({});
+});
+ok('waiting list: entry as a task, who fits a slot, time to answer', () => {
+	C.setOptions({ zone: 'Europe/Berlin' });
+	const w = { uid: 'w1', status: 'wait', practId: 'p1', typeCode: 'KG', from: '2027-01-11', to: '2027-01-29', urgent: false, created: new Date('2026-11-30T14:00:00Z'), person: 'Muster', firstName: 'Erika',
+		phone: '0151 5550101', email: 'erika@example.org', note: 'nur vormittags', viaMail: true, viaSms: false, declined: [], by: 'anna', extra: ['X-JOHM-CODE:N-1'] };
+	const ics = C.buildTodo(w, new Date('2026-11-30T14:05:00Z'));
+	assert.ok(ics.includes('BEGIN:VTODO') && ics.includes('STATUS:NEEDS-ACTION') && ics.includes('DUE;VALUE=DATE:20270129') && ics.includes('PRIORITY:5') && ics.includes('\r\nX-JOHM-CODE:N-1\r\n'));
+	assert.equal(C.parseIcs(ics).length, 0, 'not read as an event');
+	const back = C.todoToObj(C.parseIcs(ics, 'VTODO')[0]);
+	['uid', 'status', 'practId', 'typeCode', 'from', 'to', 'urgent', 'person', 'firstName', 'phone', 'email', 'note', 'viaMail', 'viaSms', 'by'].forEach(k => assert.deepEqual(back[k], w[k], k));
+	assert.equal(back.created.toISOString(), '2026-11-30T14:00:00.000Z'); assert.equal(back.notes, '', 'consent lines are no note');
+	// the description wins: consent given in the Calendar app
+	const edited = C.todoToObj(C.parseIcs(ics.replace('Angebot per SMS: nein', 'Angebot per SMS: ja'), 'VTODO')[0]); assert.equal(edited.viaSms, true);
+	const offered = C.todoToObj(C.parseIcs(C.buildTodo(Object.assign({}, back, { status: 'offered', offer: 'vp-9', offerUntil: new Date('2027-01-10T08:00:00Z'), declined: ['vp-1', 'vp-2'] })), 'VTODO')[0]);
+	assert.equal(offered.status, 'offered'); assert.equal(offered.offer, 'vp-9'); assert.equal(offered.offerUntil.toISOString(), '2027-01-10T08:00:00.000Z'); assert.deepEqual(offered.declined, ['vp-1', 'vp-2']);
+	assert.ok(/STATUS:COMPLETED[\s\S]*X-VISITPLAN-BOOKED:vp-9/.test(C.buildTodo(Object.assign({}, offered, { status: 'booked', booked: 'vp-9' }))));
+	// who fits
+	const now = Date.parse('2027-01-11T08:00:00Z'), slot = (date, h, extra) => Object.assign({ uid: 'vp-' + date + h, typeCode: 'KG', practId: 'p1', date, start: new Date(date + 'T' + h + ':00:00Z') }, extra || {});
+	const a = Object.assign({}, back, { uid: 'a', created: new Date('2026-12-01T00:00:00Z') }), b = Object.assign({}, back, { uid: 'b', created: new Date('2026-12-05T00:00:00Z'), urgent: true }),
+		c = Object.assign({}, back, { uid: 'c', practId: 'p2', created: new Date('2026-11-01T00:00:00Z') }), d = Object.assign({}, back, { uid: 'd', status: 'offered' }), e = Object.assign({}, back, { uid: 'e', typeCode: 'MT' });
+	const ids = (s) => C.matchWaiters(s, [a, b, c, d, e], now).map(x => x.uid);
+	assert.deepEqual(ids(slot('2027-01-20', '09')), ['b', 'a'], 'more than 72 hours ahead: same practitioner only, urgent first');
+	assert.deepEqual(ids(slot('2027-01-13', '09')), ['b', 'c', 'a'], 'within 72 hours: any practitioner, then who waits longest');
+	assert.deepEqual(ids(slot('2027-02-01', '09')), [], 'outside the wished period');
+	assert.deepEqual(C.matchWaiters(slot('2027-01-20', '09'), [Object.assign({}, a, { declined: ['vp-2027-01-2009'] })], now), [], 'declined once, not offered again');
+	// time to answer
+	const dl = (date, h) => C.offerDeadline(new Date(date + 'T' + h + ':00:00Z'), now).toISOString();
+	assert.equal(dl('2027-01-20', '09'), '2027-01-12T08:00:00.000Z', 'more than 3 days: 24 hours');
+	assert.equal(dl('2027-01-13', '09'), '2027-01-11T12:00:00.000Z', '1 to 3 days: 4 hours');
+	assert.equal(dl('2027-01-11', '20'), '2027-01-11T09:00:00.000Z', 'under a day: 1 hour');
+	assert.equal(dl('2027-01-11', '08'), '2027-01-11T08:00:00.000Z', 'never after the start');
+	const note = C.reservedNote(new Date('2027-01-11T09:00:00Z'), 'Europe/Berlin'); assert.equal(note, 'Reserviert bis 11.01.2027 10:00');
+	assert.equal(C.reservedUntil(note, 'Europe/Berlin').toISOString(), '2027-01-11T09:00:00.000Z', 'read back as a reservation');
 	C.setOptions({});
 });
 // CalDAV client: a delete that meets an entry that is gone already has done its job

@@ -36,8 +36,9 @@ const VP = globalThis.VisitPlan, C = VP.core, D = VP.dav;
 // in-memory calendar server
 const cals = [{ href: '/dav/calendars/anna/personal/', uri: 'personal', displayname: 'Persönlich', color: '#0082c9', writable: true, owner: 'anna', shared: false, key: 'anna/personal' }];
 const events = {}; let etag = 0, writes = 0;
-D.init = () => {}; D.listCalendars = async () => cals.slice();
-D.makeCalendar = async (uri, name) => { cals.push({ href: '/dav/calendars/anna/' + uri + '/', uri, displayname: name, color: '#BCD6F5', writable: true, owner: 'anna', shared: false, key: 'anna/' + uri }); return true; };
+D.init = () => {}; D.listCalendars = async (comp) => cals.filter(c => (c.comp || 'VEVENT') === (typeof comp === 'string' ? comp : 'VEVENT'));
+D.makeCalendar = async (uri, name, color, comp) => { cals.push({ href: '/dav/calendars/anna/' + uri + '/', uri, displayname: name, color: '#BCD6F5', writable: true, owner: 'anna', shared: false, key: 'anna/' + uri, comp: comp || 'VEVENT' }); return true; };
+D.queryTodos = async (href) => Object.keys(events).filter(h => h.startsWith(href)).map(h => ({ href: h, etag: events[h].etag, ics: events[h].ics }));
 D.query = async (calHref, start, end) => Object.keys(events).filter(h => h.startsWith(calHref)).map(h => ({ href: h, etag: events[h].etag, ics: events[h].ics })).filter(r => {
 	const v = C.parseIcs(r.ics)[0], o = C.eventToObj(v, 'Europe/Berlin'); if (!o) { return true; }
 	const s = o.kind === 'slot' ? o.start : C.zonedToUtc(o.date, 0, 'Europe/Berlin'), e = o.kind === 'slot' ? o.end : C.zonedToUtc(C.addDays(o.endDate, 1), 0, 'Europe/Berlin');
@@ -492,5 +493,41 @@ const count = (f) => slotsIn().filter(f).length;
 	const calH = Object.keys(events).find(h => { const o = objOf(h); return o && o.kind === 'slot' && o.state === 'free' && o.date === lo.date && o.practId === lo.practId && h !== linkH; });
 	if (calH) { fillName(calH, 'Ohne', 'Olga'); await click('Show slots'); noError(); assert.ok(rootEl.textContent.includes('no contact details')); }
 	globalThis.location = undefined;
+	// ----- 0.5.21: waiting list (Nachrückliste): a slot a patient gives back is offered after the reception presses "Offer" -----
+	const waits = () => Object.keys(events).filter(h => /BEGIN:VTODO/.test(events[h].ics)).map(h => C.todoToObj(C.parseIcs(events[h].ics, 'VTODO')[0]));
+	await click('Waiting list'); const wlPract = all(n => n.tagName === 'select' && n.children.some(o => o.value === lo.practId))[0]; await setVal(wlPract, lo.practId);
+	await click('Show waiting list'); noError(); assert.ok(rootEl.textContent.includes('Nobody is waiting.'));
+	const addW = async (name, first, urgent) => {
+		await setVal(byId('vp-wl-person'), name); await setVal(byId('vp-wl-first'), first);
+		byId('vp-wl-type').value = tid(lo.typeCode); fire(byId('vp-wl-type'), 'change'); await setVal(byId('vp-wl-from'), C.addDays(lo.date, -7)); await setVal(byId('vp-wl-to'), C.addDays(lo.date, 7));
+		if (urgent) { await setVal(byId('vp-wl-urgent'), true); } await setVal(byId('vp-wl-mail'), true); await click('Add');
+	};
+	await addW('Warte', 'Wanda'); assert.equal(noteText(), 'Please fill in: Phone.', 'phone required on the waiting list too');
+	await setVal(byId('vp-wl-phone'), '0151 5550105'); await click('Add'); noError();
+	assert.equal(cals.filter(c => c.comp === 'VTODO').length, 1, 'a task list for the practitioner and year'); assert.ok(JSON.parse(stored.payload).practitioners.find(p => p.id === lo.practId).waitlists[C.parseYmd(C.addDays(lo.date, 7)).y]);
+	assert.equal(waits().length, 1); assert.equal(waits()[0].status, 'wait'); assert.equal(waits()[0].viaMail, true); assert.ok(rootEl.textContent.includes('Wanda Warte'));
+	assert.equal(logEntries[0].action, 'waitAdd'); assert.ok(!JSON.stringify(logEntries[0]).includes('Warte'), 'no names in the log');
+	// the slot booked through the link earlier is given back: then the waiting list fits
+	await click('Slots'); await setVal(inputsOf('date')[0], lo.date); await setVal(inputsOf('date')[1], lo.date); await click('Show slots'); noError();
+	assert.equal(objOf(linkH).state, 'booked');
+	const inRow = (b, prefix) => { let n = b; while (n && n.tagName !== 'tr') { n = n.parentNode; } return !!n && n.children[0].textContent.startsWith(prefix); };
+	fire(all(n => n.tagName === 'button' && n.textContent.trim() === 'Release').find(b => inRow(b, C.fromMin(lo.startMin) + '\u2013')), 'click'); await flush(); noError();
+	assert.equal(objOf(linkH).state, 'free'); assert.ok(objOf(linkH).freed, 'the moment it became free is kept'); assert.ok(/X-VISITPLAN-FREED:/.test(events[linkH].ics));
+	assert.ok(rootEl.textContent.includes('1 on the waiting list fit. Next: Wanda Warte'), 'who fits is shown');
+	await click('Offer'); noError();
+	const held = objOf(linkH); assert.equal(held.state, 'booked'); assert.equal(held.person, 'Warte'); assert.ok(/^Reserviert bis \d\d\.\d\d\.\d{4} \d\d:\d\d$/.test(held.note), 'held with a reservation'); assert.ok(!held.freed);
+	assert.equal(waits()[0].status, 'offered'); assert.equal(waits()[0].offer, lo.uid); assert.ok(rootEl.textContent.includes('Offered from the waiting list until'));
+	assert.equal(logEntries[0].action, 'offer'); assert.ok(!JSON.stringify(logEntries[0]).includes('Warte'));
+	await click('Declined'); noError();
+	assert.equal(objOf(linkH).state, 'free'); assert.equal(waits()[0].status, 'wait'); assert.deepEqual(waits()[0].declined, [lo.uid]); assert.ok(!rootEl.textContent.includes('on the waiting list fit'), 'not offered to the same person again');
+	// a second person, urgent: offered and accepted
+	await click('Waiting list'); await addW('Eilig', 'Emil', true); await setVal(byId('vp-wl-phone'), '0151 5550106'); await click('Add'); noError();
+	assert.ok(rootEl.textContent.includes('urgent'));
+	await click('Slots'); await click('Show slots'); noError(); assert.ok(rootEl.textContent.includes('1 on the waiting list fit. Next: Emil Eilig'));
+	await click('Offer'); noError(); await click('Accepted'); noError();
+	const acc = objOf(linkH); assert.equal(acc.state, 'booked'); assert.equal(acc.person, 'Eilig'); assert.equal(acc.note, '', 'the reservation is gone');
+	const emil = waits().find(w => w.person === 'Eilig'); assert.equal(emil.status, 'booked'); assert.equal(emil.booked, lo.uid);
+	await click('Waiting list'); await click('Show waiting list'); assert.ok(!rootEl.textContent.includes('Emil Eilig'), 'finished entries hidden'); assert.ok(rootEl.textContent.includes('Wanda Warte'));
+	await click('Remove'); noError(); assert.equal(waits().find(w => w.person === 'Warte').status, 'gone');
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
-})().catch(e => { console.error('FAILED:', e.message); process.exit(1); });
+})().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });

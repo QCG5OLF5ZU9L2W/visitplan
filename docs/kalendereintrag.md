@@ -25,6 +25,7 @@ Die Planungsdaten dazu (Behandler, Kalender, Terminarten, Abwesenheiten) beschre
 | `X-VISITPLAN-COLOR` | Genauer Farbwert | `#BFE3C6` |
 | `X-VISITPLAN-PRACTITIONER` | Kennung des Behandlers | `a1b2c3d4` |
 | `X-VISITPLAN-REF` | Nur bei importierten Terminen: `imp:` + UID und Beginn des alten Eintrags. Daran erkennt ein zweiter Import, was schon übernommen ist | `imp:abc123:20270114T071500Z` |
+| `X-VISITPLAN-FREED` | Ab 0.5.21: wann ein belegter Termin frei wurde (UTC); nur an freien Terminen. Setzt VisitPlan und der Abgleich beim Speichern. Markiert einen Termin, den ein Patient zurückgegeben hat und der Nachrückern angeboten werden kann | `20270105T101200Z` |
 | `X-VISITPLAN-BATCH` | Kennung der Aktion, die den Eintrag angelegt hat (für Rückgängig); Dienste lassen sie unverändert | `9c41e07ab2d3` |
 | `DESCRIPTION` | Vorlage mit den Angaben zur Person, siehe unten | |
 | `X-VISITPLAN-PERSON` | Name (Nachname), nur wenn nicht frei | `Muster` |
@@ -115,6 +116,64 @@ dem Kalender übernommen wird (zum Beispiel nach dem Ausfüllen der Vorlage). Da
 - **Absagen:** Einträge mit `X-VISITPLAN-STATE:cancel` lesen, absagen und danach `X-VISITPLAN-STATE:cancelled` setzen. Der Eintrag wird nicht gelöscht; VisitPlan zieht Titel und Farbe beim nächsten Schreiben nach. Der Dienst kann an `X-VISITPLAN-REASON` anhängen, wann und wie abgesagt wurde. Löscht ein Dienst den Eintrag dennoch, kommt VisitPlan damit zurecht; nachvollziehbar ist die Absage dann aber nicht mehr.
 - **Nicht buchen:** Nur `free` ist buchbar. Einträge mit `off` sind keine freien Termine.
 - **Nach dem Speichern:** Hat der Abgleich den Eintrag angepasst, enthält die Antwort des Servers keinen ETag. Vor der nächsten Änderung den Eintrag neu lesen und mit dem neuen ETag schreiben.
+
+## Eintrag der Nachrückliste
+
+Ab 0.5.21. Wer auf einen früheren Termin wartet, ist eine Aufgabe (VTODO) in einer Aufgabenliste je
+Behandler und Jahr (`waitlists` in den Planungsdaten). Ein Eintrag liegt in der Liste des Jahres
+seines spätesten Wunschdatums.
+
+| Eigenschaft | Inhalt | Beispiel |
+| --- | --- | --- |
+| `UID` | Eindeutige Kennung | `vpw-3f9a…` |
+| `SUMMARY` | „Kürzel: Vorname Name“ | `KG: Erika Muster` |
+| `DTSTART;VALUE=DATE` | frühestes Wunschdatum | `20270111` |
+| `DUE;VALUE=DATE` | spätestes Wunschdatum | `20270129` |
+| `PRIORITY` | `1` dringend, `5` normal | `5` |
+| `STATUS` | `NEEDS-ACTION` wartet, `IN-PROCESS` ein Termin ist festgehalten und angeboten, `COMPLETED` gebucht, `CANCELLED` will nicht mehr | `NEEDS-ACTION` |
+| `CREATED` | wann eingetragen; wer am längsten wartet, kommt zuerst | `20261130T140000Z` |
+| `DESCRIPTION` | Vorlage, siehe unten | |
+| `X-VISITPLAN-KIND` | immer `waiter` | `waiter` |
+| `X-VISITPLAN-TYPE` | Kürzel der Terminart | `KG` |
+| `X-VISITPLAN-PRACTITIONER` | Behandler, auf den gewartet wird | `a1b2c3d4` |
+| `X-VISITPLAN-OFFER` | UID des festgehaltenen Termins, nur bei `IN-PROCESS` | `vp-3f9a…` |
+| `X-VISITPLAN-OFFER-UNTIL` | Ende der Antwortfrist, UTC | `20270112T090000Z` |
+| `X-VISITPLAN-DECLINED` | UIDs abgelehnter oder verstrichener Termine, durch Leerzeichen getrennt | `vp-1 vp-2` |
+| `X-VISITPLAN-BOOKED` | UID des gebuchten Termins, nur bei `COMPLETED` | `vp-3f9a…` |
+| `X-VISITPLAN-BY` | wer eingetragen hat: Nextcloud-Nutzer, `john` oder `johm` | `anna` |
+
+Vorlage in der Beschreibung; sie hat Vorrang vor den versteckten Feldern:
+
+```
+Name: Muster
+Vorname: Erika
+Telefon: 0151 5550101
+E-Mail: erika@example.org
+Angebot per Mail: ja
+Angebot per SMS: nein
+Anmerkung: nur vormittags
+```
+
+„Angebot per Mail“ und „Angebot per SMS“ halten die Einwilligung fest, auf diesem Weg Termine
+angeboten zu bekommen. Ein Anruf der Praxis geht immer. Fremde Eigenschaften bleiben erhalten wie
+bei Terminen.
+
+**Wer zu einem Termin passt.** Es zählt nur ein belegter Termin, der frei wird (siehe
+`X-VISITPLAN-FREED`), und nur solange er in der Zukunft liegt. Ein Eintrag passt, wenn er
+`NEEDS-ACTION` ist, die Terminart stimmt, der Termin zwischen frühestem und spätestem Datum liegt
+und nicht unter `DECLINED` steht. Mehr als 72 Stunden vor dem Termin muss auch der Behandler
+stimmen; innerhalb von 72 Stunden passt jeder Behandler. Dringende zuerst, dann die ältesten.
+
+**Antwortfrist:** mehr als 3 Tage vor dem Termin 24 Stunden, 1 bis 3 Tage 4 Stunden, unter 24
+Stunden 1 Stunde; nie über den Beginn des Termins hinaus.
+
+**Angebot, vorerst nur nach Klick des Empfangs auf „Anbieten“:** VisitPlan hält den Termin fest
+(belegt, die Person in der Vorlage, Anmerkung `Reserviert bis TT.MM.JJJJ HH:MM`) und setzt den
+Eintrag auf `IN-PROCESS` mit `X-VISITPLAN-OFFER` und `X-VISITPLAN-OFFER-UNTIL`. Ein Dienst, der einen
+solchen Eintrag findet, schickt das Angebot auf den erlaubten Wegen. **Ja:** Anmerkung am Termin
+entfernen, Eintrag auf `COMPLETED` mit `X-VISITPLAN-BOOKED`. **Nein oder Frist verstrichen:** Vorlage
+des Termins leeren (er wird wieder frei), Eintrag zurück auf `NEEDS-ACTION`, Termin unter `DECLINED`
+anfügen. Immer mit `If-Match`.
 
 ## Ganztägige Einträge
 
