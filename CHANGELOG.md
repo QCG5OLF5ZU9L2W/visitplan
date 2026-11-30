@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.24
+
+### Fixed
+- Phones: the slot list and the waiting list are shown as cards below 720 px instead of a wide table, so the buttons are on screen and the rows stay short
+- AGENTS.md: design rules, starting with "every tab works on a phone"
+
 ## 0.5.23
 
 ### Added

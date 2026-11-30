@@ -1813,9 +1813,9 @@
 			var wi = waitInfo(r); acts = wi.acts.concat(acts);
 			var t = typeByCode(r.typeCode), contact = [r.email, r.phone].filter(Boolean).join(' \u00B7 ');
 			body.push(el('tr', { class: 'vp-state-' + r.state }, [el('td', {}, C.fromMin(r.startMin) + '\u2013' + C.fromMin(r.endMin)), el('td', {}, badge(r.typeCode, r.colorHex || (t && t.color))),
-				el('td', {}, stateLabel(r.state)), el('td', {}, [!C.hasPerson(r.state) ? [r.reason ? el('div', { class: 'vp-hint' }, r.reason) : '', r.state === 'free' && r.freedBy ? el('div', { class: 'vp-hint' }, tr('Given back: {who}', { who: r.freedBy })) : null] : [C.fullName(r), r.sms ? [' ', el('span', { class: 'vp-sms' }, tr('SMS'))] : null, contact ? el('div', { class: 'vp-hint' }, contact) : el('div', { class: 'vp-warn' }, tr('no contact details')), r.note ? el('div', { class: expired(r) ? 'vp-warn' : 'vp-hint' }, expired(r) ? r.note + ' \u00B7 ' + tr('reservation expired') : r.note) : null, r.reason ? el('div', { class: 'vp-hint' }, r.reason) : null], wi.hint]), el('td', { class: 'vp-actions' }, acts)]));
+				el('td', {}, stateLabel(r.state)), el('td', { class: 'vp-c-wide' }, [!C.hasPerson(r.state) ? [r.reason ? el('div', { class: 'vp-hint' }, r.reason) : '', r.state === 'free' && r.freedBy ? el('div', { class: 'vp-hint' }, tr('Given back: {who}', { who: r.freedBy })) : null] : [C.fullName(r), r.sms ? [' ', el('span', { class: 'vp-sms' }, tr('SMS'))] : null, contact ? el('div', { class: 'vp-hint' }, contact) : el('div', { class: 'vp-warn' }, tr('no contact details')), r.note ? el('div', { class: expired(r) ? 'vp-warn' : 'vp-hint' }, expired(r) ? r.note + ' \u00B7 ' + tr('reservation expired') : r.note) : null, r.reason ? el('div', { class: 'vp-hint' }, r.reason) : null], wi.hint]), el('td', { class: 'vp-actions' }, acts)]));
 		});
-		kids.push(el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Time'), tr('Type'), tr('State'), tr('Person'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, body)]));
+		kids.push(el('table', { class: 'vp-table vp-cards' }, [el('thead', {}, el('tr', {}, [tr('Time'), tr('Type'), tr('State'), tr('Person'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, body)]));
 		return el('div', { class: 'vp-card' }, kids);
 	}
 	/** Change free slots to another type. Slots of another length are cut anew within each run of adjoining slots. */
@@ -2513,7 +2513,7 @@
 				el('label', { class: 'vp-check' }, [input('checkbox', W.showDone, function (v) { W.showDone = v; render(); }), tr('Also show finished entries')])])];
 		if (W.rows) {
 			var rows = W.rows.filter(function (w) { return W.showDone || w.status === 'wait' || w.status === 'offered'; });
-			kids.push(rows.length ? el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Added'), tr('Person'), tr('Type'), tr('Wished period'), tr('Offer by'), tr('State'), ''].map(function (h) { return el('th', {}, h); }))),
+			kids.push(rows.length ? el('table', { class: 'vp-table vp-cards' }, [el('thead', {}, el('tr', {}, [tr('Added'), tr('Person'), tr('Type'), tr('Wished period'), tr('Offer by'), tr('State'), ''].map(function (h) { return el('th', {}, h); }))),
 				el('tbody', {}, rows.map(function (w) {
 					var t = typeByCode(w.typeCode), via = [w.viaMail ? tr('email') : null, w.viaSms ? tr('SMS') : null, tr('phone')].filter(Boolean).join(', '), acts = [];
 					if (w.status === 'wait') {
@@ -2521,7 +2521,7 @@
 						acts.push(button(tr('Remove'), function () { if (root.confirm(tr('Take {name} off the waiting list?', { name: C.fullName(w) }))) { guard(putWaiter(w, { status: 'gone' }).then(function () { return logAdd('waitRemove', { code: w.typeCode, name: pract(w.practId) ? pract(w.practId).name : '' }); }).then(loadWaitTab)); } }));
 					}
 					return el('tr', { class: w.urgent && w.status === 'wait' ? 'vp-urgent' : '' }, [el('td', {}, w.created ? fmtDate(C.utcToZoned(w.created, tz()).date) : ''),
-						el('td', {}, [C.fullName(w), w.urgent ? [' ', el('span', { class: 'vp-warn' }, tr('urgent'))] : null, el('div', { class: 'vp-hint' }, [w.phone, w.email].filter(Boolean).join(' · ')), w.note ? el('div', { class: 'vp-hint' }, w.note) : null]),
+						el('td', { class: 'vp-c-wide' }, [C.fullName(w), w.urgent ? [' ', el('span', { class: 'vp-warn' }, tr('urgent'))] : null, el('div', { class: 'vp-hint' }, [w.phone, w.email].filter(Boolean).join(' · ')), w.note ? el('div', { class: 'vp-hint' }, w.note) : null]),
 						el('td', {}, badge(w.typeCode, t && t.color)), el('td', {}, (w.from ? fmtDate(w.from) : '') + ' – ' + (w.to ? fmtDate(w.to) : '')), el('td', {}, via), el('td', {}, waiterState(w)), el('td', { class: 'vp-actions' }, acts)]);
 				}))]) : el('p', { class: 'vp-hint' }, tr('Nobody is waiting.')));
 		}

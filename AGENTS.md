@@ -86,6 +86,22 @@ is not a dependency of the app; run them when you touch dragging in `src/ui.js`.
 9. **No real personal data and no credentials** in code, tests, documentation or commit messages.
    Tests use invented names such as "Erika Muster".
 
+## Design rules
+
+1. **Every tab works on a phone, 390 px wide, without scrolling sideways.** The reception uses
+   VisitPlan on phones too. Check a new or changed view at 390 px with `tests/browser/phone.js`
+   (or a script like it) and look at the screenshot.
+2. **Lists with buttons become cards below 720 px.** A table whose rows carry buttons gets the
+   class `vp-cards`; its main cell (the person, the entry) gets `vp-c-wide`, its buttons sit in
+   `td.vp-actions`. On narrow screens each row is then a card: the short facts on one line, the
+   main cell below, the buttons below that, wrapping. No new wide table with buttons without it.
+3. **Buttons never hide off screen,** they wrap. Touch targets are at least 44 px high.
+4. **Plain language** for the reception, no developer words; button names as in `tools/de.json`
+   and `docs/wiki/de/`.
+5. **Only colours the Calendar app can show** (CSS colour names, see `PASTELS`).
+6. Exceptions, for now: the calendar week and the weekly pattern editor are built for large
+   screens (dragging with a mouse). Adapting them to phones is a step of its own.
+
 ## Making a change
 
 - Add or extend a test for what you change. `tests/ui.smoke.js` is one long scenario: later steps

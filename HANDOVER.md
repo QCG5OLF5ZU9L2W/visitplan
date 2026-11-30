@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 30.11.2026, Version 0.5.23, Zweig `main`.
+Stand: 30.11.2026, Version 0.5.24, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -265,7 +265,7 @@ erschienen.
   Zahl der Nichterscheinen, und dürfen John oder johm sie lesen? Ein Merkmal „erscheint oft
   nicht“ an einer Person wäre eine Bewertung von Patienten und braucht eine eigene Entscheidung.
 
-## Listen auf dem Smartphone (Fehlermeldung 30.11.2026)
+## Listen auf dem Smartphone (Fehlermeldung 30.11.2026, behoben in 0.5.24)
 
 **Problem.** Auf dem Smartphone (Screenshot des Auftraggebers, Reiter „Termine“, etwa 390 px breit)
 ist die Terminliste eine breite Tabelle. Die Spalte mit den Knöpfen liegt rechts außerhalb des
@@ -385,7 +385,9 @@ Nach Dringlichkeit, das Wichtigste zuerst.
     belegt für seinen eigenen Behandler bzw. sein Raster, nicht für alles zur selben Zeit im
     Kalender. Bei VisitPlan-Terminen trennt `X-VISITPLAN-PRACTITIONER`.
 17. **Erschienen:** dauert noch (Auftraggeber, 30.11.2026).
-18. **Listen auf dem Smartphone** als Karten statt Tabelle. Siehe „Listen auf dem Smartphone“.
+18. **Listen auf dem Smartphone** (0.5.24): in der echten Nextcloud am Smartphone bestätigen lassen.
+    In Chrome mit 390 px geprüft (`tests/browser/phone.js`). Designrichtlinien stehen jetzt in
+    AGENTS.md.
 
 ## Bekannte Schwächen
 

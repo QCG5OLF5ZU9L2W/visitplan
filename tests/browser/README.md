@@ -14,6 +14,7 @@ node tests/browser/drag.js           # move, change type, roll out
 node tests/browser/chip.js           # drag a type onto a slot
 node tests/browser/add.js            # add slots, drop a type on an empty spot, settings
 node tests/browser/overlap.js        # two slots at the same time stand side by side
+node tests/browser/phone.js          # slot list as cards at phone width (390 px)
 ```
 
 Set `CHROME=/path/to/chrome` if Chrome is not found, and `VP_SHOTS=/some/folder` to choose where
