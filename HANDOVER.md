@@ -233,6 +233,18 @@ deren Updates, fehlt am Handy und in Thunderbird.
 (`MKCALENDAR` mit `VTODO`, `REPORT` auf `VTODO`), ob die App „Aufgaben“ sie zeigt. Die Tests laufen
 gegen einen nachgebauten Server. Der XML-Teil von `src/dav.js` ist nicht automatisch getestet.
 
+**Frei gewordener Termin, entschieden am 30.11.2026, noch nicht gebaut** (Vorschlag der
+John/johm-Seite):
+- Der Termin bleibt `free` und buchbar, **keine eigene Farbe**; er behält die Farbe der Terminart.
+- Neues Feld `X-VISITPLAN-FREED-BY`, gesetzt von John/johm, **mit dem Namen der Patientin** und dem
+  Weg der Absage (zum Beispiel „Erika Beispiel, Absage per Mail“). Der Name bleibt am freien Termin
+  stehen, bis er neu belegt oder der Jahrgang gelöscht wird.
+- Beim Belegen löschen VisitPlan und der Abgleich beim Speichern `X-VISITPLAN-FREED` und
+  `X-VISITPLAN-FREED-BY`, auch wenn John vollständig bucht und die Felder sonst passen würden. So
+  steht der alte Name nie im neuen Termin. Im Protokoll stehen weiter keine Namen.
+- Offen: ein eigener Vorsatz im Titel, etwa „FREI GEWORDEN · GYN“. Falls ja, muss „Name im Titel“
+  den Vorsatz kennen, sonst liest es „GEWORDEN“ als Namen.
+
 **Noch offen:** Zustimmung von John/johm zu `X-VISITPLAN-FREED` (gebaut, im Papier als Frage);
 Bearbeiten eines Nachrückers in VisitPlan (bisher nur Eintragen, dringend, entfernen).
 
