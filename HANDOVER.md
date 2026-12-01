@@ -38,6 +38,9 @@ Die vorige Sitzung endete, weil der Chat zu lang wurde. Stand zum Schluss:
   richtig, die Listen gab es bis 0.5.25 erst beim ersten Nachrücker.
 - **Wartet auf Weisung, nicht bauen:** Anmerkung beim Festhalten und Buchen (Offener Punkt 22).
   Antwort steht im Abstimmungspapier.
+- **Beschrieben, wartet auf „bau“:** Vergeben aus der Nachrückliste, „Termin suchen“, „Anbieten“,
+  „Buchen“ (Offener Punkt 23). Im Abstimmungspapier für johm beschrieben.
+- **Fehler bei einem Bot:** Eintrag mit „Morgen fällig“ in der Liste 2026 (Offener Punkt 24).
 - **Geplant, Bau zurückgestellt:** `held`, `X-VISITPLAN-REFILL`, `HOLDS` (Offener Punkt 20).
 - **Auf der John/johm-Seite in Arbeit** (laut Auftraggeber): johm-PR #42 mit J38 (bessere
   Meldung, wenn keine Nachrückliste da ist); johm entfernt künftig nur die eigene Zeile
@@ -315,6 +318,38 @@ John/johm-Seite):
   Termin heißt wie jeder freie nur mit dem Kürzel. VisitPlan zeigt „Abgesagt: …“ in der Terminliste.
   Ein Vorsatz wie „FREI GEWORDEN · GYN“ ginge, „Name im Titel“ müsste ihn dann kennen.
 
+**Vergeben aus der Nachrückliste (entschieden am 01.12.2026, A + B, noch nicht gebaut).**
+Anlass: Der Auftraggeber fand in der Nachrückliste keinen Knopf zum Anbieten. Bisher gibt es
+„Anbieten“ nur im Reiter „Termine“ an einem abgesagten Termin (`waitInfo` in `src/ui.js`); ein
+Nachrücker wartet also, bis jemand absagt, auch wenn schon ein passender freier Termin da ist.
+- **A, „Termin suchen“:** Jeder wartende Eintrag in der Nachrückliste bekommt den Knopf „Termin
+  suchen“. VisitPlan zeigt die passenden freien Termine, frühester zuerst: Zustand `free` (nicht
+  `off`, nicht `cancel`), nicht vergangen, Terminart des Eintrags, im gewünschten Zeitraum, nicht
+  unter `X-VISITPLAN-DECLINED`; beim Behandler dieselbe Regel wie `matchWaiters` (ungebunden jeder,
+  gebunden nur der eigene, innerhalb von 72 Stunden jeder). Auch Termine, die nie belegt waren.
+  „Anbieten“ an einem dieser Termine macht dasselbe wie heute: Termin festhalten („Reserviert
+  bis …“, Frist nach `offerDeadline`), Eintrag `IN-PROCESS` mit `X-VISITPLAN-OFFER` und
+  `-OFFER-UNTIL`. Zusage und Absage wie bisher im Reiter „Termine“.
+- **B, „Buchen“:** Neben „Anbieten“ ein Knopf „Buchen“ für den Fall, dass die Person am Telefon
+  oder am Tresen zusagt. VisitPlan belegt den Termin mit Name, Vorname, Telefon, Mail aus dem
+  Eintrag und setzt den Eintrag auf `COMPLETED` mit `X-VISITPLAN-BOOKED`. Kein Angebot, keine Frist.
+- **„Nur bei Absagen“** gilt weiter für den Hinweis im Reiter „Termine“ und für John. Aus der
+  Nachrückliste entscheidet der Empfang selbst.
+- **Kein neues Feld.** Der Eintrag der Nachrückliste und der Termin sehen aus wie bei einem Angebot
+  bzw. einer Buchung nach einer Absage. Der Unterschied: Der Termin trägt kein `X-VISITPLAN-FREED`.
+- **Was John/johm erkennen muss** (steht im Abstimmungspapier, Abschnitt „Vergeben aus der
+  Nachrückliste“): Ein Eintrag `IN-PROCESS` mit `X-VISITPLAN-OFFER` ist ein Angebot zum Verschicken,
+  auch wenn der Termin kein `X-VISITPLAN-FREED` hat; John darf nicht nach `FREED` filtern. Ein
+  festgehaltener Termin ohne `FREED` ist keine Absage und löst kein Nachrücken aus. Ein Eintrag
+  `COMPLETED` mit `X-VISITPLAN-BOOKED` ist erledigt; johm bietet ihm nichts mehr an.
+- **Offen:** Schickt johm nach „Buchen“ eine Bestätigung per Mail? Die Einwilligung „Angebot per
+  Mail“ gilt für Angebote, nicht für Bestätigungen. Vorschlag: ja, wenn eine Mailadresse da ist und
+  „Angebot per Mail: ja“ steht; vom Auftraggeber zu entscheiden.
+- **Bau:** Die freien Termine des Zeitraums müssen geladen werden, über alle Kalender der in Frage
+  kommenden Behandler (bis zu zwei Monate und mehr). Regel als Funktion in `src/core.js` neben
+  `matchWaiters`, Testfälle in `tests/core.test.js`, Ablauf am Ende von `tests/ui.smoke.js`, Texte in
+  `tools/de.json` und `docs/wiki/de/`. Darstellung als Karten (Designregel 2). Etwa ein Tag.
+
 **Noch offen:** Zustimmung von John/johm zu `X-VISITPLAN-FREED` (gebaut, im Papier als Frage);
 Bearbeiten eines Nachrückers in VisitPlan (bisher nur Eintragen, dringend, entfernen).
 
@@ -476,6 +511,15 @@ Nach Dringlichkeit, das Wichtigste zuerst.
     `reservedUntil` in `src/core.js` liest dieses Format schon. Etwa zwei Stunden mit Tests.
     Wenn gebaut: Testfall in `tests/ui.smoke.js`, `docs/kalendereintrag.md` und
     `docs/calendar-entry.md` (Absatz „Angebot“) ergänzen.
+23. **Vergeben aus der Nachrückliste** (entschieden 01.12.2026, A + B; **beschrieben, noch nicht
+    gebaut, wartet auf „bau“**): „Termin suchen“, „Anbieten“ und „Buchen“ am Eintrag der
+    Nachrückliste. Siehe Abschnitt „Nachrückliste“, Absatz „Vergeben aus der Nachrückliste“. Offen:
+    Bestätigungsmail von johm nach „Buchen“.
+24. **Eintrag mit falschem Fälligkeitsdatum** (Screenshot 01.12.2026): In der Liste 2026 eines
+    Behandlers liegt ein Eintrag, angelegt 10:52, „Beginnt heute“, „Morgen fällig“. VisitPlan zeigte
+    in derselben Liste einen Nachrücker „bis 30.01.2027“; ob es derselbe Eintrag ist, ist offen. VisitPlan legt einen Eintrag in der Liste des
+    Jahres seines spätesten Datums an, schreibt so etwas also nicht. Laut Auftraggeber schreibt
+    einer der Bots falsch. Klären mit dem Inhalt des Eintrags (Titel, Notizen) oder dem johm-Code.
 
 ## Bekannte Schwächen
 
