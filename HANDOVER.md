@@ -417,14 +417,14 @@ Nach Dringlichkeit, das Wichtigste zuerst.
     AGENTS.md.
 19. **Nachrücklisten ohne ersten Nachrücker** (0.5.25): in der echten Nextcloud „Listen anlegen“
     drücken, die Listen John freigeben und prüfen, ob johm das Formular öffnet.
-21. **Nachrücker gebunden und ungebunden** (entschieden 01.12.2026): Praxis-Liste je Jahr für
-    „jeder Arzt“, 72-Stunden-Regel für gebundene bleibt. Bauen nach Weisung; vorher im
-    Abstimmungspapier mit John/johm abstimmen (neues Feld `waitlists` oben in den Planungsdaten).
 20. **Geplant, Bau zurückgestellt (Auftraggeber, 30.11.2026):** Zustand `held` für taggleiche
     Angebote an bis zu drei Nachrücker, Feld `X-VISITPLAN-REFILL` mit Auswertung je Woche (nur
     Zahlen), „Nachrücker mit gebuchtem Termin“ (`HOLDS`). Beschrieben im Abstimmungspapier,
     Abschnitt „Antwort von VisitPlan (30.11.2026)“. John lässt `X-VISITPLAN-FREED` beim Buchen
     stehen; VisitPlan räumt auf.
+21. **Nachrücker gebunden und ungebunden** (entschieden 01.12.2026): Praxis-Liste je Jahr für
+    „jeder Arzt“, 72-Stunden-Regel für gebundene bleibt. Bauen nach Weisung; vorher im
+    Abstimmungspapier mit John/johm abstimmen (neues Feld `waitlists` oben in den Planungsdaten).
 
 ## Bekannte Schwächen
 
