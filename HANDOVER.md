@@ -16,6 +16,37 @@ Die Arbeitsregeln stehen in [AGENTS.md](AGENTS.md), die Bedienung in
 4. Das Pflichtenheft. Es liegt nicht in diesem Repository, sondern als Dokument beim
    Auftraggeber: <https://claude.ai/artifact/Crz4xZHjmv8b6Bi66M4cTC>. Der letzte Abschnitt
    „Stand 29.11.2026, Version 0.5.11“ gilt vor allen früheren.
+5. Das **Abstimmungspapier mit der John/johm-Seite** (Nachrückliste, Termin freigeben, Verträge,
+   offene Fragen): <https://claude.ai/artifact/2YN8YW7k7VgrByfLvshcRg>. Was dort mit „Antwort von
+   VisitPlan“ steht, ist mit dem Auftraggeber abgestimmt. Der Auftraggeber reicht Fragen der
+   John/johm-Seite als Text weiter; Antworten von VisitPlan gehören ins Papier, nicht nur in
+   den Chat.
+
+## Hier weitermachen (Übergabe vom 01.12.2026)
+
+Die vorige Sitzung endete, weil der Chat zu lang wurde. Stand zum Schluss:
+
+- **Gebaut und auf `main`:** 0.5.26. Alle Tests grün. Der Auftraggeber installiert gerade in
+  seiner Testinstanz (`git pull`, `occ upgrade`) und prüft die Nachrückliste. Die Meldung
+  „The database schema does not match …“ beim `occ upgrade` betrifft den Nextcloud-Kern und
+  andere Apps, nicht VisitPlan (VisitPlan hat keine Tabelle).
+- **Was er dort tun soll:** Seite neu laden (Strg+Shift+R), „Nachrückliste“ → „Listen anlegen“,
+  die neuen Aufgabenlisten (auch „Nachrückliste Praxis …“) dem Konto von John mit Bearbeiten
+  freigeben, dann in johm „Auf die Nachrückliste“ probieren. Prüfen:
+  `occ config:app:get visitplan planning_data | grep -o '"waitlists":{[^}]*}'` zeigt die Listen.
+  Vorher meldete johm „VisitPlan liefert für keinen Behandler eine Nachrückliste“ – das war
+  richtig, die Listen gab es bis 0.5.25 erst beim ersten Nachrücker.
+- **Wartet auf Weisung, nicht bauen:** Anmerkung beim Festhalten und Buchen (Offener Punkt 22).
+  Antwort steht im Abstimmungspapier.
+- **Geplant, Bau zurückgestellt:** `held`, `X-VISITPLAN-REFILL`, `HOLDS` (Offener Punkt 20).
+- **Auf der John/johm-Seite in Arbeit** (laut Auftraggeber): johm-PR #42 mit J38 (bessere
+  Meldung, wenn keine Nachrückliste da ist); johm entfernt künftig nur die eigene Zeile
+  „Reserviert bis …“. John muss die Praxis-Liste (`waitlists` oben in den Planungsdaten) lesen
+  und beschreiben und Einträge „Nachrücker …“ betiteln. Das ist nicht in diesem Repository.
+- **Erste Frage an den Auftraggeber in der neuen Sitzung:** Was hat der Test von 0.5.26
+  ergeben (Listen angelegt? johm-Formular? Titel „Nachrücker …“ im Kalender?).
+- Alte Zweige (`docs/*`, `feature/*`, `feat/*`, `fix/*`) sind alle in `main` aufgegangen und
+  können gelöscht werden; Ausnahme `wip/named-colours` (nur Vorlage, Tests rot).
 
 ## Worum es geht
 
@@ -40,6 +71,13 @@ liegt, hat der Auftraggeber noch nicht entschieden (Stand 29.11.2026).
   `occ upgrade`. Siehe [INSTALL.de.md](INSTALL.de.md).
 - Seine Oberfläche ist englisch, weil das Nextcloud-Konto so eingestellt ist.
 - Immer ehrlich sagen, was nur gegen den nachgebauten Kalender geprüft ist.
+- **Gebaut wird nur nach Weisung und vorheriger Dokumentation.** Erst in diesem Dokument (und
+  bei Schnittstellen im Abstimmungspapier) beschreiben, dann bauen, wenn er „bau“ sagt.
+- **Reine Diskussion kommt nicht ins Git** („Nicht hier. Das war nur Diskussion“). Ins Git gehen
+  nur Entscheidungen und Gebautes. Beispiele für Diskussion ohne Eintrag: Kartenleser und M1 Pro
+  fernsteuern, Umbau zu WordPress, eine öffentliche Buchungsseite.
+- Bei Entscheidungen mit mehreren Wegen kurz die Wege nennen und eine Empfehlung geben; er
+  entscheidet schnell.
 
 ## Was gilt
 
@@ -429,8 +467,24 @@ Nach Dringlichkeit, das Wichtigste zuerst.
 21. **Nachrücker gebunden und ungebunden** (0.5.26): Praxis-Liste je Jahr für „jeder Arzt“,
     72-Stunden-Regel für gebundene bleibt; im Abstimmungspapier beschrieben. John/johm muss die
     Praxis-Liste lesen und beschreiben. In der echten Nextcloud prüfen.
+22. **Anmerkung beim Festhalten und Buchen** (Frage der johm-Seite, 01.12.2026; Vorschlag im
+    Papier, **noch nicht gebaut, wartet auf Weisung**). Heute überschreibt „Anbieten“ die
+    Anmerkung mit „Reserviert bis …“, „Zusage“ leert sie ganz (`src/ui.js`, `waitInfo`), und die
+    Anmerkung des Nachrückers wird verworfen. Vorschlag: eine Zeile
+    `Reserviert bis TT.MM.JJJJ HH:MM · <Zusatz>`; bei Zusage, Absage oder Ablauf nur den Teil
+    „Reserviert bis … · “ entfernen; die Anmerkung des Nachrückers als Zusatz übernehmen.
+    `reservedUntil` in `src/core.js` liest dieses Format schon. Etwa zwei Stunden mit Tests.
+    Wenn gebaut: Testfall in `tests/ui.smoke.js`, `docs/kalendereintrag.md` und
+    `docs/calendar-entry.md` (Absatz „Angebot“) ergänzen.
 
 ## Bekannte Schwächen
+
+- `esc` in `src/core.js` und `lib/Service/SlotSync.php` maskiert Semikolons nicht (RFC 5545
+  verlangt `\;`). Beide verhalten sich gleich; beim Ändern beide zusammen und einen Fall in
+  `tests/sync_cases.json`.
+- Die Aufgabenlisten (`S.lists`) werden beim Start ohne Warten geladen. Wer sehr schnell nach dem
+  Öffnen „Nachrückliste“ benutzt, kann eine Meldung „nicht verfügbar“ sehen; `ensureLists` liest
+  die Listen deshalb vorher neu, `addWaiter` nicht.
 
 - `src/ui.js` ist eine Datei mit über 1300 Zeilen und sehr langen Zeilen. Änderungen gelingen
   am sichersten mit genauem Suchen und Ersetzen und einem Lauf der Tests danach.
