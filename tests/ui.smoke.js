@@ -620,5 +620,12 @@ const count = (f) => slotsIn().filter(f).length;
 	byId('vp-wl-type').value = tid(lo.typeCode); fire(byId('vp-wl-type'), 'change'); const xmas = C.parseYmd(fFrom).y + '-12-25'; await setVal(byId('vp-wl-from'), xmas); await setVal(byId('vp-wl-to'), C.addDays(xmas, 1)); await click('Add'); noError();
 	const leaRow = all(n => n.tagName === 'tr' && n.textContent.includes('Lea Leer'))[0]; fire(leaRow.children[6].children.find(b => b.textContent.trim() === 'Find a slot'), 'click'); await flush(); noError();
 	assert.ok(rootEl.textContent.includes('No free slot fits')); await click('Close'); assert.ok(!byId('vp-found-card'));
+	// ----- 0.5.28: the waiting list is shown as soon as the tab opens or another practitioner is chosen -----
+	await click('Slots'); await click('Waiting list'); await flush(); noError();
+	assert.ok(all(n => n.tagName === 'tr' && n.textContent.includes('Lea Leer')).length, 'shown without pressing "Show waiting list"');
+	byId('vp-wl-pract').value = '*'; fire(byId('vp-wl-pract'), 'change'); await flush(); noError();
+	assert.ok(!all(n => n.tagName === 'tr' && n.textContent.includes('Lea Leer')).length, 'another list after choosing another practitioner');
+	byId('vp-wl-pract').value = lo.practId; fire(byId('vp-wl-pract'), 'change'); await flush();
+	assert.ok(all(n => n.tagName === 'tr' && n.textContent.includes('Lea Leer')).length);
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });

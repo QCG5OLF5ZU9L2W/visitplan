@@ -41,7 +41,8 @@ Jeder Behandler hat je Jahr eine eigene Nachrückliste. Beim Ausrollen legt Visi
 
 Es muss niemand absagen. Gibt es schon einen freien Termin, geht es auch so:
 
-1. Oben auf **Nachrückliste** klicken und **Nachrückliste anzeigen**.
+1. Oben auf **Nachrückliste** klicken. Die Liste erscheint von selbst; bei **Behandler** die Ärztin
+   wählen, oder **Jeder Behandler**.
 2. Beim Nachrücker auf **Termin suchen** klicken. Darunter stehen die freien Termine, die passen,
    der früheste zuerst. Steht dort „Kein freier Termin passt …“, gibt es gerade keinen.
 3. Am gewünschten Termin:

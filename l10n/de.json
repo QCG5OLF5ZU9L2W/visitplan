@@ -509,7 +509,8 @@
   "The slot is held for {name} until {time}. Set the answer in the slot list.": "Der Termin ist für {name} festgehalten bis {time}. Die Antwort tragen Sie in der Terminliste ein.",
   "Book {name} for {date} at {time}?": "{name} für {date} um {time} eintragen?",
   "{name} is booked for {date} at {time}.": "{name} ist für {date} um {time} eingetragen.",
-  "Booked {code} on {date} at {time} for someone on the waiting list ({name})": "{code} am {date} um {time} für jemanden von der Nachrückliste belegt ({name})"
+  "Booked {code} on {date} at {time} for someone on the waiting list ({name})": "{code} am {date} um {time} für jemanden von der Nachrückliste belegt ({name})",
+  "Reading the waiting list …": "Nachrückliste wird gelesen …"
  },
  "pluralForm": "nplurals=2; plural=(n != 1);"
 }

@@ -2556,9 +2556,10 @@
 	}
 	function fmtStamp(d) { var z = C.utcToZoned(d, tz()); return fmtDate(z.date) + ' ' + C.fromMin(z.min); }
 	function loadWaitTab() {
-		var W = S.wl, p = waitOwner(W.practId), y = C.parseYmd(today()).y;
+		var W = S.wl, pid = W.practId, p = waitOwner(pid), y = C.parseYmd(today()).y;
 		return loadWaiters([p], y, y + 1).then(function (rows) {
-			W.rows = rows.sort(function (a, b) { return (a.status === 'wait' || a.status === 'offered' ? 0 : 1) - (b.status === 'wait' || b.status === 'offered' ? 0 : 1) || (a.urgent === b.urgent ? 0 : a.urgent ? -1 : 1) || ((a.created ? a.created.getTime() : 0) - (b.created ? b.created.getTime() : 0)); });
+			if (W.practId !== pid) { return; } // another practitioner was chosen meanwhile
+			W.failed = false; W.rows = rows.sort(function (a, b) { return (a.status === 'wait' || a.status === 'offered' ? 0 : 1) - (b.status === 'wait' || b.status === 'offered' ? 0 : 1) || (a.urgent === b.urgent ? 0 : a.urgent ? -1 : 1) || ((a.created ? a.created.getTime() : 0) - (b.created ? b.created.getTime() : 0)); });
 			render();
 		});
 	}
@@ -2639,16 +2640,25 @@
 		kids.push(el('div', { class: 'vp-row vp-end' }, [button(tr('Close'), function () { S.wl.found = null; render(); })]));
 		return el('div', { class: 'vp-card', id: 'vp-found-card' }, kids);
 	}
+	/** The waiting list is read as soon as the tab is shown or another practitioner is chosen; no click needed. A failed read is not repeated on its own. */
+	function autoLoadWait() {
+		var W = S.wl;
+		if (W.rows || W.loading || W.failed) { return; }
+		W.loading = true;
+		guard(loadWaitTab().then(function () { W.loading = false; if (!W.rows) { render(); } }, function (e) { W.loading = false; W.failed = true; render(); throw e; }));
+	}
 	function tabWaitlist() {
 		var W = S.wl, ps = S.cfg.practitioners;
 		if (!ps.length) { return el('div', { class: 'vp-card' }, el('p', {}, tr('Add a practitioner first.'))); }
 		if (!waitOwner(W.practId)) { W.practId = ps[0].id; W.rows = null; }
 		if (!W.form) { W.form = waitForm(); }
 		var f = W.form, kids = [el('p', { class: 'vp-hint' }, tr('People waiting for an earlier slot. When a patient cancels, the slot list shows who fits; the slot is offered to them only after you press "Offer". With "Find a slot" you can offer or book a free slot for one person right away.')),
-			el('div', { class: 'vp-row' }, [field(tr('Practitioner'), select(ps.map(function (x) { return [x.id, x.name]; }).concat([[ANY, tr('Any practitioner')]]), W.practId, function (v) { W.practId = v; W.rows = null; render(); }, { id: 'vp-wl-pract' })),
+			el('div', { class: 'vp-row' }, [field(tr('Practitioner'), select(ps.map(function (x) { return [x.id, x.name]; }).concat([[ANY, tr('Any practitioner')]]), W.practId, function (v) { W.practId = v; W.rows = null; W.failed = false; render(); }, { id: 'vp-wl-pract' })),
 				button(tr('Show waiting list'), function () { guard(loadWaitTab()); }, 'primary'),
 				button(tr('Create lists'), function () { guard(createLists()); }),
 				el('label', { class: 'vp-check' }, [input('checkbox', W.showDone, function (v) { W.showDone = v; render(); }), tr('Also show finished entries')])])];
+		autoLoadWait();
+		if (!W.rows && W.loading) { kids.push(el('p', { class: 'vp-hint' }, tr('Reading the waiting list \u2026'))); }
 		if (W.rows) {
 			var rows = W.rows.filter(function (w) { return W.showDone || w.status === 'wait' || w.status === 'offered'; });
 			kids.push(rows.length ? el('table', { class: 'vp-table vp-cards' }, [el('thead', {}, el('tr', {}, [tr('Added'), tr('Person'), tr('Type'), tr('Wished period'), tr('Offer by'), tr('State'), ''].map(function (h) { return el('th', {}, h); }))),
@@ -2756,7 +2766,7 @@
 		if (!rootEl) { return; }
 		applyOptions();
 		var content = S.tab === 'plan' ? tabPlan() : S.tab === 'slots' ? tabSlots() : S.tab === 'waitlist' ? tabWaitlist() : S.tab === 'vacation' ? tabVacation() : S.tab === 'staffing' ? tabStaffing() : S.tab === 'types' ? tabTypes() : S.tab === 'practitioners' ? tabPractitioners() : S.tab === 'import' ? tabImport() : S.tab === 'log' ? tabLog() : tabSettings();
-		var nav = el('nav', { class: 'vp-tabs', 'aria-label': 'VisitPlan' }, TABS.map(function (t) { return el('button', { type: 'button', class: 'vp-tab' + (S.tab === t[0] ? ' vp-tab-active' : ''), 'aria-current': S.tab === t[0] ? 'page' : null, onclick: function () { S.tab = t[0]; if (t[0] === 'log') { S.log = null; } note(''); render(); } }, tr(t[1])); }));
+		var nav = el('nav', { class: 'vp-tabs', 'aria-label': 'VisitPlan' }, TABS.map(function (t) { return el('button', { type: 'button', class: 'vp-tab' + (S.tab === t[0] ? ' vp-tab-active' : ''), 'aria-current': S.tab === t[0] ? 'page' : null, onclick: function () { S.tab = t[0]; if (t[0] === 'log') { S.log = null; } if (t[0] === 'waitlist') { S.wl.rows = null; S.wl.failed = false; } note(''); render(); } }, tr(t[1])); }));
 		rootEl.textContent = '';
 		rootEl.appendChild(el('div', { class: 'vp-app' }, [nav,
 			el('div', { id: 'vp-note', class: 'vp-note' + (S.msg ? ' vp-note-' + S.msg.kind : ' vp-hidden'), role: 'status' }, S.msg ? S.msg.text : ''),

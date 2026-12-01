@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.28
+
+### Changed
+- Waiting list: the list is read as soon as the tab opens or another practitioner is chosen; "Show waiting list" is only needed to read it again
+
 ## 0.5.27
 
 ### Added

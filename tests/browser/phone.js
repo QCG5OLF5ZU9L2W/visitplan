@@ -16,10 +16,12 @@ const H = require('./server.js');
 	await page.click('text=Waiting list'); await page.waitForTimeout(200); await page.screenshot({ path: H.OUT + '/12-phone-waitlist.png' });
 	// "Find a slot": the stand-in server has no task lists, so the entry and the slots found are put into the state directly
 	await page.click('text=Slots'); await page.click('button:has-text("Show slots")'); await page.waitForSelector('td.vp-actions');
+	await page.evaluate(() => { window.vpFree = window.VisitPlan.ui.state().slots.rows.filter(r => r.state === 'free').slice(0, 4); });
+	await page.click('text=Waiting list'); await page.waitForTimeout(300);
 	await page.evaluate(() => { const S = window.VisitPlan.ui.state();
 		S.wl.practId = 'p1'; S.wl.rows = [{ uid: 'w1', status: 'wait', practId: 'p1', typeCode: 'GYN', from: '2027-01-04', to: '2027-01-29', urgent: false, created: new Date(), person: 'Muster', firstName: 'Erika', phone: '0151 5550101', email: 'erika@example.org', note: '', viaMail: true, viaSms: false, declined: [] }];
-		S.wl.found = { uid: 'w1', rows: S.slots.rows.filter(r => r.state === 'free').slice(0, 4) }; });
-	await page.click('text=Waiting list'); await page.waitForSelector('#vp-found');
+		S.wl.found = { uid: 'w1', rows: window.vpFree }; });
+	await page.click('text=Also show finished entries'); await page.waitForSelector('#vp-found'); // any click that draws the tab again
 	const fw = await page.evaluate(() => document.documentElement.scrollWidth), fb = await page.locator('#vp-found td.vp-actions button >> nth=1').boundingBox();
 	console.log('found slots: page width', fw, '| second button inside the screen:', !!fb && fb.x >= 0 && fb.x + fb.width <= 390, '| button height', fb && Math.round(fb.height));
 	await page.evaluate(() => document.getElementById('vp-found-card').scrollIntoView()); await page.screenshot({ path: H.OUT + '/13-phone-found.png' });
