@@ -616,6 +616,19 @@
 				&& w.declined.indexOf(slot.uid) < 0 && (soon || !w.practId || w.practId === slot.practId);
 		}).sort(function (a, b) { return (a.urgent === b.urgent ? 0 : a.urgent ? -1 : 1) || ((a.created ? a.created.getTime() : 0) - (b.created ? b.created.getTime() : 0)); });
 	}
+	/**
+	 * Free slots a waiting-list entry could get, earliest first, for "Find a slot" in the waiting list.
+	 * The same rules as matchWaiters, seen from the person: type, wished period, not declined, the practitioner
+	 * they wait for (anyone within 72 hours, anyone at all when they wait for no one). Slots that were never
+	 * booked count too; the reception decides. Past slots and slots that are not free never do.
+	 */
+	function slotsForWaiter(w, slots, nowMs) {
+		return (slots || []).filter(function (s) {
+			var t = s.start.getTime();
+			return s.state === 'free' && t > nowMs && s.typeCode === w.typeCode && (!w.from || s.date >= w.from) && (!w.to || s.date <= w.to)
+				&& (w.declined || []).indexOf(s.uid) < 0 && (!w.practId || w.practId === s.practId || t - nowMs <= 72 * 3600000);
+		}).sort(function (a, b) { return a.start - b.start; });
+	}
 	/** End of the time to answer an offer: 24 hours when the slot is more than 3 days away, 4 hours from 1 to 3 days, 1 hour under a day; never after the slot starts. */
 	function offerDeadline(start, nowMs) {
 		var left = start.getTime() - nowMs, h = left > 72 * 3600000 ? 24 : left >= 24 * 3600000 ? 4 : 1;
@@ -675,7 +688,7 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, overlappingBlocks: overlappingBlocks, todoToObj: todoToObj, todoSummary: todoSummary, buildTodo: buildTodo, matchWaiters: matchWaiters, offerDeadline: offerDeadline, reservedNote: reservedNote, WAIT_STATUS: WAIT_STATUS, DISPLAY: DISPLAY };
+		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, overlappingBlocks: overlappingBlocks, todoToObj: todoToObj, todoSummary: todoSummary, buildTodo: buildTodo, matchWaiters: matchWaiters, slotsForWaiter: slotsForWaiter, offerDeadline: offerDeadline, reservedNote: reservedNote, WAIT_STATUS: WAIT_STATUS, DISPLAY: DISPLAY };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /**
@@ -1057,6 +1070,7 @@
 		case 'waitAdd': return tr('Added someone to the waiting list of {name} for {code}', i);
 		case 'waitRemove': return tr('Took someone off the waiting list of {name} for {code}', i);
 		case 'offer': return tr('Held {code} on {date} at {time} for someone on the waiting list ({name})', i);
+		case 'waitBook': return tr('Booked {code} on {date} at {time} for someone on the waiting list ({name})', i);
 		case 'offerAccepted': return tr('Offer of {code} on {date} at {time} accepted ({name})', i);
 		case 'offerDeclined': return tr('Offer of {code} on {date} at {time} declined, slot free again ({name})', i);
 		default: return e.action;
@@ -2561,12 +2575,76 @@
 			.then(function () { W.form = waitForm(); note(tr('Added to the waiting list.'), 'ok'); return logAdd('waitAdd', { code: t.code, name: p.name }); }).then(loadWaitTab);
 	}
 	function waitForm() { var t = S.cfg && S.cfg.types[0]; return { person: '', firstName: '', phone: '', email: '', note: '', typeId: t ? t.id : '', from: today(), to: '', urgent: false, viaMail: false, viaSms: false }; }
+	/**
+	 * "Find a slot" in the waiting list: the free slots this person could get, also slots that were never booked.
+	 * Bound to a practitioner: their slots over the whole period, the others' only within 72 hours.
+	 */
+	function findSlots(w) {
+		var W = S.wl, now = nowMs(), from = w.from && w.from > today() ? w.from : today(), to = w.to || C.addDays(from, 60), soon = C.addDays(today(), 3), all = [], chain = Promise.resolve();
+		W.found = { uid: w.uid, rows: null }; note('');
+		if (to < from) { W.found.rows = []; render(); return Promise.resolve(); }
+		checkRange(from, to); progress(tr('Reading the calendar …'));
+		S.cfg.practitioners.forEach(function (p) {
+			var b = !w.practId || w.practId === p.id ? to : (soon < to ? soon : to);
+			if (b < from) { return; }
+			chain = chain.then(function () { return loadEvents(p, from, b, false); }).then(function (events) { all = all.concat(mySlots(events, p)); });
+		});
+		return chain.then(function () { progress(''); W.found = { uid: w.uid, rows: C.slotsForWaiter(w, all, now) }; render(); }, function (e) { progress(''); W.found = null; throw e; });
+	}
+	/** A one-off resource of the slot's type in use by another booking at the same time: ask before going on. */
+	function resourceOk(r) {
+		var rt = typeByCode(r.typeCode), res = rt && rt.resource;
+		if (!res) { return Promise.resolve(true); }
+		return resourceClashes(r, {}, res).then(function (cl) { return !cl.length || root.confirm(tr('"{res}" is already in use at that time: {list}. Book anyway?', { res: res, list: cl.join(', ') })); });
+	}
+	function personOf(w) { return { state: 'booked', person: w.person, firstName: w.firstName, phone: w.phone, email: w.email, sms: false }; }
+	/** Hold a slot found for this person and offer it, as "Offer" in the slot list does. */
+	function offerFound(w, r) {
+		var until = C.offerDeadline(r.start, nowMs());
+		if (!root.confirm(tr('Hold this slot for {name} and offer it? The answer is due by {time}.', { name: C.fullName(w), time: fmtStamp(until) }))) { return Promise.resolve(); }
+		return resourceOk(r).then(function (ok) {
+			if (!ok) { return; }
+			return putSlot(r, Object.assign(personOf(w), { note: C.reservedNote(until, tz()) }))
+				.then(function () { return putWaiter(w, { status: 'offered', offer: r.uid, offerUntil: until }); })
+				.then(function () { return logAdd('offer', slotInfo(r)); })
+				.then(function () { S.wl.found = null; return loadWaitTab(); })
+				.then(function () { note(tr('The slot is held for {name} until {time}. Set the answer in the slot list.', { name: C.fullName(w), time: fmtStamp(until) }), 'ok'); });
+		});
+	}
+	/** The person said yes on the phone or at the desk: book the slot at once, no offer. */
+	function bookFound(w, r) {
+		if (!root.confirm(tr('Book {name} for {date} at {time}?', { name: C.fullName(w), date: fmtDate(r.date), time: C.fromMin(r.startMin) }))) { return Promise.resolve(); }
+		return resourceOk(r).then(function (ok) {
+			if (!ok) { return; }
+			return putSlot(r, Object.assign(personOf(w), { note: '' }))
+				.then(function () { return putWaiter(w, { status: 'booked', booked: r.uid, offer: '', offerUntil: null }); })
+				.then(function () { return logAdd('waitBook', slotInfo(r)); })
+				.then(function () { S.wl.found = null; return loadWaitTab(); })
+				.then(function () { note(tr('{name} is booked for {date} at {time}.', { name: C.fullName(w), date: fmtDate(r.date), time: C.fromMin(r.startMin) }), 'ok'); });
+		});
+	}
+	function foundCard(w) {
+		var F = S.wl.found, max = 30, rows = F.rows.slice(0, max);
+		var kids = [el('h3', {}, tr('Free slots for {name}', { name: C.fullName(w) }))];
+		if (!rows.length) { kids.push(el('p', { class: 'vp-hint' }, tr('No free slot fits the type and the wished period.'))); } else {
+			kids.push(el('p', { class: 'vp-hint' }, tr('Offer: the slot is held and the person is asked. Book: the person has already said yes.') + (F.rows.length > max ? ' ' + tr('The first {n} of {total} are shown.', { n: max, total: F.rows.length }) : '')));
+			kids.push(el('table', { class: 'vp-table vp-cards', id: 'vp-found' }, [el('thead', {}, el('tr', {}, [tr('Date'), tr('Time'), tr('Type'), tr('Practitioner'), ''].map(function (h) { return el('th', {}, h); }))),
+				el('tbody', {}, rows.map(function (r) {
+					var t = typeByCode(r.typeCode), p = pract(r.practId);
+					return el('tr', {}, [el('td', {}, fmtDate(r.date)), el('td', {}, C.fromMin(r.startMin) + '–' + C.fromMin(r.endMin)), el('td', {}, badge(r.typeCode, t && t.color)),
+						el('td', { class: 'vp-c-wide' }, p ? p.name : ''),
+						el('td', { class: 'vp-actions' }, [button(tr('Offer'), function () { guard(offerFound(w, r)); }, 'primary'), button(tr('Book'), function () { guard(bookFound(w, r)); })])]);
+				}))]));
+		}
+		kids.push(el('div', { class: 'vp-row vp-end' }, [button(tr('Close'), function () { S.wl.found = null; render(); })]));
+		return el('div', { class: 'vp-card', id: 'vp-found-card' }, kids);
+	}
 	function tabWaitlist() {
 		var W = S.wl, ps = S.cfg.practitioners;
 		if (!ps.length) { return el('div', { class: 'vp-card' }, el('p', {}, tr('Add a practitioner first.'))); }
 		if (!waitOwner(W.practId)) { W.practId = ps[0].id; W.rows = null; }
 		if (!W.form) { W.form = waitForm(); }
-		var f = W.form, kids = [el('p', { class: 'vp-hint' }, tr('People waiting for an earlier slot. When a patient cancels, the slot list shows who fits; the slot is offered to them only after you press "Offer".')),
+		var f = W.form, kids = [el('p', { class: 'vp-hint' }, tr('People waiting for an earlier slot. When a patient cancels, the slot list shows who fits; the slot is offered to them only after you press "Offer". With "Find a slot" you can offer or book a free slot for one person right away.')),
 			el('div', { class: 'vp-row' }, [field(tr('Practitioner'), select(ps.map(function (x) { return [x.id, x.name]; }).concat([[ANY, tr('Any practitioner')]]), W.practId, function (v) { W.practId = v; W.rows = null; render(); }, { id: 'vp-wl-pract' })),
 				button(tr('Show waiting list'), function () { guard(loadWaitTab()); }, 'primary'),
 				button(tr('Create lists'), function () { guard(createLists()); }),
@@ -2577,6 +2655,7 @@
 				el('tbody', {}, rows.map(function (w) {
 					var t = typeByCode(w.typeCode), via = [w.viaMail ? tr('email') : null, w.viaSms ? tr('SMS') : null, tr('phone')].filter(Boolean).join(', '), acts = [];
 					if (w.status === 'wait') {
+						acts.push(button(tr('Find a slot'), function () { guard(findSlots(w)); }, 'primary'));
 						acts.push(button(w.urgent ? tr('Not urgent') : tr('Urgent'), function () { guard(putWaiter(w, { urgent: !w.urgent }).then(loadWaitTab)); }));
 						acts.push(button(tr('Remove'), function () { if (root.confirm(tr('Take {name} off the waiting list?', { name: C.fullName(w) }))) { guard(putWaiter(w, { status: 'gone' }).then(function () { return logAdd('waitRemove', { code: w.typeCode, name: pract(w.practId) ? pract(w.practId).name : '' }); }).then(loadWaitTab)); } }));
 					}
@@ -2598,7 +2677,8 @@
 			field(tr('Remark (optional)'), input('text', f.note, function (v) { f.note = v; }, { id: 'vp-wl-note', autocomplete: 'off' }), 'vp-wide'),
 			el('p', { class: 'vp-hint' }, tr('* Required. Without email or SMS the practice calls.')),
 			el('div', { class: 'vp-row vp-end' }, [button(tr('Add'), function () { guard(addWaiter()); }, 'primary')])]);
-		return [el('div', { class: 'vp-card' }, kids), form];
+		var found = W.found && W.found.rows && (W.rows || []).filter(function (w) { return w.uid === W.found.uid && w.status === 'wait'; })[0];
+		return [el('div', { class: 'vp-card' }, kids), found ? foundCard(found) : null, form];
 	}
 	/** In the slot list: who fits a slot a patient gave back, and the state of an offer that holds a slot. */
 	function waitInfo(r) {

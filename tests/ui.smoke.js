@@ -583,5 +583,42 @@ const count = (f) => slotsIn().filter(f).length;
 	await click('Show waiting list'); noError();
 	assert.equal(C.matchWaiters({ uid: 'x', typeCode: lo.typeCode, practId: 'other', date: '2027-02-10', start: new Date('2027-02-10T09:00:00Z') }, [C.todoToObj(C.parseIcs(anyIcs, 'VTODO')[0])], Date.parse('2027-01-01T00:00:00Z')).length, 1, 'fits any practitioner long before');
 	Date.now = nowL;
+	// ----- 0.5.27: from the waiting list, find a free slot (also one never booked) and offer or book it -----
+	const freeNow = () => Object.keys(events).filter(h => /BEGIN:VEVENT/.test(events[h].ics)).map(h => [h, objOf(h)])
+		.filter(([, o]) => o && o.kind === 'slot' && o.state === 'free' && o.practId === lo.practId && o.typeCode === lo.typeCode && o.start.getTime() > Date.now() && !o.freed).sort((x, y) => x[1].start - y[1].start);
+	const cand = freeNow(); assert.ok(cand.length >= 2, 'free slots that were never given back');
+	const fFrom = cand[0][1].date, fTo = C.addDays(fFrom, 14), inPeriod = cand.filter(([, o]) => o.date <= fTo);
+	await click('Waiting list'); byId('vp-wl-pract').value = lo.practId; fire(byId('vp-wl-pract'), 'change'); await flush(); await click('Show waiting list'); noError();
+	const addF = async (name, first, phone) => {
+		await setVal(byId('vp-wl-person'), name); await setVal(byId('vp-wl-first'), first); await setVal(byId('vp-wl-phone'), phone);
+		byId('vp-wl-type').value = tid(lo.typeCode); fire(byId('vp-wl-type'), 'change'); await setVal(byId('vp-wl-from'), fFrom); await setVal(byId('vp-wl-to'), fTo); await click('Add'); noError();
+	};
+	await addF('Such', 'Susi', '0151 5550110'); assert.ok(rootEl.textContent.includes('Susi Such')); assert.ok(!byId('vp-found'));
+	await click('Find a slot'); noError();
+	const foundRows = () => byId('vp-found').children[1].children;
+	assert.ok(rootEl.textContent.includes('Free slots for Susi Such')); assert.ok(foundRows().length >= Math.min(inPeriod.length, 30), 'the free slots of the period are offered, never booked ones too');
+	assert.ok(foundRows()[0].children[0].textContent.length && foundRows()[0].textContent.includes(C.fromMin(cand[0][1].startMin)), 'earliest first');
+	const susiCount = foundRows().length; await click('Offer'); noError();
+	const heldF = objOf(cand[0][0]); assert.equal(heldF.state, 'booked'); assert.equal(heldF.person, 'Such'); assert.ok(/^Reserviert bis /.test(heldF.note)); assert.ok(!heldF.freed);
+	const susi = waits().find(w => w.person === 'Such'); assert.equal(susi.status, 'offered'); assert.equal(susi.offer, heldF.uid); assert.ok(susi.offerUntil);
+	assert.equal(logEntries[0].action, 'offer'); assert.ok(/held for Susi Such until/.test(noteText()), noteText()); assert.ok(!byId('vp-found'));
+	// the answer is set in the slot list as for a given-back slot
+	await click('Slots'); await setVal(inputsOf('date')[0], heldF.date); await setVal(inputsOf('date')[1], heldF.date); await click('Show slots'); noError();
+	assert.ok(rootEl.textContent.includes('Offered from the waiting list until'));
+	// a second person says yes at the desk: book at once
+	await click('Waiting list'); await click('Show waiting list'); await addF('Fest', 'Felix', '0151 5550111');
+	const felixRow = all(n => n.tagName === 'tr' && n.textContent.includes('Felix Fest'))[0]; fire(felixRow.children[6].children.find(b => b.textContent.trim() === 'Find a slot'), 'click'); await flush(); noError();
+	assert.ok(rootEl.textContent.includes('Free slots for Felix Fest'));
+	if (susiCount < 30) { assert.equal(foundRows().length, susiCount - 1, 'the held slot is no longer free'); }
+	const firstFree = freeNow()[0]; await click('Book'); noError();
+	const bookedF = objOf(firstFree[0]); assert.equal(bookedF.state, 'booked'); assert.equal(bookedF.person, 'Fest'); assert.equal(bookedF.phone, '0151 5550111'); assert.equal(bookedF.note, '');
+	const felix = waits().find(w => w.person === 'Fest'); assert.equal(felix.status, 'booked'); assert.equal(felix.booked, bookedF.uid);
+	assert.equal(logEntries[0].action, 'waitBook'); assert.ok(!JSON.stringify(logEntries[0]).includes('Fest'), 'no names in the log'); assert.ok(/is booked for/.test(noteText()));
+	assert.ok(!all(n => n.tagName === 'tr' && n.textContent.includes('Felix Fest')).length, 'a booked entry leaves the list');
+	// nothing fits: a period without slots of the type
+	await setVal(byId('vp-wl-person'), 'Leer'); await setVal(byId('vp-wl-first'), 'Lea'); await setVal(byId('vp-wl-phone'), '0151 5550112');
+	byId('vp-wl-type').value = tid(lo.typeCode); fire(byId('vp-wl-type'), 'change'); const xmas = C.parseYmd(fFrom).y + '-12-25'; await setVal(byId('vp-wl-from'), xmas); await setVal(byId('vp-wl-to'), C.addDays(xmas, 1)); await click('Add'); noError();
+	const leaRow = all(n => n.tagName === 'tr' && n.textContent.includes('Lea Leer'))[0]; fire(leaRow.children[6].children.find(b => b.textContent.trim() === 'Find a slot'), 'click'); await flush(); noError();
+	assert.ok(rootEl.textContent.includes('No free slot fits')); await click('Close'); assert.ok(!byId('vp-found-card'));
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });

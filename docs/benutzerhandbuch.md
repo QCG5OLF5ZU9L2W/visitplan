@@ -110,6 +110,12 @@ Wählen Sie statt eines Behandlers „Jeder Behandler“ für Nachrücker, denen
 Zeit hat. Sie kommen auf die Nachrückliste der Praxis und passen jederzeit bei jedem Behandler.
 Wer auf einen bestimmten Behandler wartet, passt bis 72 Stunden vor einem Termin nur bei diesem.
 
+Sie müssen nicht auf eine Absage warten. „Termin suchen“ an einem Eintrag der Nachrückliste zeigt
+die freien Termine, die für diese Person passen, frühester zuerst, auch solche, die nie belegt
+waren. „Anbieten“ hält den Termin fest und fragt die Person, wie oben; die Antwort tragen Sie dann in
+der Terminliste ein. „Belegen“ ist für eine Person, die am Telefon oder am Tresen schon zugesagt
+hat: Der Termin wird sofort belegt, und der Eintrag verschwindet aus der Liste.
+
 In der Kalender- und der Aufgaben-App heißen Einträge der Nachrückliste „Nachrücker“, zum Beispiel
 „Nachrücker KG: Erika Muster“, damit niemand sie für Termine hält.
 

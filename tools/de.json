@@ -466,7 +466,7 @@
 "waiting": "wartet",
 "Please choose an appointment type.": "Bitte eine Terminart wählen.",
 "Added to the waiting list.": "Auf die Nachrückliste gesetzt.",
-"People waiting for an earlier slot. When a patient cancels, the slot list shows who fits; the slot is offered to them only after you press \"Offer\".": "Hier stehen Patienten, die auf einen früheren Termin warten. Sagt jemand ab, zeigt die Terminliste, wer passt. Angeboten wird erst, wenn Sie auf „Anbieten“ klicken.",
+"People waiting for an earlier slot. When a patient cancels, the slot list shows who fits; the slot is offered to them only after you press \"Offer\". With \"Find a slot\" you can offer or book a free slot for one person right away.": "Hier stehen Patienten, die auf einen früheren Termin warten. Sagt jemand ab, zeigt die Terminliste, wer passt. Angeboten wird erst, wenn Sie auf „Anbieten“ klicken. Mit „Termin suchen“ können Sie einer Person einen freien Termin auch direkt anbieten oder ihn gleich belegen.",
 "Show waiting list": "Nachrückliste anzeigen",
 "Also show finished entries": "Auch Erledigte zeigen",
 "Added": "Eingetragen",
@@ -498,5 +498,15 @@
 "{n} waiting lists were created. Share them in Nextcloud with everyone who needs them, like the calendars.": "{n} Nachrücklisten wurden angelegt. Geben Sie sie in Nextcloud allen frei, die sie brauchen, wie die Kalender.",
 "All waiting lists are already there.": "Alle Nachrücklisten sind schon da.",
 "Practice": "Praxis",
-"Any practitioner": "Jeder Behandler"
+"Any practitioner": "Jeder Behandler",
+"Find a slot": "Termin suchen",
+"Free slots for {name}": "Freie Termine für {name}",
+"No free slot fits the type and the wished period.": "Kein freier Termin passt zur Terminart und zum gewünschten Zeitraum.",
+"Offer: the slot is held and the person is asked. Book: the person has already said yes.": "Anbieten: Der Termin wird festgehalten und die Person gefragt. Belegen: Die Person hat schon zugesagt.",
+"The first {n} of {total} are shown.": "Gezeigt werden die ersten {n} von {total}.",
+"Close": "Schließen",
+"The slot is held for {name} until {time}. Set the answer in the slot list.": "Der Termin ist für {name} festgehalten bis {time}. Die Antwort tragen Sie in der Terminliste ein.",
+"Book {name} for {date} at {time}?": "{name} für {date} um {time} eintragen?",
+"{name} is booked for {date} at {time}.": "{name} ist für {date} um {time} eingetragen.",
+"Booked {code} on {date} at {time} for someone on the waiting list ({name})": "{code} am {date} um {time} für jemanden von der Nachrückliste belegt ({name})"
 }

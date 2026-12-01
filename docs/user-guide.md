@@ -110,6 +110,12 @@ Choose "Any practitioner" instead of a practitioner for people who take whoever 
 on the waiting list of the practice and fit every practitioner at any time. People waiting for a
 particular practitioner fit only that practitioner until 72 hours before a slot.
 
+You need not wait for a cancellation. "Find a slot" at an entry of the waiting list shows the free
+slots that fit this person, earliest first, also slots that were never booked. "Offer" holds the
+slot and asks the person, as above; the answer is then set in the slot list. "Book" is for a
+person who has already said yes on the phone or at the desk: the slot is booked at once and the
+entry leaves the list.
+
 In the Calendar and Tasks apps waiting-list entries are titled "Nachrücker", for example
 "Nachrücker KG: Erika Muster", so that they are not taken for slots.
 

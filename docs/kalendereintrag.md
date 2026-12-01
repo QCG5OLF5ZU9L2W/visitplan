@@ -183,6 +183,18 @@ entfernen, Eintrag auf `COMPLETED` mit `X-VISITPLAN-BOOKED`. **Nein oder Frist v
 des Termins leeren (er wird wieder frei), Eintrag zurück auf `NEEDS-ACTION`, Termin unter `DECLINED`
 anfügen. Immer mit `If-Match`.
 
+**Aus der Nachrückliste (0.5.27):** „Termin suchen“ an einem Eintrag zeigt die freien Termine, die
+passen, auch solche, die nie belegt waren: Zustand `free`, nicht begonnen, gleiche Terminart, im
+gewünschten Zeitraum, nicht unter `DECLINED`; der Behandler wie oben (bei Einträgen ohne
+`X-VISITPLAN-PRACTITIONER` jeder; sonst der eigene, innerhalb von 72 Stunden jeder). „Anbieten“
+schreibt dort genau das oben Beschriebene. „Belegen“ (die Person hat am Tresen zugesagt) belegt den
+Termin mit Name, Vorname, Telefon und Mail des Eintrags und setzt den Eintrag auf `COMPLETED` mit
+`X-VISITPLAN-BOOKED`, ohne Angebot. Kein neues Feld: Ein solcher Termin unterscheidet sich nur
+dadurch, dass er kein `X-VISITPLAN-FREED` trägt. Für Dienste: Ein Eintrag `IN-PROCESS` mit
+`X-VISITPLAN-OFFER` ist ein Angebot zum Verschicken, ob der Termin `X-VISITPLAN-FREED` trägt oder
+nicht; ein festgehaltener Termin ohne `X-VISITPLAN-FREED` ist keine Absage und löst kein Nachrücken
+aus; ein Eintrag `COMPLETED` ist erledigt.
+
 ## Ganztägige Einträge
 
 Eine beim Import übernommene Notiz (`X-VISITPLAN-KIND:note`) ist ein Eintrag mit Beginn und Ende, dem

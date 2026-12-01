@@ -180,6 +180,17 @@ to `COMPLETED` with `X-VISITPLAN-BOOKED`. **No or time passed:** clear the templ
 (it becomes free again), set the entry back to `NEEDS-ACTION`, add the slot to `DECLINED`. Always
 with `If-Match`.
 
+**From the waiting list (0.5.27):** "Find a slot" at an entry shows the free slots that fit it,
+also slots that were never booked: state `free`, not begun, same type, in the wished period, not
+in `DECLINED`; the practitioner as above (any for entries without `X-VISITPLAN-PRACTITIONER`; for
+the others their own, any within 72 hours). "Offer" there writes exactly what is described above.
+"Book" (the person has said yes at the desk) books the slot with name, first name, phone and email
+of the entry and sets the entry to `COMPLETED` with `X-VISITPLAN-BOOKED`, without an offer. No new
+field: such a slot only differs in carrying no `X-VISITPLAN-FREED`. For services: an `IN-PROCESS`
+entry with `X-VISITPLAN-OFFER` is an offer to send whether or not the slot carries
+`X-VISITPLAN-FREED`; a held slot without `X-VISITPLAN-FREED` is no cancellation and starts no
+moving up; a `COMPLETED` entry is done.
+
 ## All-day entries
 
 A note taken over by the import (`X-VISITPLAN-KIND:note`) is an entry with start and end, the old

@@ -310,6 +310,15 @@ ok('waiting list: entry as a task, who fits a slot, time to answer', () => {
 	assert.deepEqual(ids(slot('2027-01-13', '09')), ['b', 'c', 'a'], 'within 72 hours: any practitioner, then who waits longest');
 	assert.deepEqual(ids(slot('2027-02-01', '09')), [], 'outside the wished period');
 	assert.deepEqual(C.matchWaiters(slot('2027-01-20', '09'), [Object.assign({}, a, { declined: ['vp-2027-01-2009'] })], now), [], 'declined once, not offered again');
+	// free slots for one person, for "Find a slot" in the waiting list
+	const fs = (date, h, extra) => slot(date, h, Object.assign({ state: 'free' }, extra || {}));
+	const pool = [fs('2027-01-20', '10'), fs('2027-01-20', '09'), fs('2027-01-13', '09', { practId: 'p2' }), fs('2027-01-20', '09', { practId: 'p2', uid: 'other' }),
+		fs('2027-01-14', '09', { state: 'booked' }), fs('2027-01-15', '09', { state: 'off' }), fs('2027-01-16', '09', { typeCode: 'MT' }), fs('2027-02-01', '09'), fs('2027-01-11', '07')];
+	const sw = (w) => C.slotsForWaiter(w, pool, now).map(s => s.practId + ' ' + s.date + ' ' + s.start.getUTCHours());
+	assert.deepEqual(sw(a), ['p2 2027-01-13 9', 'p1 2027-01-20 9', 'p1 2027-01-20 10'], 'bound: own practitioner, others only within 72 hours; earliest first; free, future, own type, in the period');
+	assert.deepEqual(sw(Object.assign({}, a, { practId: '' })), ['p2 2027-01-13 9', 'p1 2027-01-20 9', 'p2 2027-01-20 9', 'p1 2027-01-20 10'], 'not bound: any practitioner');
+	assert.deepEqual(sw(Object.assign({}, a, { declined: ['vp-2027-01-2009'] })), ['p2 2027-01-13 9', 'p1 2027-01-20 10'], 'a declined slot is not shown again');
+	assert.deepEqual(C.slotsForWaiter(a, pool, now).map(s => s.freed || ''), ['', '', ''], 'slots that were never booked count');
 	// time to answer
 	const dl = (date, h) => C.offerDeadline(new Date(date + 'T' + h + ':00:00Z'), now).toISOString();
 	assert.equal(dl('2027-01-20', '09'), '2027-01-12T08:00:00.000Z', 'more than 3 days: 24 hours');

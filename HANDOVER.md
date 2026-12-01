@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 01.12.2026, Version 0.5.26, Zweig `main`.
+Stand: 01.12.2026, Version 0.5.27, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -38,16 +38,21 @@ Die vorige Sitzung endete, weil der Chat zu lang wurde. Stand zum Schluss:
   richtig, die Listen gab es bis 0.5.25 erst beim ersten Nachrücker.
 - **Wartet auf Weisung, nicht bauen:** Anmerkung beim Festhalten und Buchen (Offener Punkt 22).
   Antwort steht im Abstimmungspapier.
-- **Beschrieben, wartet auf „bau“:** Vergeben aus der Nachrückliste, „Termin suchen“, „Anbieten“,
-  „Buchen“ (Offener Punkt 23). Im Abstimmungspapier für johm beschrieben.
+- **Gebaut in 0.5.27, auf `main`:** Vergeben aus der Nachrückliste, „Termin suchen“, „Anbieten“,
+  „Belegen“ (Offener Punkt 23). Alle Tests grün; Ansicht in Chrome bei 390 px und breit geprüft.
+  Der Auftraggeber testet mit `git pull`, `occ upgrade`. Im Abstimmungspapier für johm beschrieben;
+  johm muss bestätigen, dass es die drei Regeln dort einhält.
 - **Fehler bei einem Bot:** Eintrag mit „Morgen fällig“ in der Liste 2026 (Offener Punkt 24).
 - **Geplant, Bau zurückgestellt:** `held`, `X-VISITPLAN-REFILL`, `HOLDS` (Offener Punkt 20).
 - **Auf der John/johm-Seite in Arbeit** (laut Auftraggeber): johm-PR #42 mit J38 (bessere
   Meldung, wenn keine Nachrückliste da ist); johm entfernt künftig nur die eigene Zeile
   „Reserviert bis …“. John muss die Praxis-Liste (`waitlists` oben in den Planungsdaten) lesen
   und beschreiben und Einträge „Nachrücker …“ betiteln. Das ist nicht in diesem Repository.
-- **Erste Frage an den Auftraggeber in der neuen Sitzung:** Was hat der Test von 0.5.26
-  ergeben (Listen angelegt? johm-Formular? Titel „Nachrücker …“ im Kalender?).
+- **Test von 0.5.26 (Screenshots 01.12.2026):** Die Liste eines Behandlers ist angelegt und zeigt
+  einen Nachrücker; die App „Aufgaben“ zeigt die Liste. Offen: Praxis-Liste, Titel, wer eingetragen hat.
+- **Erste Frage an den Auftraggeber in der neuen Sitzung:** Was hat der Test von 0.5.27 ergeben
+  („Termin suchen“, „Anbieten“, „Belegen“ in der Nachrückliste)? Und hat johm die drei Regeln aus dem
+  Abstimmungspapier bestätigt?
 - Alte Zweige (`docs/*`, `feature/*`, `feat/*`, `fix/*`) sind alle in `main` aufgegangen und
   können gelöscht werden; Ausnahme `wip/named-colours` (nur Vorlage, Tests rot).
 
@@ -318,7 +323,7 @@ John/johm-Seite):
   Termin heißt wie jeder freie nur mit dem Kürzel. VisitPlan zeigt „Abgesagt: …“ in der Terminliste.
   Ein Vorsatz wie „FREI GEWORDEN · GYN“ ginge, „Name im Titel“ müsste ihn dann kennen.
 
-**Vergeben aus der Nachrückliste (entschieden am 01.12.2026, A + B, noch nicht gebaut).**
+**Vergeben aus der Nachrückliste (entschieden am 01.12.2026, A + B, gebaut in 0.5.27).**
 Anlass: Der Auftraggeber fand in der Nachrückliste keinen Knopf zum Anbieten. Bisher gibt es
 „Anbieten“ nur im Reiter „Termine“ an einem abgesagten Termin (`waitInfo` in `src/ui.js`); ein
 Nachrücker wartet also, bis jemand absagt, auch wenn schon ein passender freier Termin da ist.
@@ -330,9 +335,13 @@ Nachrücker wartet also, bis jemand absagt, auch wenn schon ein passender freier
   „Anbieten“ an einem dieser Termine macht dasselbe wie heute: Termin festhalten („Reserviert
   bis …“, Frist nach `offerDeadline`), Eintrag `IN-PROCESS` mit `X-VISITPLAN-OFFER` und
   `-OFFER-UNTIL`. Zusage und Absage wie bisher im Reiter „Termine“.
-- **B, „Buchen“:** Neben „Anbieten“ ein Knopf „Buchen“ für den Fall, dass die Person am Telefon
+- **B, „Belegen“** (im Gespräch „Buchen“ genannt; der Knopf heißt wie überall „Belegen“): Neben
+  „Anbieten“ ein Knopf für den Fall, dass die Person am Telefon
   oder am Tresen zusagt. VisitPlan belegt den Termin mit Name, Vorname, Telefon, Mail aus dem
   Eintrag und setzt den Eintrag auf `COMPLETED` mit `X-VISITPLAN-BOOKED`. Kein Angebot, keine Frist.
+  Die Anmerkung des Nachrückers wird wie bei „Zusage“ nicht übernommen (Offener Punkt 22).
+- Bei einer einmaligen Ressource fragen „Anbieten“ und „Belegen“ vorher nach, wie beim Belegen in
+  der Terminliste.
 - **„Nur bei Absagen“** gilt weiter für den Hinweis im Reiter „Termine“ und für John. Aus der
   Nachrückliste entscheidet der Empfang selbst.
 - **Kein neues Feld.** Der Eintrag der Nachrückliste und der Termin sehen aus wie bei einem Angebot
@@ -345,10 +354,13 @@ Nachrücker wartet also, bis jemand absagt, auch wenn schon ein passender freier
 - **Offen:** Schickt johm nach „Buchen“ eine Bestätigung per Mail? Die Einwilligung „Angebot per
   Mail“ gilt für Angebote, nicht für Bestätigungen. Vorschlag: ja, wenn eine Mailadresse da ist und
   „Angebot per Mail: ja“ steht; vom Auftraggeber zu entscheiden.
-- **Bau:** Die freien Termine des Zeitraums müssen geladen werden, über alle Kalender der in Frage
-  kommenden Behandler (bis zu zwei Monate und mehr). Regel als Funktion in `src/core.js` neben
-  `matchWaiters`, Testfälle in `tests/core.test.js`, Ablauf am Ende von `tests/ui.smoke.js`, Texte in
-  `tools/de.json` und `docs/wiki/de/`. Darstellung als Karten (Designregel 2). Etwa ein Tag.
+- **Gebaut:** Regel `slotsForWaiter` in `src/core.js` neben `matchWaiters`; `findSlots`,
+  `offerFound`, `bookFound`, `foundCard` im Abschnitt Nachrückliste von `src/ui.js`. Geladen wird ab
+  heute (bzw. „frühestens“) bis „spätestens“, ohne „spätestens“ 60 Tage; beim eigenen Behandler der
+  ganze Zeitraum, bei den anderen nur die nächsten 3 Tage. Gezeigt werden höchstens 30 Termine.
+  Protokoll: `offer` wie bisher, neu `waitBook`, ohne Namen.
+- **Nicht geprüft:** in der echten Nextcloud. Die Tests laufen gegen den nachgebauten Kalender; die
+  Ansicht in Chrome nur mit vorbereiteten Daten, weil der Browser-Testserver keine Aufgabenlisten kann.
 
 **Noch offen:** Zustimmung von John/johm zu `X-VISITPLAN-FREED` (gebaut, im Papier als Frage);
 Bearbeiten eines Nachrückers in VisitPlan (bisher nur Eintragen, dringend, entfernen).
@@ -511,9 +523,9 @@ Nach Dringlichkeit, das Wichtigste zuerst.
     `reservedUntil` in `src/core.js` liest dieses Format schon. Etwa zwei Stunden mit Tests.
     Wenn gebaut: Testfall in `tests/ui.smoke.js`, `docs/kalendereintrag.md` und
     `docs/calendar-entry.md` (Absatz „Angebot“) ergänzen.
-23. **Vergeben aus der Nachrückliste** (entschieden 01.12.2026, A + B; **beschrieben, noch nicht
-    gebaut, wartet auf „bau“**): „Termin suchen“, „Anbieten“ und „Buchen“ am Eintrag der
-    Nachrückliste. Siehe Abschnitt „Nachrückliste“, Absatz „Vergeben aus der Nachrückliste“. Offen:
+23. **Vergeben aus der Nachrückliste** (entschieden 01.12.2026, A + B; **gebaut in 0.5.27**, in der
+    echten Nextcloud zu prüfen): „Termin suchen“, „Anbieten“ und „Belegen“ am Eintrag der
+    Nachrückliste. johm muss die drei Regeln aus dem Abstimmungspapier bestätigen. Siehe Abschnitt „Nachrückliste“, Absatz „Vergeben aus der Nachrückliste“. Offen:
     Bestätigungsmail von johm nach „Buchen“.
 24. **Eintrag mit falschem Fälligkeitsdatum** (Screenshot 01.12.2026): In der Liste 2026 eines
     Behandlers liegt ein Eintrag, angelegt 10:52, „Beginnt heute“, „Morgen fällig“. VisitPlan zeigte

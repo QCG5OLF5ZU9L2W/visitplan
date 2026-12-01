@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.27
+
+### Added
+- Waiting list: "Find a slot" at an entry shows the free slots that fit this person, earliest first, also slots that were never booked. "Offer" holds the slot and asks the person as before; "Book" books it at once for a person who has already said yes and finishes the entry. Both ask first when a one-off resource is in use at the same time. No new field in the calendar entry
+
 ## 0.5.26
 
 ### Added

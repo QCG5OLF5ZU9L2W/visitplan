@@ -37,6 +37,19 @@ Jeder Behandler hat je Jahr eine eigene Nachrückliste. Beim Ausrollen legt Visi
 6. Sagt die Patientin zu: **Zusage** klicken. Sagt sie ab: **Absage** klicken.
    Dann ist der Termin wieder frei, und der Nächste passt.
 
+## Einen freien Termin direkt vergeben
+
+Es muss niemand absagen. Gibt es schon einen freien Termin, geht es auch so:
+
+1. Oben auf **Nachrückliste** klicken und **Nachrückliste anzeigen**.
+2. Beim Nachrücker auf **Termin suchen** klicken. Darunter stehen die freien Termine, die passen,
+   der früheste zuerst. Steht dort „Kein freier Termin passt …“, gibt es gerade keinen.
+3. Am gewünschten Termin:
+   - **Anbieten**, wenn die Patientin erst gefragt werden soll. Der Termin wird festgehalten, John
+     schickt das Angebot. **Zusage** oder **Absage** klicken Sie danach in der Terminliste.
+   - **Belegen**, wenn die Patientin schon zugesagt hat, zum Beispiel am Telefon. Der Termin ist
+     dann sofort belegt, und sie steht nicht mehr auf der Nachrückliste.
+
 ## Gut zu wissen
 
 - **Wer passt?** Die Terminart muss stimmen und der Termin im Zeitraum liegen. Ist der Termin

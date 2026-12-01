@@ -26,6 +26,7 @@ Ist die Oberfläche englisch, heißen die Knöpfe so:
 | Zurück zum Kalender | Back to the calendar |
 | Freie Termine an diesem Tag | Free slots on this day |
 | Anbieten | Offer |
+| Termin suchen | Find a slot |
 | Zusage | Accepted |
 | Absage | Declined |
 | Eintragen | Add |
