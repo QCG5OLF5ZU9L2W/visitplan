@@ -241,6 +241,21 @@ Der Umweg über einen Test-Nachrücker wurde vom Auftraggeber verworfen. Jetzt:
 - Die **Freigabe** an John bleibt ein Schritt in Nextcloud, wie bei den Kalendern (Regel 3).
 - Rückgängig machen eines Ausrollens löscht keine Liste; eine leere Liste schadet nicht.
 
+**Gebunden und ungebunden, entschieden am 01.12.2026, noch nicht gebaut.** Ein Nachrücker wartet
+entweder auf einen bestimmten Arzt (gebunden) oder auf irgendeinen Arzt (ungebunden).
+- **Ablage ungebunden:** je Jahr eine eigene **Praxis-Liste** („Nachrückliste Praxis 2027“)
+  neben den Listen der Ärzte. In den Planungsdaten oben als `waitlists` (Jahr → Schlüssel), in
+  derselben Form wie bei den Behandlern. Der Eintrag hat kein `X-VISITPLAN-PRACTITIONER`.
+- **Gebunden** bleibt wie gebaut: Liste des Arztes, mit `X-VISITPLAN-PRACTITIONER`.
+- **Wer passt:** ungebundene immer, bei jedem Arzt. Gebundene wie bisher: mehr als 72 Stunden
+  vorher nur bei ihrem Arzt, innerhalb von 72 Stunden bei jedem Arzt (Auftraggeber: die
+  72-Stunden-Regel bleibt). Reihenfolge unverändert: dringend, dann am längsten wartend.
+- **Oberfläche:** im Reiter „Nachrückliste“ bei „Behandler“ zusätzlich „Jeder Behandler“;
+  „Listen anlegen“ und das Ausrollen legen die Praxis-Liste mit an.
+- **John/johm:** liest die Praxis-Liste aus `waitlists` oben in den Planungsdaten und trägt
+  Nachrücker ohne Arztwunsch dort ein. Die Freigabe an John geschieht in Nextcloud.
+- Ein Feld wird hinzugefügt, keins umbenannt: `VERSION` der Planungsdaten bleibt.
+
 **Nicht geprüft:** ob die Nextcloud der Praxis Aufgabenlisten wie erwartet anlegt und liefert
 (`MKCALENDAR` mit `VTODO`, `REPORT` auf `VTODO`), ob die App „Aufgaben“ sie zeigt. Die Tests laufen
 gegen einen nachgebauten Server. Der XML-Teil von `src/dav.js` ist nicht automatisch getestet.
@@ -402,6 +417,9 @@ Nach Dringlichkeit, das Wichtigste zuerst.
     AGENTS.md.
 19. **Nachrücklisten ohne ersten Nachrücker** (0.5.25): in der echten Nextcloud „Listen anlegen“
     drücken, die Listen John freigeben und prüfen, ob johm das Formular öffnet.
+21. **Nachrücker gebunden und ungebunden** (entschieden 01.12.2026): Praxis-Liste je Jahr für
+    „jeder Arzt“, 72-Stunden-Regel für gebundene bleibt. Bauen nach Weisung; vorher im
+    Abstimmungspapier mit John/johm abstimmen (neues Feld `waitlists` oben in den Planungsdaten).
 20. **Geplant, Bau zurückgestellt (Auftraggeber, 30.11.2026):** Zustand `held` für taggleiche
     Angebote an bis zu drei Nachrücker, Feld `X-VISITPLAN-REFILL` mit Auswertung je Woche (nur
     Zahlen), „Nachrücker mit gebuchtem Termin“ (`HOLDS`). Beschrieben im Abstimmungspapier,
