@@ -122,7 +122,9 @@ dem Kalender übernommen wird (zum Beispiel nach dem Ausfüllen der Vorlage). Da
 
 Ab 0.5.21. Wer auf einen früheren Termin wartet, ist eine Aufgabe (VTODO) in einer Aufgabenliste je
 Behandler und Jahr (`waitlists` in den Planungsdaten). Ein Eintrag liegt in der Liste des Jahres
-seines spätesten Wunschdatums.
+seines spätesten Wunschdatums. Ab 0.5.25 legt VisitPlan die Liste eines Jahres zusammen mit dem
+Jahreskalender und bei jedem Ausrollen an, nicht erst mit dem ersten Eintrag; „Listen anlegen“ im
+Reiter „Nachrückliste“ legt fehlende an. Die Freigabe an einen Dienst geschieht in Nextcloud.
 
 | Eigenschaft | Inhalt | Beispiel |
 | --- | --- | --- |

@@ -120,7 +120,9 @@ taken over (for example after the template was filled in). The rule:
 
 From 0.5.21. People waiting for an earlier slot are tasks (VTODO) in a task list per practitioner
 and year (`waitlists` in the planning data). An entry lies in the list of the year of its latest
-wished date.
+wished date. From 0.5.25 VisitPlan creates the list of a year together with the year calendar and on
+every rollout, not only with the first entry; "Create lists" in the "Waiting list" tab creates the
+missing ones. Sharing a list with a service is done in Nextcloud.
 
 | Property | Content | Example |
 | --- | --- | --- |

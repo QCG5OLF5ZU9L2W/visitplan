@@ -935,7 +935,7 @@
 		return D.makeCalendar(uri, tr('Office hours') + ' ' + p.name + ' ' + year, '#BCD6F5').then(D.listCalendars).then(function (list) {
 			S.cals = list; var made = calByKey(S.uid + '/' + uri);
 			if (!made) { throw new Error(tr('The new calendar could not be found after creating it.')); }
-			p.calendars[year] = made.key; return save(true).then(function () { return made; });
+			p.calendars[year] = made.key; return save(true).then(function () { return ensureLists([p], [year]); }).then(function () { return made; });
 		});
 	}
 	/** All VisitPlan entries of a practitioner between two local dates (inclusive). */
@@ -1429,6 +1429,11 @@
 				});
 				return make.length ? runJobs(make, tr('Writing calendar entries')) : null;
 			}).then(function () { return marked.length ? runJobs(marked.map(function (e) { return function () { return putSlot(e, { state: 'cancel' }); }; }), tr('Marking for cancellation')) : null; });
+		}).then(function () {
+			// the waiting lists of the years rolled out are created with them, so that they exist before the first person is added
+			var ys = []; [pv.from, pv.to].forEach(function (d) { var y = C.parseYmd(d).y; if (ys.indexOf(y) < 0) { ys.push(y); } });
+			if (C.parseYmd(pv.to).y - C.parseYmd(pv.from).y > 1) { for (var y = C.parseYmd(pv.from).y + 1; y < C.parseYmd(pv.to).y; y++) { ys.push(y); } }
+			return ensureLists([p], ys).then(function (r) { if (r.failed.length && root.console) { root.console.warn('VisitPlan: waiting lists: ' + r.failed.join(' ')); } });
 		}).then(function () {
 			if (action !== 'autoRoll') { return null; }
 			pat.rolledUntil = pv.to; return save(true);
@@ -2461,6 +2466,39 @@
 			p.waitlists = p.waitlists || {}; p.waitlists[year] = made.key; return save(true).then(function () { return made; });
 		});
 	}
+	/**
+	 * Create the missing waiting lists of these practitioners for these years, so that services such as the mail assistant
+	 * find a list before the first person is added. Lists that exist stay as they are. Never fails: problems are returned.
+	 */
+	function ensureLists(ps, years) {
+		var res = { made: 0, failed: [] };
+		return D.listCalendars('VTODO').then(function (l) { S.lists = l; }, function () { S.lists = S.lists || []; }).then(function () {
+			var chain = Promise.resolve();
+			ps.forEach(function (p) {
+				years.forEach(function (y) {
+					chain = chain.then(function () {
+						var had = !!listByKey((p.waitlists || {})[y] || '');
+						return ensureList(p, y, true).then(function () { if (!had) { res.made++; } }, function (e) { res.failed.push(e && e.message || String(e)); });
+					});
+				});
+			});
+			return chain.then(function () { return res; });
+		});
+	}
+	/** Years a practitioner needs waiting lists for: this year, the next one and every later year with a calendar. */
+	function listYears(p) {
+		var y = C.parseYmd(today()).y, out = [y, y + 1];
+		Object.keys(p.calendars || {}).forEach(function (k) { if (+k > y + 1 && out.indexOf(+k) < 0) { out.push(+k); } });
+		return out.sort();
+	}
+	function createLists() {
+		var ps = S.cfg.practitioners, chain = Promise.resolve(), made = 0, failed = [];
+		ps.forEach(function (p) { chain = chain.then(function () { return ensureLists([p], listYears(p)).then(function (r) { made += r.made; failed = failed.concat(r.failed); }); }); });
+		return chain.then(function () {
+			if (failed.length) { note(failed.join(' '), 'error'); return; }
+			note(made ? tr('{n} waiting lists were created. Share them in Nextcloud with everyone who needs them, like the calendars.', { n: made }) : tr('All waiting lists are already there.'), 'ok');
+		});
+	}
 	/** All waiting-list entries of these practitioners in the lists of these years. Lists the user cannot see are left out. */
 	function loadWaiters(ps, y1, y2) {
 		var out = [], chain = Promise.resolve();
@@ -2510,6 +2548,7 @@
 		var f = W.form, kids = [el('p', { class: 'vp-hint' }, tr('People waiting for an earlier slot. When a patient cancels, the slot list shows who fits; the slot is offered to them only after you press "Offer".')),
 			el('div', { class: 'vp-row' }, [field(tr('Practitioner'), select(ps.map(function (x) { return [x.id, x.name]; }), W.practId, function (v) { W.practId = v; W.rows = null; render(); })),
 				button(tr('Show waiting list'), function () { guard(loadWaitTab()); }, 'primary'),
+				button(tr('Create lists'), function () { guard(createLists()); }),
 				el('label', { class: 'vp-check' }, [input('checkbox', W.showDone, function (v) { W.showDone = v; render(); }), tr('Also show finished entries')])])];
 		if (W.rows) {
 			var rows = W.rows.filter(function (w) { return W.showDone || w.status === 'wait' || w.status === 'offered'; });

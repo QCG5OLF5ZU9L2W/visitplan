@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 30.11.2026, Version 0.5.24, Zweig `main`.
+Stand: 01.12.2026, Version 0.5.25, Zweig `feat/waitlists-on-rollout`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -229,6 +229,18 @@ deren Updates, fehlt am Handy und in Thunderbird.
   beim Eintragen in VisitPlan.
 - John fragt alle 2 Minuten über `sync-collection`. Qwen läuft lokal über Ollama.
 
+**Listen ohne ersten Nachrücker, entschieden und gebaut am 01.12.2026 (0.5.25).** Bis 0.5.24 legte
+VisitPlan die Nachrückliste eines Behandlers für ein Jahr erst beim ersten Nachrücker an. Bis dahin
+fand John keine Liste und konnte keinen Nachrücker eintragen; er darf die Planungsdaten nur lesen.
+Der Umweg über einen Test-Nachrücker wurde vom Auftraggeber verworfen. Jetzt:
+- Legt VisitPlan einen Jahreskalender an, legt es die Nachrückliste dieses Jahres gleich mit an.
+  Auch jedes Ausrollen legt die fehlenden Listen der betroffenen Jahre an (auch bei festem
+  Kalender). Klappt das nicht, läuft das Ausrollen trotzdem durch.
+- Im Reiter „Nachrückliste“ legt „Listen anlegen“ alle fehlenden Listen auf einmal an: je
+  Behandler für dieses und das nächste Jahr sowie jedes spätere Jahr mit Kalender.
+- Die **Freigabe** an John bleibt ein Schritt in Nextcloud, wie bei den Kalendern (Regel 3).
+- Rückgängig machen eines Ausrollens löscht keine Liste; eine leere Liste schadet nicht.
+
 **Nicht geprüft:** ob die Nextcloud der Praxis Aufgabenlisten wie erwartet anlegt und liefert
 (`MKCALENDAR` mit `VTODO`, `REPORT` auf `VTODO`), ob die App „Aufgaben“ sie zeigt. Die Tests laufen
 gegen einen nachgebauten Server. Der XML-Teil von `src/dav.js` ist nicht automatisch getestet.
@@ -388,6 +400,13 @@ Nach Dringlichkeit, das Wichtigste zuerst.
 18. **Listen auf dem Smartphone** (0.5.24): in der echten Nextcloud am Smartphone bestätigen lassen.
     In Chrome mit 390 px geprüft (`tests/browser/phone.js`). Designrichtlinien stehen jetzt in
     AGENTS.md.
+19. **Nachrücklisten ohne ersten Nachrücker** (0.5.25): in der echten Nextcloud „Listen anlegen“
+    drücken, die Listen John freigeben und prüfen, ob johm das Formular öffnet.
+20. **Geplant, Bau zurückgestellt (Auftraggeber, 30.11.2026):** Zustand `held` für taggleiche
+    Angebote an bis zu drei Nachrücker, Feld `X-VISITPLAN-REFILL` mit Auswertung je Woche (nur
+    Zahlen), „Nachrücker mit gebuchtem Termin“ (`HOLDS`). Beschrieben im Abstimmungspapier,
+    Abschnitt „Antwort von VisitPlan (30.11.2026)“. John lässt `X-VISITPLAN-FREED` beim Buchen
+    stehen; VisitPlan räumt auf.
 
 ## Bekannte Schwächen
 

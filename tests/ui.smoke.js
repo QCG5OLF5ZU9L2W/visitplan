@@ -105,7 +105,8 @@ const count = (f) => slotsIn().filter(f).length;
 	let sawBar = false; const origCreate = D.createEvent; D.createEvent = async (...a) => { const bar = all(n => n.attrs.role === 'progressbar')[0]; if (bar && bar.attrs['aria-valuenow'] != null && /Writing calendar entries \d+ \/ 839/.test(document.getElementById('vp-progress').textContent)) { sawBar = true; } return origCreate(...a); };
 	await click('Roll out now'); noError(); D.createEvent = origCreate; assert.ok(sawBar, 'progress bar with count shown while writing'); assert.ok(/vp-hidden/.test(document.getElementById('vp-progress').className), 'progress hidden afterwards');
 	assert.equal(count(e => e.kind === 'slot'), 834); assert.equal(count(e => e.kind === 'holiday'), 3); assert.equal(count(e => e.kind === 'closed'), 2);
-	assert.equal(cals.length, 2, 'one year calendar created'); assert.ok(cals[1].displayname.includes('Dr. Müller 2027'));
+	assert.equal(cals.filter(c => (c.comp || 'VEVENT') === 'VEVENT').length, 2, 'one year calendar created'); assert.ok(cals[1].displayname.includes('Dr. Müller 2027'));
+	assert.equal(cals.filter(c => c.comp === 'VTODO').length, 1, 'the waiting list of the year is created with the rollout'); assert.ok(cals[2].displayname.includes('Dr. Müller 2027'));
 	// rolling out again creates nothing new
 	await click('Preview'); assert.ok(rootEl.textContent.includes('0slots will be created')); assert.ok(btn('Roll out now').disabled);
 	// book two slots on Thu 2027-05-13, mark one via a later vacation
@@ -309,7 +310,7 @@ const count = (f) => slotsIn().filter(f).length;
 	assert.equal(all(n => n.attrs['data-date'] === '2027-06-24').length, 2, 'two columns in the real week'); assert.ok(rootEl.textContent.includes('77 slots in this week'));
 	const calsBefore = cals.length, thu2 = all(n => n.attrs['data-date'] === '2027-06-24' && n.attrs['data-pract'] === p2id)[0];
 	fire2(thu2, 'pointerdown', { target: thu2, clientY: yr(540), button: 0 }); fire2(thu2, 'pointerup', { target: thu2, clientY: yr(600) }); await flush(); noError(); await click('Roll out changes'); noError();
-	assert.equal(count(e => e.kind === 'slot' && e.practId === p2id), 3, 'three slots for the second practitioner'); assert.equal(cals.length, calsBefore + 1); assert.ok(cals[cals.length - 1].displayname.includes('Dr. Zwei 2027'));
+	assert.equal(count(e => e.kind === 'slot' && e.practId === p2id), 3, 'three slots for the second practitioner'); const evCals = cals.filter(c => (c.comp || 'VEVENT') === 'VEVENT'); assert.equal(cals.length, calsBefore + 2, 'year calendar and waiting list'); assert.ok(evCals[evCals.length - 1].displayname.includes('Dr. Zwei 2027')); assert.ok(cals.some(c => c.comp === 'VTODO' && c.displayname.includes('Dr. Zwei 2027')));
 	assert.ok(rootEl.textContent.includes('80 slots in this week')); assert.equal(all(n => n.attrs['data-pract'] === p2id && n.attrs['data-date'] === '2027-06-24')[0].children.filter(c => /vp-slot/.test(c.className || '')).length, 3);
 	await click('Pattern'); await setVal(all(n => n.attrs['data-also'] === p2id)[0], false);
 	// types tab renders with palette
@@ -497,6 +498,7 @@ const count = (f) => slotsIn().filter(f).length;
 	const waits = () => Object.keys(events).filter(h => /BEGIN:VTODO/.test(events[h].ics)).map(h => C.todoToObj(C.parseIcs(events[h].ics, 'VTODO')[0]));
 	await click('Waiting list'); const wlPract = all(n => n.tagName === 'select' && n.children.some(o => o.value === lo.practId))[0]; await setVal(wlPract, lo.practId);
 	await click('Show waiting list'); noError(); assert.ok(rootEl.textContent.includes('Nobody is waiting.'));
+	const listsBefore = cals.filter(c => c.comp === 'VTODO').length;
 	const addW = async (name, first, urgent) => {
 		await setVal(byId('vp-wl-person'), name); await setVal(byId('vp-wl-first'), first);
 		byId('vp-wl-type').value = tid(lo.typeCode); fire(byId('vp-wl-type'), 'change'); await setVal(byId('vp-wl-from'), C.addDays(lo.date, -7)); await setVal(byId('vp-wl-to'), C.addDays(lo.date, 7));
@@ -504,7 +506,7 @@ const count = (f) => slotsIn().filter(f).length;
 	};
 	await addW('Warte', 'Wanda'); assert.equal(noteText(), 'Please fill in: Phone.', 'phone required on the waiting list too');
 	await setVal(byId('vp-wl-phone'), '0151 5550105'); await click('Add'); noError();
-	assert.equal(cals.filter(c => c.comp === 'VTODO').length, 1, 'a task list for the practitioner and year'); assert.ok(JSON.parse(stored.payload).practitioners.find(p => p.id === lo.practId).waitlists[C.parseYmd(C.addDays(lo.date, 7)).y]);
+	assert.equal(cals.filter(c => c.comp === 'VTODO').length, listsBefore, 'the task list of the year was there already'); assert.ok(JSON.parse(stored.payload).practitioners.find(p => p.id === lo.practId).waitlists[C.parseYmd(C.addDays(lo.date, 7)).y]);
 	assert.equal(waits().length, 1); assert.equal(waits()[0].status, 'wait'); assert.equal(waits()[0].viaMail, true); assert.ok(rootEl.textContent.includes('Wanda Warte'));
 	assert.equal(logEntries[0].action, 'waitAdd'); assert.ok(!JSON.stringify(logEntries[0]).includes('Warte'), 'no names in the log');
 	// the slot booked through the link earlier is given back: then the waiting list fits
@@ -559,5 +561,12 @@ const count = (f) => slotsIn().filter(f).length;
 	await setVal(byId('vp-person'), 'Ressource'); await setVal(byId('vp-first'), 'Rita'); await setVal(byId('vp-phone'), '0151 5550108'); await click('Save');
 	assert.ok(/"Sono" is already in use at that time/.test(asked), 'asked before a double use'); assert.equal(objOf(pastH).state, 'free', 'not booked when the answer is no');
 	globalThis.confirm = () => true; await click('Save'); noError(); assert.equal(objOf(pastH).state, 'booked'); globalThis.confirm = realConfirm;
+	// ----- 0.5.25: waiting lists are created without a first person -----
+	const nowL = Date.now; Date.now = () => Date.parse('2027-03-01T10:00:00Z');
+	const nP = JSON.parse(stored.payload).practitioners.length, todo2028 = () => cals.filter(c => c.comp === 'VTODO' && /2028/.test(c.displayname)).length;
+	assert.ok(todo2028() < nP, 'some lists for 2028 are missing'); await click('Waiting list'); await click('Create lists'); noError();
+	assert.equal(todo2028(), nP, 'one list for 2028 per practitioner'); assert.ok(/waiting lists were created/.test(noteText()), noteText());
+	assert.ok(JSON.parse(stored.payload).practitioners.every(p => p.waitlists['2027'] && p.waitlists['2028']), 'the lists are noted in the planning data');
+	await click('Create lists'); noError(); assert.equal(todo2028(), nP, 'nothing twice'); assert.equal(noteText(), 'All waiting lists are already there.'); Date.now = nowL;
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });

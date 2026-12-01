@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.25
+
+### Changed
+- Waiting lists no longer wait for the first person: VisitPlan creates the list of a year together with the year calendar and on every rollout, so that services such as the mail assistant find it from the start
+- Waiting list tab: "Create lists" creates every missing list at once, for this year, the next one and every later year with a calendar
+
 ## 0.5.24
 
 ### Fixed

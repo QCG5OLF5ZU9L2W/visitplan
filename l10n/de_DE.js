@@ -495,6 +495,9 @@ OC.L10N.register(
  "Declined": "Absage",
  "{n} on the waiting list fit. Next: {name}": "{n} Nachrücker passen. Als Nächstes: {name}",
  "Offer": "Anbieten",
- "Hold this slot for {name} and offer it? The answer is due by {time}.": "Termin für {name} festhalten und anbieten? Antwort bis {time}."
+ "Hold this slot for {name} and offer it? The answer is due by {time}.": "Termin für {name} festhalten und anbieten? Antwort bis {time}.",
+ "Create lists": "Listen anlegen",
+ "{n} waiting lists were created. Share them in Nextcloud with everyone who needs them, like the calendars.": "{n} Nachrücklisten wurden angelegt. Geben Sie sie in Nextcloud allen frei, die sie brauchen, wie die Kalender.",
+ "All waiting lists are already there.": "Alle Nachrücklisten sind schon da."
 },
 "nplurals=2; plural=(n != 1);");

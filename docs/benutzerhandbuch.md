@@ -106,6 +106,12 @@ den Termin; „Absage“ gibt ihn für den Nächsten frei. Wer einen Termin abge
 nicht noch einmal angeboten. Hat ein Dienst wie John den Termin freigegeben, zeigt die Liste auch,
 wer abgesagt hat („Abgesagt: …“); der Vermerk verschwindet mit der nächsten Belegung.
 
+Jeder Behandler hat je Jahr eine Nachrückliste, eine Aufgabenliste in Nextcloud. VisitPlan legt sie
+zusammen mit dem Kalender des Jahres und bei jedem Ausrollen an, damit ein Dienst wie John sie
+findet, bevor jemand darauf steht. „Listen anlegen“ im Reiter „Nachrückliste“ legt die noch
+fehlenden Listen an, für dieses und das nächste Jahr und jedes spätere Jahr mit Kalender. Geben Sie
+neue Listen in Nextcloud allen frei, die sie brauchen, wie die Kalender.
+
 ## Urlaub
 
 Tragen Sie ein, wer abwesend ist, von wann bis wann, ganztägig oder mit Uhrzeit. „Betroffene
