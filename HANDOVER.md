@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 01.12.2026, Version 0.5.25, Zweig `feat/waitlists-on-rollout`.
+Stand: 01.12.2026, Version 0.5.25, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
