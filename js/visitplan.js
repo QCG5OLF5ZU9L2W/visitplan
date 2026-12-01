@@ -551,6 +551,8 @@
 	// ---------- waiting list (Nachrückliste): one task (VTODO) per person waiting for an earlier slot ----------
 	var WAIT_STATUS = { wait: 'NEEDS-ACTION', offered: 'IN-PROCESS', booked: 'COMPLETED', gone: 'CANCELLED' };
 	var CONSENT = { viaMail: 'Angebot per Mail', viaSms: 'Angebot per SMS' };
+	/** First word of the title of a waiting-list entry, German like the other fixed words in the calendar. */
+	var WAIT_TITLE = 'Nachrücker';
 	function ymdCompact(d) { return String(d || '').replace(/-/g, ''); }
 	function dateFromCompact(v) { var m = /^(\d{4})(\d{2})(\d{2})/.exec(v || ''); return m ? m[1] + '-' + m[2] + '-' + m[3] : ''; }
 	function stampToDate(v) { var m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(v || ''); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6])) : null; }
@@ -572,8 +574,12 @@
 			if (m) { w[/mail/i.test(m[1]) ? 'viaMail' : 'viaSms'] = YES.test(m[2].trim()); } else { rest.push(line); }
 		});
 		w.notes = rest.join('\n').trim();
+		// entries of earlier versions carry a title without the word "Nachrücker"; they are rewritten when read
+		w.dirty = g('SUMMARY') !== todoSummary(w);
 		return w;
 	}
+	/** Title of a waiting-list entry: in the Calendar and Tasks apps it must be clear that this is no slot. */
+	function todoSummary(w) { return WAIT_TITLE + ' ' + (w.typeCode || '') + ': ' + fullName(w); }
 	function describeWaiter(w) {
 		var L = FIELD_LABELS, lines = [L.person + ': ' + (w.person || ''), L.firstName + ': ' + (w.firstName || ''), L.phone + ': ' + (w.phone || ''), L.email + ': ' + (w.email || ''),
 			CONSENT.viaMail + ': ' + (w.viaMail ? 'ja' : 'nein'), CONSENT.viaSms + ': ' + (w.viaSms ? 'ja' : 'nein'), L.note + ': ' + (w.note || '')];
@@ -584,7 +590,7 @@
 	function buildTodo(w, now) {
 		now = now || new Date();
 		var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'CALSCALE:GREGORIAN', 'PRODID:-//VisitPlan//VisitPlan//EN', 'BEGIN:VTODO', 'UID:' + esc(w.uid), 'DTSTAMP:' + utcStamp(now), 'LAST-MODIFIED:' + utcStamp(now),
-			'CREATED:' + utcStamp(w.created || now), 'SUMMARY:' + esc((w.typeCode || '') + ': ' + fullName(w))];
+			'CREATED:' + utcStamp(w.created || now), 'SUMMARY:' + esc(todoSummary(w))];
 		if (w.from) { L.push('DTSTART;VALUE=DATE:' + ymdCompact(w.from)); }
 		if (w.to) { L.push('DUE;VALUE=DATE:' + ymdCompact(w.to)); }
 		L.push('PRIORITY:' + (w.urgent ? 1 : 5), 'STATUS:' + WAIT_STATUS[w.status || 'wait'], 'DESCRIPTION:' + esc(describeWaiter(w)), 'X-VISITPLAN-KIND:waiter', 'X-VISITPLAN-TYPE:' + esc(w.typeCode || ''));
@@ -669,7 +675,7 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, overlappingBlocks: overlappingBlocks, todoToObj: todoToObj, buildTodo: buildTodo, matchWaiters: matchWaiters, offerDeadline: offerDeadline, reservedNote: reservedNote, WAIT_STATUS: WAIT_STATUS, DISPLAY: DISPLAY };
+		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, overlappingBlocks: overlappingBlocks, todoToObj: todoToObj, todoSummary: todoSummary, buildTodo: buildTodo, matchWaiters: matchWaiters, offerDeadline: offerDeadline, reservedNote: reservedNote, WAIT_STATUS: WAIT_STATUS, DISPLAY: DISPLAY };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /**
@@ -872,6 +878,7 @@
 		if (!Array.isArray(c.settings.closedDays)) { c.settings.closedDays = []; }
 		c.practitioners.forEach(function (p) { if (!p.calendars || Array.isArray(p.calendars)) { p.calendars = {}; } if (!p.colors || Array.isArray(p.colors)) { p.colors = {}; } if (!p.calMode) { p.calMode = 'auto'; } if (!p.waitlists || Array.isArray(p.waitlists)) { p.waitlists = {}; } });
 		c.patterns.forEach(function (p) { if (!Array.isArray(p.blocks)) { p.blocks = []; } });
+		if (!c.waitlists || Array.isArray(c.waitlists)) { c.waitlists = {}; }
 		return c;
 	}
 	function api(method, body) {
@@ -935,7 +942,7 @@
 		return D.makeCalendar(uri, tr('Office hours') + ' ' + p.name + ' ' + year, '#BCD6F5').then(D.listCalendars).then(function (list) {
 			S.cals = list; var made = calByKey(S.uid + '/' + uri);
 			if (!made) { throw new Error(tr('The new calendar could not be found after creating it.')); }
-			p.calendars[year] = made.key; return save(true).then(function () { return ensureLists([p], [year]); }).then(function () { return made; });
+			p.calendars[year] = made.key; return save(true).then(function () { return ensureLists([p, practice()], [year]); }).then(function () { return made; });
 		});
 	}
 	/** All VisitPlan entries of a practitioner between two local dates (inclusive). */
@@ -1433,7 +1440,7 @@
 			// the waiting lists of the years rolled out are created with them, so that they exist before the first person is added
 			var ys = []; [pv.from, pv.to].forEach(function (d) { var y = C.parseYmd(d).y; if (ys.indexOf(y) < 0) { ys.push(y); } });
 			if (C.parseYmd(pv.to).y - C.parseYmd(pv.from).y > 1) { for (var y = C.parseYmd(pv.from).y + 1; y < C.parseYmd(pv.to).y; y++) { ys.push(y); } }
-			return ensureLists([p], ys).then(function (r) { if (r.failed.length && root.console) { root.console.warn('VisitPlan: waiting lists: ' + r.failed.join(' ')); } });
+			return ensureLists([p, practice()], ys).then(function (r) { if (r.failed.length && root.console) { root.console.warn('VisitPlan: waiting lists: ' + r.failed.join(' ')); } });
 		}).then(function () {
 			if (action !== 'autoRoll') { return null; }
 			pat.rolledUntil = pv.to; return save(true);
@@ -1749,7 +1756,7 @@
 				if (!dirty.length || F.syncing) {
 					F.syncing = false;
 					// the waiting list, for slots patients gave back; lists of all practitioners, as near slots go to anyone who fits
-					return loadWaiters(S.cfg.practitioners, C.parseYmd(F.from).y, C.parseYmd(F.to).y + 1).then(function (ws) { F.waiters = ws; render(); }, function () { F.waiters = []; render(); });
+					return loadWaiters(S.cfg.practitioners.concat([practice()]), C.parseYmd(F.from).y, C.parseYmd(F.to).y + 1).then(function (ws) { F.waiters = ws; render(); }, function () { F.waiters = []; render(); });
 				}
 				// Entries filled in or cleared in the calendar app: write title, state and template back in full, then read again.
 				F.syncing = true;
@@ -2448,6 +2455,11 @@
 	}
 
 	// ---------- waiting list (Nachrückliste): task lists per practitioner and year ----------
+	/** Value of the practitioner choice for people who take any practitioner. */
+	var ANY = '*';
+	/** The practice as owner of the waiting lists for people who take any practitioner; its entries carry no practitioner. */
+	function practice() { if (!S.cfg.waitlists || Array.isArray(S.cfg.waitlists)) { S.cfg.waitlists = {}; } return { id: '', name: tr('Practice'), waitlists: S.cfg.waitlists }; }
+	function waitOwner(id) { return id === ANY ? practice() : pract(id); }
 	function listByKey(key) { for (var i = 0; i < S.lists.length; i++) { if (S.lists[i].key === key) { return S.lists[i]; } } return null; }
 	/** Task list of a practitioner for one year; created on demand. Entries go into the list of the year of their latest wished date. */
 	function ensureList(p, year, create) {
@@ -2463,7 +2475,7 @@
 		return D.makeCalendar(uri, tr('Waiting list') + ' ' + p.name + ' ' + year, '#F5DEB3', 'VTODO').then(function () { return D.listCalendars('VTODO'); }).then(function (lists) {
 			S.lists = lists; var made = listByKey(S.uid + '/' + uri);
 			if (!made) { throw new Error(tr('The new waiting list could not be found after creating it.')); }
-			p.waitlists = p.waitlists || {}; p.waitlists[year] = made.key; return save(true).then(function () { return made; });
+			if (!p.id) { p.waitlists = S.cfg.waitlists; } p.waitlists = p.waitlists || {}; p.waitlists[year] = made.key; return save(true).then(function () { return made; });
 		});
 	}
 	/**
@@ -2493,7 +2505,11 @@
 	}
 	function createLists() {
 		var ps = S.cfg.practitioners, chain = Promise.resolve(), made = 0, failed = [];
-		ps.forEach(function (p) { chain = chain.then(function () { return ensureLists([p], listYears(p)).then(function (r) { made += r.made; failed = failed.concat(r.failed); }); }); });
+		var all = [];
+		ps.forEach(function (p) { listYears(p).forEach(function (y) { if (all.indexOf(y) < 0) { all.push(y); } }); });
+		ps.map(function (p) { return [p, listYears(p)]; }).concat([[practice(), all.sort()]]).forEach(function (x) {
+			chain = chain.then(function () { return ensureLists([x[0]], x[1]).then(function (r) { made += r.made; failed = failed.concat(r.failed); }); });
+		});
 		return chain.then(function () {
 			if (failed.length) { note(failed.join(' '), 'error'); return; }
 			note(made ? tr('{n} waiting lists were created. Share them in Nextcloud with everyone who needs them, like the calendars.', { n: made }) : tr('All waiting lists are already there.'), 'ok');
@@ -2502,14 +2518,19 @@
 	/** All waiting-list entries of these practitioners in the lists of these years. Lists the user cannot see are left out. */
 	function loadWaiters(ps, y1, y2) {
 		var out = [], chain = Promise.resolve();
+		function read(list, again) {
+			return D.queryTodos(list.href).then(function (res) {
+				var got = [], old = [];
+				res.forEach(function (r) { var w = C.todoToObj(C.parseIcs(r.ics, 'VTODO')[0]); if (w) { w.href = r.href; w.etag = r.etag; got.push(w); if (w.dirty && list.writable) { old.push(w); } } });
+				if (!old.length || again) { out = out.concat(got); return; }
+				// entries of earlier versions get the current title, then the list is read again for fresh ETags;
+				// a conflict with another writer is left for the next time
+				return old.reduce(function (c, w) { return c.then(function () { return putWaiter(w, {}).catch(function () {}); }); }, Promise.resolve()).then(function () { return read(list, true); });
+			});
+		}
 		ps.forEach(function (p) {
 			for (var y = y1; y <= y2; y++) {
-				chain = chain.then(ensureList.bind(null, p, y, false)).then(function (list) {
-					if (!list) { return; }
-					return D.queryTodos(list.href).then(function (res) {
-						res.forEach(function (r) { var w = C.todoToObj(C.parseIcs(r.ics, 'VTODO')[0]); if (w) { w.href = r.href; w.etag = r.etag; out.push(w); } });
-					});
-				});
+				chain = chain.then(ensureList.bind(null, p, y, false)).then(function (list) { return list ? read(list, false) : null; });
 			}
 		});
 		return chain.then(function () { return out; });
@@ -2521,14 +2542,14 @@
 	}
 	function fmtStamp(d) { var z = C.utcToZoned(d, tz()); return fmtDate(z.date) + ' ' + C.fromMin(z.min); }
 	function loadWaitTab() {
-		var W = S.wl, p = pract(W.practId), y = C.parseYmd(today()).y;
+		var W = S.wl, p = waitOwner(W.practId), y = C.parseYmd(today()).y;
 		return loadWaiters([p], y, y + 1).then(function (rows) {
 			W.rows = rows.sort(function (a, b) { return (a.status === 'wait' || a.status === 'offered' ? 0 : 1) - (b.status === 'wait' || b.status === 'offered' ? 0 : 1) || (a.urgent === b.urgent ? 0 : a.urgent ? -1 : 1) || ((a.created ? a.created.getTime() : 0) - (b.created ? b.created.getTime() : 0)); });
 			render();
 		});
 	}
 	function addWaiter() {
-		var W = S.wl, f = W.form, p = pract(W.practId), t = C.byId(S.cfg.types, f.typeId);
+		var W = S.wl, f = W.form, p = waitOwner(W.practId), t = C.byId(S.cfg.types, f.typeId);
 		var miss = [[f.person.trim(), tr('Name')], [f.firstName.trim(), tr('First name')], [f.phone.trim(), tr('Phone')]].filter(function (x) { return !x[0]; }).map(function (x) { return x[1]; });
 		if (miss.length) { note(tr('Please fill in: {fields}.', { fields: miss.join(', ') }), 'error'); return Promise.resolve(); }
 		if (!t) { note(tr('Please choose an appointment type.'), 'error'); return Promise.resolve(); }
@@ -2543,10 +2564,10 @@
 	function tabWaitlist() {
 		var W = S.wl, ps = S.cfg.practitioners;
 		if (!ps.length) { return el('div', { class: 'vp-card' }, el('p', {}, tr('Add a practitioner first.'))); }
-		if (!pract(W.practId)) { W.practId = ps[0].id; W.rows = null; }
+		if (!waitOwner(W.practId)) { W.practId = ps[0].id; W.rows = null; }
 		if (!W.form) { W.form = waitForm(); }
 		var f = W.form, kids = [el('p', { class: 'vp-hint' }, tr('People waiting for an earlier slot. When a patient cancels, the slot list shows who fits; the slot is offered to them only after you press "Offer".')),
-			el('div', { class: 'vp-row' }, [field(tr('Practitioner'), select(ps.map(function (x) { return [x.id, x.name]; }), W.practId, function (v) { W.practId = v; W.rows = null; render(); })),
+			el('div', { class: 'vp-row' }, [field(tr('Practitioner'), select(ps.map(function (x) { return [x.id, x.name]; }).concat([[ANY, tr('Any practitioner')]]), W.practId, function (v) { W.practId = v; W.rows = null; render(); }, { id: 'vp-wl-pract' })),
 				button(tr('Show waiting list'), function () { guard(loadWaitTab()); }, 'primary'),
 				button(tr('Create lists'), function () { guard(createLists()); }),
 				el('label', { class: 'vp-check' }, [input('checkbox', W.showDone, function (v) { W.showDone = v; render(); }), tr('Also show finished entries')])])];

@@ -126,10 +126,14 @@ seines spätesten Wunschdatums. Ab 0.5.25 legt VisitPlan die Liste eines Jahres 
 Jahreskalender und bei jedem Ausrollen an, nicht erst mit dem ersten Eintrag; „Listen anlegen“ im
 Reiter „Nachrückliste“ legt fehlende an. Die Freigabe an einen Dienst geschieht in Nextcloud.
 
+Ab 0.5.26 gibt es zusätzlich je Jahr eine Liste der ganzen Praxis (`waitlists` oben in den
+Planungsdaten): Nachrücker, denen jeder Behandler recht ist. Ihre Einträge haben kein
+`X-VISITPLAN-PRACTITIONER`.
+
 | Eigenschaft | Inhalt | Beispiel |
 | --- | --- | --- |
 | `UID` | Eindeutige Kennung | `vpw-3f9a…` |
-| `SUMMARY` | „Kürzel: Vorname Name“ | `KG: Erika Muster` |
+| `SUMMARY` | „Nachrücker Kürzel: Vorname Name“, damit Kalender- und Aufgaben-App zeigen, was es ist. Bis 0.5.25 ohne „Nachrücker“; VisitPlan schreibt solche Einträge beim Lesen der Liste neu | `Nachrücker KG: Erika Muster` |
 | `DTSTART;VALUE=DATE` | frühestes Wunschdatum | `20270111` |
 | `DUE;VALUE=DATE` | spätestes Wunschdatum | `20270129` |
 | `PRIORITY` | `1` dringend, `5` normal | `5` |
@@ -138,7 +142,7 @@ Reiter „Nachrückliste“ legt fehlende an. Die Freigabe an einen Dienst gesch
 | `DESCRIPTION` | Vorlage, siehe unten | |
 | `X-VISITPLAN-KIND` | immer `waiter` | `waiter` |
 | `X-VISITPLAN-TYPE` | Kürzel der Terminart | `KG` |
-| `X-VISITPLAN-PRACTITIONER` | Behandler, auf den gewartet wird | `a1b2c3d4` |
+| `X-VISITPLAN-PRACTITIONER` | Behandler, auf den gewartet wird; fehlt in der Liste der Praxis (jeder Behandler) | `a1b2c3d4` |
 | `X-VISITPLAN-OFFER` | UID des festgehaltenen Termins, nur bei `IN-PROCESS` | `vp-3f9a…` |
 | `X-VISITPLAN-OFFER-UNTIL` | Ende der Antwortfrist, UTC | `20270112T090000Z` |
 | `X-VISITPLAN-DECLINED` | UIDs abgelehnter oder verstrichener Termine, durch Leerzeichen getrennt | `vp-1 vp-2` |
@@ -165,7 +169,8 @@ bei Terminen.
 `X-VISITPLAN-FREED`), und nur solange er in der Zukunft liegt. Ein Eintrag passt, wenn er
 `NEEDS-ACTION` ist, die Terminart stimmt, der Termin zwischen frühestem und spätestem Datum liegt
 und nicht unter `DECLINED` steht. Mehr als 72 Stunden vor dem Termin muss auch der Behandler
-stimmen; innerhalb von 72 Stunden passt jeder Behandler. Dringende zuerst, dann die ältesten.
+stimmen; innerhalb von 72 Stunden passt jeder Behandler. Einträge ohne Behandler (Liste der Praxis)
+passen jederzeit bei jedem Behandler. Dringende zuerst, dann die ältesten.
 
 **Antwortfrist:** mehr als 3 Tage vor dem Termin 24 Stunden, 1 bis 3 Tage 4 Stunden, unter 24
 Stunden 1 Stunde; nie über den Beginn des Termins hinaus.

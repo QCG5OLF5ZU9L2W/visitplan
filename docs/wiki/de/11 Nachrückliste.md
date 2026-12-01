@@ -10,13 +10,13 @@ Jeder Behandler hat je Jahr eine eigene Nachrückliste. Beim Ausrollen legt Visi
 1. Oben auf **Nachrückliste** klicken.
 2. Auf **Listen anlegen** klicken. Fehlende Listen werden angelegt. Steht dort
    „Alle Nachrücklisten sind schon da.“, ist nichts zu tun.
-3. In Nextcloud die neuen Listen („Nachrückliste … 2027“) John freigeben, mit Bearbeiten,
-   genauso wie die Kalender.
+3. In Nextcloud die neuen Listen („Nachrückliste … 2027“, auch „Nachrückliste Praxis 2027“) John
+   freigeben, mit Bearbeiten, genauso wie die Kalender.
 
 ## Jemanden eintragen
 
 1. Oben auf **Nachrückliste** klicken.
-2. Bei **Behandler** die Ärztin wählen.
+2. Bei **Behandler** die Ärztin wählen. Ist der Patientin jede Ärztin recht: **Jeder Behandler**.
 3. Unten **Name**, **Vorname** und **Telefon** eintragen. Diese drei sind Pflicht.
 4. Die **Terminart** wählen.
 5. Bei **Frühestens** und **Spätestens** den Zeitraum eintragen, in dem der Termin liegen soll.
@@ -41,6 +41,9 @@ Jeder Behandler hat je Jahr eine eigene Nachrückliste. Beim Ausrollen legt Visi
 
 - **Wer passt?** Die Terminart muss stimmen und der Termin im Zeitraum liegen. Ist der Termin
   weiter als 3 Tage weg, muss auch der Behandler stimmen. Kurz vorher passt jeder Behandler.
+  Wer mit **Jeder Behandler** eingetragen ist, passt immer.
+- **Im Kalender** stehen Nachrücker mit „Nachrücker“ vorne, zum Beispiel
+  „Nachrücker KG: Erika Muster“. Das ist kein Termin.
 - **Wer zuerst?** Erst die Dringenden, dann wer am längsten wartet.
 - **Wie lange Zeit zum Antworten?** Mehr als 3 Tage vorher: 24 Stunden. 1 bis 3 Tage vorher:
   4 Stunden. Unter einem Tag: 1 Stunde.

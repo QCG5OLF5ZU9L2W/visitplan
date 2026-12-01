@@ -59,7 +59,8 @@ Die Daten stehen unter `ocs.data`:
   "vacations": [
     { "practitionerId": "c3d4", "from": "2027-07-05", "to": "2027-07-09", "allDay": true },
     { "practitionerId": "", "from": "2027-08-02", "to": "2027-08-02", "allDay": false, "fromMin": 720, "toMin": 1080 }
-  ]
+  ],
+  "waitlists": { "2027": "anna/visitplan-wait-praxis-2027" }
 }
 ```
 
@@ -82,6 +83,7 @@ unbekannte Felder. Wird ein Feld umbenannt oder entfernt, steigt `version`.
 | `types[]` | Terminarten: `id`, `code` (Kürzel, steht im Kalendereintrag), `name`, `color` (Hex), `duration` (Minuten), `paid`, ab 0.5.23 `resource`: Name einer einmaligen Ressource (ein Gerät, ein Raum), die die Terminart braucht, leer wenn keine. Zwei belegte Termine mit derselben Ressource sollen sich nicht überschneiden; VisitPlan warnt vor dem Belegen, Dienste prüfen dasselbe |
 | `practitioners[]` | Behandler: `id` (steht als `X-VISITPLAN-PRACTITIONER` im Eintrag), `name`, Kalender siehe unten |
 | `practitioners[].waitlists` | Ab 0.5.21: die Nachrücklisten (Aufgabenlisten, VTODO) des Behandlers, Jahr → Schlüssel, in derselben Form wie `calendars`; ein Eintrag liegt in der Liste des Jahres seines spätesten Wunschdatums. Ab 0.5.25 gibt es die Listen ab dem Ausrollen eines Jahres, schon vor dem ersten Eintrag. Aufbau eines Eintrags: [kalendereintrag.md](kalendereintrag.md#eintrag-der-nachrückliste) |
+| `waitlists` | Ab 0.5.26: die Nachrücklisten der ganzen Praxis, Jahr → Schlüssel, in derselben Form wie `practitioners[].waitlists`. Wer darauf steht, nimmt jeden Behandler; die Einträge haben kein `X-VISITPLAN-PRACTITIONER` |
 | `vacations[]` | Abwesenheiten: `practitionerId` (leer = ganze Praxis), `from`, `to` (einschließlich), `allDay`; bei `allDay: false` zusätzlich `fromMin` am ersten und `toMin` am letzten Tag, in Minuten seit Mitternacht |
 
 Nicht enthalten sind Wochenmuster, Regeln für reduzierte Besetzung, eigene Farben der Behandler,

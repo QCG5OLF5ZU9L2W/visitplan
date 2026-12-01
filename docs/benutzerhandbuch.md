@@ -106,7 +106,14 @@ den Termin; „Absage“ gibt ihn für den Nächsten frei. Wer einen Termin abge
 nicht noch einmal angeboten. Hat ein Dienst wie John den Termin freigegeben, zeigt die Liste auch,
 wer abgesagt hat („Abgesagt: …“); der Vermerk verschwindet mit der nächsten Belegung.
 
-Jeder Behandler hat je Jahr eine Nachrückliste, eine Aufgabenliste in Nextcloud. VisitPlan legt sie
+Wählen Sie statt eines Behandlers „Jeder Behandler“ für Nachrücker, denen jeder recht ist, der
+Zeit hat. Sie kommen auf die Nachrückliste der Praxis und passen jederzeit bei jedem Behandler.
+Wer auf einen bestimmten Behandler wartet, passt bis 72 Stunden vor einem Termin nur bei diesem.
+
+In der Kalender- und der Aufgaben-App heißen Einträge der Nachrückliste „Nachrücker“, zum Beispiel
+„Nachrücker KG: Erika Muster“, damit niemand sie für Termine hält.
+
+Jeder Behandler hat je Jahr eine Nachrückliste, eine Aufgabenliste in Nextcloud, ebenso die Praxis. VisitPlan legt sie
 zusammen mit dem Kalender des Jahres und bei jedem Ausrollen an, damit ein Dienst wie John sie
 findet, bevor jemand darauf steht. „Listen anlegen“ im Reiter „Nachrückliste“ legt die noch
 fehlenden Listen an, für dieses und das nächste Jahr und jedes spätere Jahr mit Kalender. Geben Sie

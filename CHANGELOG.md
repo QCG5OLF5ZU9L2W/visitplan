@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.26
+
+### Added
+- Waiting list: "Any practitioner" puts people who take whoever has time on a waiting list of the whole practice, one per year; they fit every practitioner at any time. The planning data lists these lists as `waitlists` at the top; their entries carry no `X-VISITPLAN-PRACTITIONER`
+
+### Changed
+- Waiting-list entries are titled "Nachrücker code: first name name", so that the Calendar and Tasks apps do not show them like slots. Entries of earlier versions are rewritten when their list is read
+
 ## 0.5.25
 
 ### Changed

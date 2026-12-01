@@ -106,7 +106,7 @@ const count = (f) => slotsIn().filter(f).length;
 	await click('Roll out now'); noError(); D.createEvent = origCreate; assert.ok(sawBar, 'progress bar with count shown while writing'); assert.ok(/vp-hidden/.test(document.getElementById('vp-progress').className), 'progress hidden afterwards');
 	assert.equal(count(e => e.kind === 'slot'), 834); assert.equal(count(e => e.kind === 'holiday'), 3); assert.equal(count(e => e.kind === 'closed'), 2);
 	assert.equal(cals.filter(c => (c.comp || 'VEVENT') === 'VEVENT').length, 2, 'one year calendar created'); assert.ok(cals[1].displayname.includes('Dr. Müller 2027'));
-	assert.equal(cals.filter(c => c.comp === 'VTODO').length, 1, 'the waiting list of the year is created with the rollout'); assert.ok(cals[2].displayname.includes('Dr. Müller 2027'));
+	assert.equal(cals.filter(c => c.comp === 'VTODO').length, 2, 'the waiting lists of the year are created with the rollout'); assert.ok(cals[2].displayname.includes('Dr. Müller 2027')); assert.equal(cals[3].displayname, 'Waiting list Practice 2027', 'and the list for any practitioner');
 	// rolling out again creates nothing new
 	await click('Preview'); assert.ok(rootEl.textContent.includes('0slots will be created')); assert.ok(btn('Roll out now').disabled);
 	// book two slots on Thu 2027-05-13, mark one via a later vacation
@@ -564,9 +564,24 @@ const count = (f) => slotsIn().filter(f).length;
 	// ----- 0.5.25: waiting lists are created without a first person -----
 	const nowL = Date.now; Date.now = () => Date.parse('2027-03-01T10:00:00Z');
 	const nP = JSON.parse(stored.payload).practitioners.length, todo2028 = () => cals.filter(c => c.comp === 'VTODO' && /2028/.test(c.displayname)).length;
-	assert.ok(todo2028() < nP, 'some lists for 2028 are missing'); await click('Waiting list'); await click('Create lists'); noError();
-	assert.equal(todo2028(), nP, 'one list for 2028 per practitioner'); assert.ok(/waiting lists were created/.test(noteText()), noteText());
-	assert.ok(JSON.parse(stored.payload).practitioners.every(p => p.waitlists['2027'] && p.waitlists['2028']), 'the lists are noted in the planning data');
-	await click('Create lists'); noError(); assert.equal(todo2028(), nP, 'nothing twice'); assert.equal(noteText(), 'All waiting lists are already there.'); Date.now = nowL;
+	assert.ok(todo2028() < nP + 1, 'some lists for 2028 are missing'); await click('Waiting list'); await click('Create lists'); noError();
+	assert.equal(todo2028(), nP + 1, 'one list for 2028 per practitioner and one for the practice'); assert.ok(/waiting lists were created/.test(noteText()), noteText());
+	assert.ok(JSON.parse(stored.payload).practitioners.every(p => p.waitlists['2027'] && p.waitlists['2028']), 'the lists are noted in the planning data'); assert.ok(JSON.parse(stored.payload).waitlists['2028'], 'and the list of the practice');
+	await click('Create lists'); noError(); assert.equal(todo2028(), nP + 1, 'nothing twice'); assert.equal(noteText(), 'All waiting lists are already there.');
+	// ----- 0.5.26: people who take any practitioner go on the list of the practice -----
+	await click('Show waiting list'); byId('vp-wl-pract').value = '*'; fire(byId('vp-wl-pract'), 'change'); await flush();
+	await click('Show waiting list'); noError(); assert.ok(rootEl.textContent.includes('Nobody is waiting.'));
+	const pList = cals.find(c => c.comp === 'VTODO' && c.displayname === 'Waiting list Practice 2027'), inPList = () => Object.keys(events).filter(h => h.startsWith(pList.href));
+	const nPList = inPList().length;
+	await setVal(byId('vp-wl-person'), 'Frei'); await setVal(byId('vp-wl-first'), 'Fritzi'); await setVal(byId('vp-wl-phone'), '0151 5550109');
+	byId('vp-wl-type').value = tid(lo.typeCode); fire(byId('vp-wl-type'), 'change'); await setVal(byId('vp-wl-from'), '2027-02-01'); await setVal(byId('vp-wl-to'), '2027-02-26'); await click('Add'); noError();
+	assert.equal(inPList().length, nPList + 1, 'entry in the list of the practice'); const anyIcs = events[inPList().find(h => /Fritzi/.test(events[h].ics))].ics;
+	assert.ok(!/X-VISITPLAN-PRACTITIONER/.test(anyIcs), 'no practitioner on the entry'); assert.ok(rootEl.textContent.includes('Fritzi Frei'));
+	assert.ok(/SUMMARY:Nachrücker /.test(anyIcs), 'the title says it is a waiting-list entry');
+	const oldH = pList.href + 'old.ics'; events[oldH] = { etag: '"old"', ics: anyIcs.replace(/UID:[^\r]*/, 'UID:vpw-old').replace(/SUMMARY:Nachrücker /, 'SUMMARY:') };
+	await click('Show waiting list'); noError(); assert.ok(/SUMMARY:Nachrücker /.test(events[oldH].ics), 'an entry of an earlier version gets the new title'); assert.notEqual(events[oldH].etag, '"old"');
+	await click('Show waiting list'); noError();
+	assert.equal(C.matchWaiters({ uid: 'x', typeCode: lo.typeCode, practId: 'other', date: '2027-02-10', start: new Date('2027-02-10T09:00:00Z') }, [C.todoToObj(C.parseIcs(anyIcs, 'VTODO')[0])], Date.parse('2027-01-01T00:00:00Z')).length, 1, 'fits any practitioner long before');
+	Date.now = nowL;
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });

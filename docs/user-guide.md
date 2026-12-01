@@ -106,7 +106,14 @@ the slot; "Declined" frees it again for the next one. Someone who declined a slo
 it again. When a service such as John released the slot, the list also shows who cancelled
 ("Given back: …"); this note disappears with the next booking.
 
-Each practitioner has one waiting list per year, a task list in Nextcloud. VisitPlan creates it
+Choose "Any practitioner" instead of a practitioner for people who take whoever has time; they go
+on the waiting list of the practice and fit every practitioner at any time. People waiting for a
+particular practitioner fit only that practitioner until 72 hours before a slot.
+
+In the Calendar and Tasks apps waiting-list entries are titled "Nachrücker", for example
+"Nachrücker KG: Erika Muster", so that they are not taken for slots.
+
+Each practitioner has one waiting list per year, a task list in Nextcloud, and so has the practice. VisitPlan creates it
 together with the calendar of the year and whenever you roll out, so a service such as John finds
 it before anybody is on it. "Create lists" in the "Waiting list" tab creates the lists that are
 still missing, for this year, the next one and every later year with a calendar. Share new lists

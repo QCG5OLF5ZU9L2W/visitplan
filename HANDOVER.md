@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 01.12.2026, Version 0.5.25, Zweig `main`.
+Stand: 01.12.2026, Version 0.5.26, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -241,7 +241,7 @@ Der Umweg über einen Test-Nachrücker wurde vom Auftraggeber verworfen. Jetzt:
 - Die **Freigabe** an John bleibt ein Schritt in Nextcloud, wie bei den Kalendern (Regel 3).
 - Rückgängig machen eines Ausrollens löscht keine Liste; eine leere Liste schadet nicht.
 
-**Gebunden und ungebunden, entschieden am 01.12.2026, noch nicht gebaut.** Ein Nachrücker wartet
+**Gebunden und ungebunden, entschieden und gebaut am 01.12.2026 (0.5.26).** Ein Nachrücker wartet
 entweder auf einen bestimmten Arzt (gebunden) oder auf irgendeinen Arzt (ungebunden).
 - **Ablage ungebunden:** je Jahr eine eigene **Praxis-Liste** („Nachrückliste Praxis 2027“)
   neben den Listen der Ärzte. In den Planungsdaten oben als `waitlists` (Jahr → Schlüssel), in
@@ -255,6 +255,10 @@ entweder auf einen bestimmten Arzt (gebunden) oder auf irgendeinen Arzt (ungebun
 - **John/johm:** liest die Praxis-Liste aus `waitlists` oben in den Planungsdaten und trägt
   Nachrücker ohne Arztwunsch dort ein. Die Freigabe an John geschieht in Nextcloud.
 - Ein Feld wird hinzugefügt, keins umbenannt: `VERSION` der Planungsdaten bleibt.
+- **Titel „Nachrücker …“** (Auftraggeber, 01.12.2026: „es muss klar werden, dass das die
+  Nachrückliste ist“): In der Kalender-App erschien ein Eintrag nur als „KV: Vorname Name“. Jetzt
+  `SUMMARY` „Nachrücker KV: Vorname Name“; ältere Einträge schreibt VisitPlan beim Lesen der Liste
+  neu.
 
 **Nicht geprüft:** ob die Nextcloud der Praxis Aufgabenlisten wie erwartet anlegt und liefert
 (`MKCALENDAR` mit `VTODO`, `REPORT` auf `VTODO`), ob die App „Aufgaben“ sie zeigt. Die Tests laufen
@@ -422,9 +426,9 @@ Nach Dringlichkeit, das Wichtigste zuerst.
     Zahlen), „Nachrücker mit gebuchtem Termin“ (`HOLDS`). Beschrieben im Abstimmungspapier,
     Abschnitt „Antwort von VisitPlan (30.11.2026)“. John lässt `X-VISITPLAN-FREED` beim Buchen
     stehen; VisitPlan räumt auf.
-21. **Nachrücker gebunden und ungebunden** (entschieden 01.12.2026): Praxis-Liste je Jahr für
-    „jeder Arzt“, 72-Stunden-Regel für gebundene bleibt. Bauen nach Weisung; vorher im
-    Abstimmungspapier mit John/johm abstimmen (neues Feld `waitlists` oben in den Planungsdaten).
+21. **Nachrücker gebunden und ungebunden** (0.5.26): Praxis-Liste je Jahr für „jeder Arzt“,
+    72-Stunden-Regel für gebundene bleibt; im Abstimmungspapier beschrieben. John/johm muss die
+    Praxis-Liste lesen und beschreiben. In der echten Nextcloud prüfen.
 
 ## Bekannte Schwächen
 

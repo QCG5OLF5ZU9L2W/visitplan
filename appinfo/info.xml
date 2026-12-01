@@ -20,7 +20,7 @@
 - Terminarten mit Kürzel, Farbe, Dauer und Kostenkennzeichen
 - Nachträglicher Urlaub entfernt freie Termine und markiert belegte zur Absage
 - Alle Termine sind normale Einträge im Nextcloud-Kalender]]></description>
-    <version>0.5.25</version>
+    <version>0.5.26</version>
     <licence>AGPL-3.0-or-later</licence>
     <author>VisitPlan contributors</author>
     <namespace>VisitPlan</namespace>

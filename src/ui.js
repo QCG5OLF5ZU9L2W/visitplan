@@ -67,6 +67,7 @@
 		if (!Array.isArray(c.settings.closedDays)) { c.settings.closedDays = []; }
 		c.practitioners.forEach(function (p) { if (!p.calendars || Array.isArray(p.calendars)) { p.calendars = {}; } if (!p.colors || Array.isArray(p.colors)) { p.colors = {}; } if (!p.calMode) { p.calMode = 'auto'; } if (!p.waitlists || Array.isArray(p.waitlists)) { p.waitlists = {}; } });
 		c.patterns.forEach(function (p) { if (!Array.isArray(p.blocks)) { p.blocks = []; } });
+		if (!c.waitlists || Array.isArray(c.waitlists)) { c.waitlists = {}; }
 		return c;
 	}
 	function api(method, body) {
@@ -130,7 +131,7 @@
 		return D.makeCalendar(uri, tr('Office hours') + ' ' + p.name + ' ' + year, '#BCD6F5').then(D.listCalendars).then(function (list) {
 			S.cals = list; var made = calByKey(S.uid + '/' + uri);
 			if (!made) { throw new Error(tr('The new calendar could not be found after creating it.')); }
-			p.calendars[year] = made.key; return save(true).then(function () { return ensureLists([p], [year]); }).then(function () { return made; });
+			p.calendars[year] = made.key; return save(true).then(function () { return ensureLists([p, practice()], [year]); }).then(function () { return made; });
 		});
 	}
 	/** All VisitPlan entries of a practitioner between two local dates (inclusive). */
@@ -628,7 +629,7 @@
 			// the waiting lists of the years rolled out are created with them, so that they exist before the first person is added
 			var ys = []; [pv.from, pv.to].forEach(function (d) { var y = C.parseYmd(d).y; if (ys.indexOf(y) < 0) { ys.push(y); } });
 			if (C.parseYmd(pv.to).y - C.parseYmd(pv.from).y > 1) { for (var y = C.parseYmd(pv.from).y + 1; y < C.parseYmd(pv.to).y; y++) { ys.push(y); } }
-			return ensureLists([p], ys).then(function (r) { if (r.failed.length && root.console) { root.console.warn('VisitPlan: waiting lists: ' + r.failed.join(' ')); } });
+			return ensureLists([p, practice()], ys).then(function (r) { if (r.failed.length && root.console) { root.console.warn('VisitPlan: waiting lists: ' + r.failed.join(' ')); } });
 		}).then(function () {
 			if (action !== 'autoRoll') { return null; }
 			pat.rolledUntil = pv.to; return save(true);
@@ -944,7 +945,7 @@
 				if (!dirty.length || F.syncing) {
 					F.syncing = false;
 					// the waiting list, for slots patients gave back; lists of all practitioners, as near slots go to anyone who fits
-					return loadWaiters(S.cfg.practitioners, C.parseYmd(F.from).y, C.parseYmd(F.to).y + 1).then(function (ws) { F.waiters = ws; render(); }, function () { F.waiters = []; render(); });
+					return loadWaiters(S.cfg.practitioners.concat([practice()]), C.parseYmd(F.from).y, C.parseYmd(F.to).y + 1).then(function (ws) { F.waiters = ws; render(); }, function () { F.waiters = []; render(); });
 				}
 				// Entries filled in or cleared in the calendar app: write title, state and template back in full, then read again.
 				F.syncing = true;
@@ -1643,6 +1644,11 @@
 	}
 
 	// ---------- waiting list (Nachrückliste): task lists per practitioner and year ----------
+	/** Value of the practitioner choice for people who take any practitioner. */
+	var ANY = '*';
+	/** The practice as owner of the waiting lists for people who take any practitioner; its entries carry no practitioner. */
+	function practice() { if (!S.cfg.waitlists || Array.isArray(S.cfg.waitlists)) { S.cfg.waitlists = {}; } return { id: '', name: tr('Practice'), waitlists: S.cfg.waitlists }; }
+	function waitOwner(id) { return id === ANY ? practice() : pract(id); }
 	function listByKey(key) { for (var i = 0; i < S.lists.length; i++) { if (S.lists[i].key === key) { return S.lists[i]; } } return null; }
 	/** Task list of a practitioner for one year; created on demand. Entries go into the list of the year of their latest wished date. */
 	function ensureList(p, year, create) {
@@ -1658,7 +1664,7 @@
 		return D.makeCalendar(uri, tr('Waiting list') + ' ' + p.name + ' ' + year, '#F5DEB3', 'VTODO').then(function () { return D.listCalendars('VTODO'); }).then(function (lists) {
 			S.lists = lists; var made = listByKey(S.uid + '/' + uri);
 			if (!made) { throw new Error(tr('The new waiting list could not be found after creating it.')); }
-			p.waitlists = p.waitlists || {}; p.waitlists[year] = made.key; return save(true).then(function () { return made; });
+			if (!p.id) { p.waitlists = S.cfg.waitlists; } p.waitlists = p.waitlists || {}; p.waitlists[year] = made.key; return save(true).then(function () { return made; });
 		});
 	}
 	/**
@@ -1688,7 +1694,11 @@
 	}
 	function createLists() {
 		var ps = S.cfg.practitioners, chain = Promise.resolve(), made = 0, failed = [];
-		ps.forEach(function (p) { chain = chain.then(function () { return ensureLists([p], listYears(p)).then(function (r) { made += r.made; failed = failed.concat(r.failed); }); }); });
+		var all = [];
+		ps.forEach(function (p) { listYears(p).forEach(function (y) { if (all.indexOf(y) < 0) { all.push(y); } }); });
+		ps.map(function (p) { return [p, listYears(p)]; }).concat([[practice(), all.sort()]]).forEach(function (x) {
+			chain = chain.then(function () { return ensureLists([x[0]], x[1]).then(function (r) { made += r.made; failed = failed.concat(r.failed); }); });
+		});
 		return chain.then(function () {
 			if (failed.length) { note(failed.join(' '), 'error'); return; }
 			note(made ? tr('{n} waiting lists were created. Share them in Nextcloud with everyone who needs them, like the calendars.', { n: made }) : tr('All waiting lists are already there.'), 'ok');
@@ -1697,14 +1707,19 @@
 	/** All waiting-list entries of these practitioners in the lists of these years. Lists the user cannot see are left out. */
 	function loadWaiters(ps, y1, y2) {
 		var out = [], chain = Promise.resolve();
+		function read(list, again) {
+			return D.queryTodos(list.href).then(function (res) {
+				var got = [], old = [];
+				res.forEach(function (r) { var w = C.todoToObj(C.parseIcs(r.ics, 'VTODO')[0]); if (w) { w.href = r.href; w.etag = r.etag; got.push(w); if (w.dirty && list.writable) { old.push(w); } } });
+				if (!old.length || again) { out = out.concat(got); return; }
+				// entries of earlier versions get the current title, then the list is read again for fresh ETags;
+				// a conflict with another writer is left for the next time
+				return old.reduce(function (c, w) { return c.then(function () { return putWaiter(w, {}).catch(function () {}); }); }, Promise.resolve()).then(function () { return read(list, true); });
+			});
+		}
 		ps.forEach(function (p) {
 			for (var y = y1; y <= y2; y++) {
-				chain = chain.then(ensureList.bind(null, p, y, false)).then(function (list) {
-					if (!list) { return; }
-					return D.queryTodos(list.href).then(function (res) {
-						res.forEach(function (r) { var w = C.todoToObj(C.parseIcs(r.ics, 'VTODO')[0]); if (w) { w.href = r.href; w.etag = r.etag; out.push(w); } });
-					});
-				});
+				chain = chain.then(ensureList.bind(null, p, y, false)).then(function (list) { return list ? read(list, false) : null; });
 			}
 		});
 		return chain.then(function () { return out; });
@@ -1716,14 +1731,14 @@
 	}
 	function fmtStamp(d) { var z = C.utcToZoned(d, tz()); return fmtDate(z.date) + ' ' + C.fromMin(z.min); }
 	function loadWaitTab() {
-		var W = S.wl, p = pract(W.practId), y = C.parseYmd(today()).y;
+		var W = S.wl, p = waitOwner(W.practId), y = C.parseYmd(today()).y;
 		return loadWaiters([p], y, y + 1).then(function (rows) {
 			W.rows = rows.sort(function (a, b) { return (a.status === 'wait' || a.status === 'offered' ? 0 : 1) - (b.status === 'wait' || b.status === 'offered' ? 0 : 1) || (a.urgent === b.urgent ? 0 : a.urgent ? -1 : 1) || ((a.created ? a.created.getTime() : 0) - (b.created ? b.created.getTime() : 0)); });
 			render();
 		});
 	}
 	function addWaiter() {
-		var W = S.wl, f = W.form, p = pract(W.practId), t = C.byId(S.cfg.types, f.typeId);
+		var W = S.wl, f = W.form, p = waitOwner(W.practId), t = C.byId(S.cfg.types, f.typeId);
 		var miss = [[f.person.trim(), tr('Name')], [f.firstName.trim(), tr('First name')], [f.phone.trim(), tr('Phone')]].filter(function (x) { return !x[0]; }).map(function (x) { return x[1]; });
 		if (miss.length) { note(tr('Please fill in: {fields}.', { fields: miss.join(', ') }), 'error'); return Promise.resolve(); }
 		if (!t) { note(tr('Please choose an appointment type.'), 'error'); return Promise.resolve(); }
@@ -1738,10 +1753,10 @@
 	function tabWaitlist() {
 		var W = S.wl, ps = S.cfg.practitioners;
 		if (!ps.length) { return el('div', { class: 'vp-card' }, el('p', {}, tr('Add a practitioner first.'))); }
-		if (!pract(W.practId)) { W.practId = ps[0].id; W.rows = null; }
+		if (!waitOwner(W.practId)) { W.practId = ps[0].id; W.rows = null; }
 		if (!W.form) { W.form = waitForm(); }
 		var f = W.form, kids = [el('p', { class: 'vp-hint' }, tr('People waiting for an earlier slot. When a patient cancels, the slot list shows who fits; the slot is offered to them only after you press "Offer".')),
-			el('div', { class: 'vp-row' }, [field(tr('Practitioner'), select(ps.map(function (x) { return [x.id, x.name]; }), W.practId, function (v) { W.practId = v; W.rows = null; render(); })),
+			el('div', { class: 'vp-row' }, [field(tr('Practitioner'), select(ps.map(function (x) { return [x.id, x.name]; }).concat([[ANY, tr('Any practitioner')]]), W.practId, function (v) { W.practId = v; W.rows = null; render(); }, { id: 'vp-wl-pract' })),
 				button(tr('Show waiting list'), function () { guard(loadWaitTab()); }, 'primary'),
 				button(tr('Create lists'), function () { guard(createLists()); }),
 				el('label', { class: 'vp-check' }, [input('checkbox', W.showDone, function (v) { W.showDone = v; render(); }), tr('Also show finished entries')])])];

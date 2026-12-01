@@ -124,10 +124,14 @@ wished date. From 0.5.25 VisitPlan creates the list of a year together with the 
 every rollout, not only with the first entry; "Create lists" in the "Waiting list" tab creates the
 missing ones. Sharing a list with a service is done in Nextcloud.
 
+From 0.5.26 there is also one list per year for the whole practice (`waitlists` at the top of the
+planning data): people who take any practitioner. Their entries carry no
+`X-VISITPLAN-PRACTITIONER`.
+
 | Property | Content | Example |
 | --- | --- | --- |
 | `UID` | Unique identifier | `vpw-3f9a…` |
-| `SUMMARY` | "code: first name name" | `KG: Erika Muster` |
+| `SUMMARY` | "Nachrücker code: first name name", so that the Calendar and Tasks apps show what it is. Up to 0.5.25 without "Nachrücker"; VisitPlan rewrites such entries when it reads the list | `Nachrücker KG: Erika Muster` |
 | `DTSTART;VALUE=DATE` | earliest wished date | `20270111` |
 | `DUE;VALUE=DATE` | latest wished date | `20270129` |
 | `PRIORITY` | `1` urgent, `5` normal | `5` |
@@ -136,7 +140,7 @@ missing ones. Sharing a list with a service is done in Nextcloud.
 | `DESCRIPTION` | template, see below | |
 | `X-VISITPLAN-KIND` | always `waiter` | `waiter` |
 | `X-VISITPLAN-TYPE` | short code of the appointment type | `KG` |
-| `X-VISITPLAN-PRACTITIONER` | practitioner the person waits for | `a1b2c3d4` |
+| `X-VISITPLAN-PRACTITIONER` | practitioner the person waits for; missing in the list of the practice (any practitioner) | `a1b2c3d4` |
 | `X-VISITPLAN-OFFER` | UID of the slot held for the person, only with `IN-PROCESS` | `vp-3f9a…` |
 | `X-VISITPLAN-OFFER-UNTIL` | end of the time to answer, UTC | `20270112T090000Z` |
 | `X-VISITPLAN-DECLINED` | UIDs of slots the person declined or let pass, separated by blanks | `vp-1 vp-2` |
@@ -162,7 +166,8 @@ by the practice is always allowed. Foreign properties are kept, as with slots.
 only while it lies in the future. An entry fits when it is `NEEDS-ACTION`, has the type of the
 slot, the slot lies between earliest and latest date, and the slot is not in `DECLINED`. More than
 72 hours before the slot, the practitioner must match as well; within 72 hours any practitioner
-will do. Urgent entries first, then the oldest.
+will do. Entries without a practitioner (list of the practice) fit every practitioner at any time.
+Urgent entries first, then the oldest.
 
 **Time to answer:** more than 3 days before the slot 24 hours, 1 to 3 days 4 hours, under 24
 hours 1 hour; never after the start of the slot.

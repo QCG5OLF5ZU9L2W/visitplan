@@ -290,6 +290,9 @@ ok('waiting list: entry as a task, who fits a slot, time to answer', () => {
 	const ics = C.buildTodo(w, new Date('2026-11-30T14:05:00Z'));
 	assert.ok(ics.includes('BEGIN:VTODO') && ics.includes('STATUS:NEEDS-ACTION') && ics.includes('DUE;VALUE=DATE:20270129') && ics.includes('PRIORITY:5') && ics.includes('\r\nX-JOHM-CODE:N-1\r\n'));
 	assert.equal(C.parseIcs(ics).length, 0, 'not read as an event');
+	assert.ok(ics.includes('\r\nSUMMARY:Nachrücker KG: Erika Muster\r\n'), 'the title says it is a waiting-list entry');
+	assert.equal(C.todoToObj(C.parseIcs(ics, 'VTODO')[0]).dirty, false);
+	assert.equal(C.todoToObj(C.parseIcs(ics.replace('SUMMARY:Nachrücker KG', 'SUMMARY:KG'), 'VTODO')[0]).dirty, true, 'a title of 0.5.21 to 0.5.25 is rewritten');
 	const back = C.todoToObj(C.parseIcs(ics, 'VTODO')[0]);
 	['uid', 'status', 'practId', 'typeCode', 'from', 'to', 'urgent', 'person', 'firstName', 'phone', 'email', 'note', 'viaMail', 'viaSms', 'by'].forEach(k => assert.deepEqual(back[k], w[k], k));
 	assert.equal(back.created.toISOString(), '2026-11-30T14:00:00.000Z'); assert.equal(back.notes, '', 'consent lines are no note');

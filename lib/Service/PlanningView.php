@@ -94,6 +94,12 @@ class PlanningView {
 			}
 			$vacations[] = $row;
 		}
+		$practiceLists = [];
+		foreach (self::arr($data['waitlists'] ?? null) as $year => $key) {
+			if (preg_match('/^\d{4}$/', (string)$year) === 1 && is_string($key) && $key !== '') {
+				$practiceLists[(string)$year] = $key;
+			}
+		}
 		return [
 			'version' => self::VERSION,
 			'rev' => $rev,
@@ -111,6 +117,7 @@ class PlanningView {
 			'types' => $types,
 			'practitioners' => $practitioners,
 			'vacations' => $vacations,
+			'waitlists' => $practiceLists === [] ? new \stdClass() : $practiceLists,
 		];
 	}
 

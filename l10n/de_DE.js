@@ -498,6 +498,8 @@ OC.L10N.register(
  "Hold this slot for {name} and offer it? The answer is due by {time}.": "Termin für {name} festhalten und anbieten? Antwort bis {time}.",
  "Create lists": "Listen anlegen",
  "{n} waiting lists were created. Share them in Nextcloud with everyone who needs them, like the calendars.": "{n} Nachrücklisten wurden angelegt. Geben Sie sie in Nextcloud allen frei, die sie brauchen, wie die Kalender.",
- "All waiting lists are already there.": "Alle Nachrücklisten sind schon da."
+ "All waiting lists are already there.": "Alle Nachrücklisten sind schon da.",
+ "Practice": "Praxis",
+ "Any practitioner": "Jeder Behandler"
 },
 "nplurals=2; plural=(n != 1);");
