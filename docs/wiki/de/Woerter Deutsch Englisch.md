@@ -27,6 +27,8 @@ Ist die Oberfläche englisch, heißen die Knöpfe so:
 | Freie Termine an diesem Tag | Free slots on this day |
 | Anbieten | Offer |
 | Termin suchen | Find a slot |
+| Alle | All |
+| Ohne Arztwunsch | No preferred practitioner |
 | Zusage | Accepted |
 | Absage | Declined |
 | Eintragen | Add |

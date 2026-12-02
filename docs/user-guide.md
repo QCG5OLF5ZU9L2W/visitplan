@@ -106,9 +106,11 @@ the slot; "Declined" frees it again for the next one. Someone who declined a slo
 it again. When a service such as John released the slot, the list also shows who cancelled
 ("Given back: …"); this note disappears with the next booking.
 
-The waiting list of the chosen practitioner is shown as soon as you open the tab or choose another
-practitioner. Choose "Any practitioner" instead of a practitioner for people who take whoever has time; they go
-on the waiting list of the practice and fit every practitioner at any time. People waiting for a
+The waiting list is shown as soon as you open the tab. "Show" chooses what you see: "All" (every
+person waiting, with the practitioner they wait for), one practitioner, or "No preferred
+practitioner". When you add someone, choose the practitioner in the form; choose "Any practitioner"
+for people who take whoever has time. They go on the waiting list of the practice and fit every
+practitioner at any time. People waiting for a
 particular practitioner fit only that practitioner until 72 hours before a slot.
 
 You need not wait for a cancellation. "Find a slot" at an entry of the waiting list shows the free

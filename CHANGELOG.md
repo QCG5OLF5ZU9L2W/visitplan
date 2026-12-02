@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.29
+
+### Changed
+- Waiting list: "Show" offers "All" first, the default, with every person waiting and the practitioner they wait for; then each practitioner and "No preferred practitioner". "Any practitioner" in this choice read like "show all" but showed only the people without a wish
+- Waiting list: the form has its own "Practitioner" field, so the list an entry goes into no longer depends on what is shown
+
+### Fixed
+- Rows with several buttons wrap them inside the card; on wide screens "Remove" ran out of it
+
 ## 0.5.28
 
 ### Changed

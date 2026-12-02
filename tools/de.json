@@ -509,5 +509,11 @@
 "Book {name} for {date} at {time}?": "{name} für {date} um {time} eintragen?",
 "{name} is booked for {date} at {time}.": "{name} ist für {date} um {time} eingetragen.",
 "Booked {code} on {date} at {time} for someone on the waiting list ({name})": "{code} am {date} um {time} für jemanden von der Nachrückliste belegt ({name})",
-"Reading the waiting list …": "Nachrückliste wird gelesen …"
+"Reading the waiting list …": "Nachrückliste wird gelesen …",
+"Show": "Anzeigen",
+"All": "Alle",
+"No preferred practitioner": "Ohne Arztwunsch",
+"any": "jeder",
+"– please choose –": "– bitte wählen –",
+"Please choose a practitioner.": "Bitte wählen Sie einen Behandler."
 }

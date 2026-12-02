@@ -16,7 +16,8 @@ Jeder Behandler hat je Jahr eine eigene Nachrückliste. Beim Ausrollen legt Visi
 ## Jemanden eintragen
 
 1. Oben auf **Nachrückliste** klicken.
-2. Bei **Behandler** die Ärztin wählen. Ist der Patientin jede Ärztin recht: **Jeder Behandler**.
+2. Im Formular unten bei **Behandler** die Ärztin wählen. Ist der Patientin jede Ärztin recht:
+   **Jeder Behandler**.
 3. Unten **Name**, **Vorname** und **Telefon** eintragen. Diese drei sind Pflicht.
 4. Die **Terminart** wählen.
 5. Bei **Frühestens** und **Spätestens** den Zeitraum eintragen, in dem der Termin liegen soll.
@@ -41,8 +42,9 @@ Jeder Behandler hat je Jahr eine eigene Nachrückliste. Beim Ausrollen legt Visi
 
 Es muss niemand absagen. Gibt es schon einen freien Termin, geht es auch so:
 
-1. Oben auf **Nachrückliste** klicken. Die Liste erscheint von selbst; bei **Behandler** die Ärztin
-   wählen, oder **Jeder Behandler**.
+1. Oben auf **Nachrückliste** klicken. Die Liste erscheint von selbst. Bei **Anzeigen** steht
+   **Alle**: Dann sehen Sie jeden, der wartet, mit der Ärztin. Sie können auch eine Ärztin wählen
+   oder **Ohne Arztwunsch**.
 2. Beim Nachrücker auf **Termin suchen** klicken. Darunter stehen die freien Termine, die passen,
    der früheste zuerst. Steht dort „Kein freier Termin passt …“, gibt es gerade keinen.
 3. Am gewünschten Termin:

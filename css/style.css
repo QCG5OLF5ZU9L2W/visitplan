@@ -27,6 +27,9 @@
 .vp-table td { padding: 6px 8px; border-bottom: 1px solid var(--color-border, #e6eaee); vertical-align: middle; }
 .vp-actions { text-align: right; white-space: nowrap; }
 .vp-actions .vp-btn { margin-left: 6px; min-height: 36px; padding: 0 12px; }
+/* rows with several buttons wrap them inside the card instead of running out of it */
+.vp-cards td.vp-actions { white-space: normal; }
+.vp-cards td.vp-actions .vp-btn { margin: 2px 0 2px 6px; }
 .vp-dayrow td { font-weight: 700; background: var(--color-background-dark, #f4f6f8); }
 .vp-state-cancel td { background: #fdf1e0; color: #1b1f24; }
 .vp-state-off td, .vp-state-cancelled td { background: #f1f1f1; color: #55595e; }

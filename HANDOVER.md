@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 01.12.2026, Version 0.5.28, Zweig `main`.
+Stand: 02.12.2026, Version 0.5.29, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -38,6 +38,12 @@ Die vorige Sitzung endete, weil der Chat zu lang wurde. Stand zum Schluss:
   richtig, die Listen gab es bis 0.5.25 erst beim ersten Nachrücker.
 - **Wartet auf Weisung, nicht bauen:** Anmerkung beim Festhalten und Buchen (Offener Punkt 22).
   Antwort steht im Abstimmungspapier.
+- **Gebaut in 0.5.29 (Auftraggeber, 01./02.12.2026: „Jeder Behandler“ zeigte Herrn F. nicht, „unlogisch“):**
+  Oben heißt die Auswahl „Anzeigen“: „Alle“ (Standard, alle Listen, Spalte „Behandler“, ohne
+  Arztwunsch „jeder“), die Behandler, „Ohne Arztwunsch“ (Praxis-Liste). Das Formular hat ein eigenes
+  Pflichtfeld „Behandler“ (Ärzte, „Jeder Behandler“); es übernimmt die Wahl oben, wenn dort ein
+  Behandler gewählt wird, und behält sie für den nächsten Eintrag. Knöpfe in Listen brechen jetzt auch
+  auf breiten Bildschirmen um („Entfernen“ lief aus der Karte). Keine Änderung am Kalendereintrag.
 - **Gebaut in 0.5.28 (Auftraggeber, 01.12.2026: „sofort anzeigen, klicken ist Aufwand“):** Die
   Nachrückliste wird beim Öffnen des Reiters und beim Wechsel des Behandlers von selbst gelesen.
   „Nachrückliste anzeigen“ bleibt zum erneuten Lesen. Ein Fehler beim Lesen wird nicht von selbst
@@ -54,7 +60,7 @@ Die vorige Sitzung endete, weil der Chat zu lang wurde. Stand zum Schluss:
   und beschreiben und Einträge „Nachrücker …“ betiteln. Das ist nicht in diesem Repository.
 - **Test von 0.5.26 (Screenshots 01.12.2026):** Die Liste eines Behandlers ist angelegt und zeigt
   einen Nachrücker; die App „Aufgaben“ zeigt die Liste. Offen: Praxis-Liste, Titel, wer eingetragen hat.
-- **Erste Frage an den Auftraggeber in der neuen Sitzung:** Was hat der Test von 0.5.27/0.5.28 ergeben
+- **Erste Frage an den Auftraggeber in der neuen Sitzung:** Was hat der Test von 0.5.27 bis 0.5.29 ergeben
   („Termin suchen“, „Anbieten“, „Belegen“ in der Nachrückliste)? Und hat johm die drei Regeln aus dem
   Abstimmungspapier bestätigt?
 - Alte Zweige (`docs/*`, `feature/*`, `feat/*`, `fix/*`) sind alle in `main` aufgegangen und

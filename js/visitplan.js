@@ -2471,6 +2471,8 @@
 	// ---------- waiting list (Nachrückliste): task lists per practitioner and year ----------
 	/** Value of the practitioner choice for people who take any practitioner. */
 	var ANY = '*';
+	/** Value of the waiting-list filter that shows every list: all practitioners and the people without a wish. */
+	var ALL = '+all';
 	/** The practice as owner of the waiting lists for people who take any practitioner; its entries carry no practitioner. */
 	function practice() { if (!S.cfg.waitlists || Array.isArray(S.cfg.waitlists)) { S.cfg.waitlists = {}; } return { id: '', name: tr('Practice'), waitlists: S.cfg.waitlists }; }
 	function waitOwner(id) { return id === ANY ? practice() : pract(id); }
@@ -2556,26 +2558,28 @@
 	}
 	function fmtStamp(d) { var z = C.utcToZoned(d, tz()); return fmtDate(z.date) + ' ' + C.fromMin(z.min); }
 	function loadWaitTab() {
-		var W = S.wl, pid = W.practId, p = waitOwner(pid), y = C.parseYmd(today()).y;
-		return loadWaiters([p], y, y + 1).then(function (rows) {
+		var W = S.wl, pid = W.practId, owners = pid === ALL ? S.cfg.practitioners.concat([practice()]) : [waitOwner(pid)], y = C.parseYmd(today()).y;
+		return loadWaiters(owners, y, y + 1).then(function (rows) {
 			if (W.practId !== pid) { return; } // another practitioner was chosen meanwhile
 			W.failed = false; W.rows = rows.sort(function (a, b) { return (a.status === 'wait' || a.status === 'offered' ? 0 : 1) - (b.status === 'wait' || b.status === 'offered' ? 0 : 1) || (a.urgent === b.urgent ? 0 : a.urgent ? -1 : 1) || ((a.created ? a.created.getTime() : 0) - (b.created ? b.created.getTime() : 0)); });
 			render();
 		});
 	}
 	function addWaiter() {
-		var W = S.wl, f = W.form, p = waitOwner(W.practId), t = C.byId(S.cfg.types, f.typeId);
+		var W = S.wl, f = W.form, p = f.practId ? waitOwner(f.practId) : null, t = C.byId(S.cfg.types, f.typeId);
 		var miss = [[f.person.trim(), tr('Name')], [f.firstName.trim(), tr('First name')], [f.phone.trim(), tr('Phone')]].filter(function (x) { return !x[0]; }).map(function (x) { return x[1]; });
 		if (miss.length) { note(tr('Please fill in: {fields}.', { fields: miss.join(', ') }), 'error'); return Promise.resolve(); }
+		if (!p) { note(tr('Please choose a practitioner.'), 'error'); return Promise.resolve(); }
 		if (!t) { note(tr('Please choose an appointment type.'), 'error'); return Promise.resolve(); }
 		if (!C.isDate(f.from) || !C.isDate(f.to)) { note(tr('Please enter a start and an end date.'), 'error'); return Promise.resolve(); }
 		if (f.to < f.from) { note(tr('The end date is before the start date.'), 'error'); return Promise.resolve(); }
 		var w = { uid: 'vpw-' + rnd(8), status: 'wait', practId: p.id, typeCode: t.code, from: f.from, to: f.to, urgent: !!f.urgent, created: new Date(nowMs()), person: f.person.trim(), firstName: f.firstName.trim(),
 			phone: f.phone.trim(), email: f.email.trim(), note: f.note.trim(), viaMail: !!f.viaMail, viaSms: !!f.viaSms, declined: [], by: S.uid || '' };
 		return ensureList(p, C.parseYmd(f.to).y, true).then(function (list) { return D.createEvent(list.href, w.uid, C.buildTodo(w, new Date(nowMs()))); })
-			.then(function () { W.form = waitForm(); note(tr('Added to the waiting list.'), 'ok'); return logAdd('waitAdd', { code: t.code, name: p.name }); }).then(loadWaitTab);
+			.then(function () { W.form = waitForm(f.practId); note(tr('Added to the waiting list.'), 'ok'); return logAdd('waitAdd', { code: t.code, name: p.name }); }).then(loadWaitTab);
 	}
-	function waitForm() { var t = S.cfg && S.cfg.types[0]; return { person: '', firstName: '', phone: '', email: '', note: '', typeId: t ? t.id : '', from: today(), to: '', urgent: false, viaMail: false, viaSms: false }; }
+	/** An empty form; the practitioner is kept from the last entry or the filter, never guessed. */
+	function waitForm(practId) { var t = S.cfg && S.cfg.types[0]; return { practId: practId && practId !== ALL ? practId : '', person: '', firstName: '', phone: '', email: '', note: '', typeId: t ? t.id : '', from: today(), to: '', urgent: false, viaMail: false, viaSms: false }; }
 	/**
 	 * "Find a slot" in the waiting list: the free slots this person could get, also slots that were never booked.
 	 * Bound to a practitioner: their slots over the whole period, the others' only within 72 hours.
@@ -2650,10 +2654,11 @@
 	function tabWaitlist() {
 		var W = S.wl, ps = S.cfg.practitioners;
 		if (!ps.length) { return el('div', { class: 'vp-card' }, el('p', {}, tr('Add a practitioner first.'))); }
-		if (!waitOwner(W.practId)) { W.practId = ps[0].id; W.rows = null; }
-		if (!W.form) { W.form = waitForm(); }
+		if (W.practId !== ALL && !waitOwner(W.practId)) { W.practId = ALL; W.rows = null; }
+		if (!W.form) { W.form = waitForm(W.practId); }
+		var choices = ps.map(function (x) { return [x.id, x.name]; }), all = W.practId === ALL;
 		var f = W.form, kids = [el('p', { class: 'vp-hint' }, tr('People waiting for an earlier slot. When a patient cancels, the slot list shows who fits; the slot is offered to them only after you press "Offer". With "Find a slot" you can offer or book a free slot for one person right away.')),
-			el('div', { class: 'vp-row' }, [field(tr('Practitioner'), select(ps.map(function (x) { return [x.id, x.name]; }).concat([[ANY, tr('Any practitioner')]]), W.practId, function (v) { W.practId = v; W.rows = null; W.failed = false; render(); }, { id: 'vp-wl-pract' })),
+			el('div', { class: 'vp-row' }, [field(tr('Show'), select([[ALL, tr('All')]].concat(choices, [[ANY, tr('No preferred practitioner')]]), W.practId, function (v) { W.practId = v; W.rows = null; W.failed = false; if (v !== ALL) { W.form.practId = v; } render(); }, { id: 'vp-wl-pract' })),
 				button(tr('Show waiting list'), function () { guard(loadWaitTab()); }, 'primary'),
 				button(tr('Create lists'), function () { guard(createLists()); }),
 				el('label', { class: 'vp-check' }, [input('checkbox', W.showDone, function (v) { W.showDone = v; render(); }), tr('Also show finished entries')])])];
@@ -2661,7 +2666,7 @@
 		if (!W.rows && W.loading) { kids.push(el('p', { class: 'vp-hint' }, tr('Reading the waiting list \u2026'))); }
 		if (W.rows) {
 			var rows = W.rows.filter(function (w) { return W.showDone || w.status === 'wait' || w.status === 'offered'; });
-			kids.push(rows.length ? el('table', { class: 'vp-table vp-cards' }, [el('thead', {}, el('tr', {}, [tr('Added'), tr('Person'), tr('Type'), tr('Wished period'), tr('Offer by'), tr('State'), ''].map(function (h) { return el('th', {}, h); }))),
+			kids.push(rows.length ? el('table', { class: 'vp-table vp-cards' }, [el('thead', {}, el('tr', {}, [tr('Added'), tr('Person'), all ? tr('Practitioner') : null, tr('Type'), tr('Wished period'), tr('Offer by'), tr('State'), ''].filter(function (h) { return h !== null; }).map(function (h) { return el('th', {}, h); }))),
 				el('tbody', {}, rows.map(function (w) {
 					var t = typeByCode(w.typeCode), via = [w.viaMail ? tr('email') : null, w.viaSms ? tr('SMS') : null, tr('phone')].filter(Boolean).join(', '), acts = [];
 					if (w.status === 'wait') {
@@ -2671,10 +2676,12 @@
 					}
 					return el('tr', { class: w.urgent && w.status === 'wait' ? 'vp-urgent' : '' }, [el('td', {}, w.created ? fmtDate(C.utcToZoned(w.created, tz()).date) : ''),
 						el('td', { class: 'vp-c-wide' }, [C.fullName(w), w.urgent ? [' ', el('span', { class: 'vp-warn' }, tr('urgent'))] : null, el('div', { class: 'vp-hint' }, [w.phone, w.email].filter(Boolean).join(' · ')), w.note ? el('div', { class: 'vp-hint' }, w.note) : null]),
+						all ? el('td', {}, w.practId ? (pract(w.practId) ? pract(w.practId).name : w.practId) : tr('any')) : null,
 						el('td', {}, badge(w.typeCode, t && t.color)), el('td', {}, (w.from ? fmtDate(w.from) : '') + ' – ' + (w.to ? fmtDate(w.to) : '')), el('td', {}, via), el('td', {}, waiterState(w)), el('td', { class: 'vp-actions' }, acts)]);
 				}))]) : el('p', { class: 'vp-hint' }, tr('Nobody is waiting.')));
 		}
 		var form = el('div', { class: 'vp-card' }, [el('h3', {}, tr('Add to the waiting list')),
+			el('div', { class: 'vp-row' }, [field(tr('Practitioner') + ' *', select([['', tr('\u2013 please choose \u2013')]].concat(choices, [[ANY, tr('Any practitioner')]]), f.practId, function (v) { f.practId = v; }, { id: 'vp-wl-for' }))]),
 			el('div', { class: 'vp-row' }, [field(tr('Name') + ' *', input('text', f.person, function (v) { f.person = v; }, { id: 'vp-wl-person', autocomplete: 'off' })),
 				field(tr('First name') + ' *', input('text', f.firstName, function (v) { f.firstName = v; }, { id: 'vp-wl-first', autocomplete: 'off' })),
 				field(tr('Phone') + ' *', input('tel', f.phone, function (v) { f.phone = v; }, { id: 'vp-wl-phone', autocomplete: 'off' })),

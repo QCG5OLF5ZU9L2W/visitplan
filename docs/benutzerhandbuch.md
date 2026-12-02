@@ -106,9 +106,11 @@ den Termin; „Absage“ gibt ihn für den Nächsten frei. Wer einen Termin abge
 nicht noch einmal angeboten. Hat ein Dienst wie John den Termin freigegeben, zeigt die Liste auch,
 wer abgesagt hat („Abgesagt: …“); der Vermerk verschwindet mit der nächsten Belegung.
 
-Die Nachrückliste des gewählten Behandlers erscheint, sobald Sie den Reiter öffnen oder einen anderen
-Behandler wählen. Wählen Sie statt eines Behandlers „Jeder Behandler“ für Nachrücker, denen jeder recht ist, der
-Zeit hat. Sie kommen auf die Nachrückliste der Praxis und passen jederzeit bei jedem Behandler.
+Die Nachrückliste erscheint, sobald Sie den Reiter öffnen. Bei „Anzeigen“ wählen Sie, was Sie sehen:
+„Alle“ (jeder, der wartet, mit dem Behandler, auf den er wartet), einen Behandler oder „Ohne
+Arztwunsch“. Beim Eintragen wählen Sie den Behandler im Formular; „Jeder Behandler“ für Nachrücker,
+denen jeder recht ist, der Zeit hat. Sie kommen auf die Nachrückliste der Praxis und passen jederzeit
+bei jedem Behandler.
 Wer auf einen bestimmten Behandler wartet, passt bis 72 Stunden vor einem Termin nur bei diesem.
 
 Sie müssen nicht auf eine Absage warten. „Termin suchen“ an einem Eintrag der Nachrückliste zeigt

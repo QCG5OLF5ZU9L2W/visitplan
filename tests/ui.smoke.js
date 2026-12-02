@@ -627,5 +627,16 @@ const count = (f) => slotsIn().filter(f).length;
 	assert.ok(!all(n => n.tagName === 'tr' && n.textContent.includes('Lea Leer')).length, 'another list after choosing another practitioner');
 	byId('vp-wl-pract').value = lo.practId; fire(byId('vp-wl-pract'), 'change'); await flush();
 	assert.ok(all(n => n.tagName === 'tr' && n.textContent.includes('Lea Leer')).length);
+	// ----- 0.5.29: "All" shows every list with the practitioner; the form asks for the practitioner itself -----
+	const wlRows = () => all(n => n.tagName === 'tr' && n.parentNode && n.parentNode.tagName === 'tbody' && n.parentNode.parentNode.className === 'vp-table vp-cards');
+	byId('vp-wl-pract').value = '+all'; fire(byId('vp-wl-pract'), 'change'); await flush(); noError();
+	assert.ok(wlRows().some(r => r.textContent.includes('Lea Leer') && r.textContent.includes(JSON.parse(stored.payload).practitioners.find(p => p.id === lo.practId).name)), 'a bound entry with its practitioner');
+	assert.ok(wlRows().some(r => r.textContent.includes('Fritzi Frei') && r.children[2].textContent === 'any'), 'an entry without a wish: any practitioner');
+	assert.equal(byId('vp-wl-for').value, lo.practId, 'the form keeps the practitioner chosen before');
+	await setVal(byId('vp-wl-for'), ''); await setVal(byId('vp-wl-person'), 'Ohne'); await setVal(byId('vp-wl-first'), 'Olga'); await setVal(byId('vp-wl-phone'), '0151 5550113');
+	await setVal(byId('vp-wl-to'), C.addDays(fFrom, 30)); await click('Add'); assert.equal(noteText(), 'Please choose a practitioner.');
+	await setVal(byId('vp-wl-for'), '*'); await click('Add'); noError();
+	const olga = waits().find(w => w.person === 'Ohne'); assert.ok(olga && !olga.practId, 'added without a practitioner');
+	assert.ok(wlRows().some(r => r.textContent.includes('Olga Ohne')), 'shown in "All" right away'); assert.equal(byId('vp-wl-for').value, '*', 'the choice stays for the next entry');
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });
