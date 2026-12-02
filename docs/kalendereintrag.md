@@ -130,6 +130,17 @@ Ab 0.5.26 gibt es zusätzlich je Jahr eine Liste der ganzen Praxis (`waitlists` 
 Planungsdaten): Nachrücker, denen jeder Behandler recht ist. Ihre Einträge haben kein
 `X-VISITPLAN-PRACTITIONER`.
 
+**Ab 0.5.30 gibt es eine Nachrückliste für die ganze Praxis** (`waitlist` in den Planungsdaten),
+angelegt mit dem ersten Ausrollen oder mit „Liste anlegen“. Auf wen jemand wartet, steht nur in
+`X-VISITPLAN-PRACTITIONER` im Eintrag; fehlt das Feld, ist jeder Behandler recht. Wer den Behandler
+ändert, ändert genau dieses Feld; Dienste dürfen sich nicht darauf verlassen, dass es bleibt. Die
+Listen je Behandler und Jahr von oben werden in der Übergangszeit weiter gelesen, damit Einträge
+erscheinen, die ein Dienst noch dorthin schreibt. „Listen zusammenführen“ im Reiter „Nachrückliste“
+übernimmt deren offene Einträge mit derselben `UID` und allen Zeilen in die eine Liste und schließt
+den alten Eintrag (`CANCELLED`) mit `X-VISITPLAN-MOVED` = dieser `UID`. VisitPlan legt keine Listen je
+Behandler oder Jahr mehr an und löscht keine Liste; die alten können in der App „Aufgaben“ gelöscht
+werden, sobald kein Dienst mehr hineinschreibt.
+
 | Eigenschaft | Inhalt | Beispiel |
 | --- | --- | --- |
 | `UID` | Eindeutige Kennung | `vpw-3f9a…` |
@@ -142,11 +153,12 @@ Planungsdaten): Nachrücker, denen jeder Behandler recht ist. Ihre Einträge hab
 | `DESCRIPTION` | Vorlage, siehe unten | |
 | `X-VISITPLAN-KIND` | immer `waiter` | `waiter` |
 | `X-VISITPLAN-TYPE` | Kürzel der Terminart | `KG` |
-| `X-VISITPLAN-PRACTITIONER` | Behandler, auf den gewartet wird; fehlt in der Liste der Praxis (jeder Behandler) | `a1b2c3d4` |
+| `X-VISITPLAN-PRACTITIONER` | Behandler, auf den gewartet wird; fehlt, wenn jeder Behandler recht ist | `a1b2c3d4` |
 | `X-VISITPLAN-OFFER` | UID des festgehaltenen Termins, nur bei `IN-PROCESS` | `vp-3f9a…` |
 | `X-VISITPLAN-OFFER-UNTIL` | Ende der Antwortfrist, UTC | `20270112T090000Z` |
 | `X-VISITPLAN-DECLINED` | UIDs abgelehnter oder verstrichener Termine, durch Leerzeichen getrennt | `vp-1 vp-2` |
 | `X-VISITPLAN-BOOKED` | UID des gebuchten Termins, nur bei `COMPLETED` | `vp-3f9a…` |
+| `X-VISITPLAN-MOVED` | ab 0.5.30, an einem geschlossenen Eintrag einer alten Liste: die `UID`, unter der er auf der einen Nachrückliste weitergeht | `vpw-3f9a…` |
 | `X-VISITPLAN-BY` | wer eingetragen hat: Nextcloud-Nutzer, `john` oder `johm` | `anna` |
 
 Vorlage in der Beschreibung; sie hat Vorrang vor den versteckten Feldern:
@@ -169,7 +181,7 @@ bei Terminen.
 `X-VISITPLAN-FREED`), und nur solange er in der Zukunft liegt. Ein Eintrag passt, wenn er
 `NEEDS-ACTION` ist, die Terminart stimmt, der Termin zwischen frühestem und spätestem Datum liegt
 und nicht unter `DECLINED` steht. Mehr als 72 Stunden vor dem Termin muss auch der Behandler
-stimmen; innerhalb von 72 Stunden passt jeder Behandler. Einträge ohne Behandler (Liste der Praxis)
+stimmen; innerhalb von 72 Stunden passt jeder Behandler. Einträge ohne Behandler
 passen jederzeit bei jedem Behandler. Dringende zuerst, dann die ältesten.
 
 **Antwortfrist:** mehr als 3 Tage vor dem Termin 24 Stunden, 1 bis 3 Tage 4 Stunden, unter 24

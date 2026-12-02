@@ -16,6 +16,7 @@ $data = [
 		['id' => 'p2', 'name' => 'Max Beispiel', 'calMode' => 'fixed', 'fixedCal' => 'max/sprechzeiten', 'calendars' => ['2026' => 'anna/alt']],
 	],
 	'waitlists' => ['2027' => 'anna/visitplan-wait-praxis-2027', 'z' => 'bad'],
+	'waitlist' => 'anna/visitplan-waitlist-ab12',
 	'patterns' => [['id' => 'pat1', 'practitionerId' => 'p1', 'blocks' => [['weekday' => 1]]]],
 	'reductions' => [['id' => 'r1']],
 	'vacations' => [
@@ -28,7 +29,8 @@ $out = PlanningView::build($data, 7);
 $json = json_encode($out, JSON_UNESCAPED_UNICODE);
 check($out['version'] === 1 && $out['rev'] === 7, 'version and revision');
 check($out['settings']['offPrefix'] === 'ENTFÄLLT' && $out['settings']['donePrefix'] === 'ABGESAGT', 'prefixes of slots that do not take place');
-check(array_keys($out) === ['version', 'rev', 'settings', 'types', 'practitioners', 'vacations', 'waitlists'], 'no patterns, no staffing rules');
+check(array_keys($out) === ['version', 'rev', 'settings', 'types', 'practitioners', 'vacations', 'waitlists', 'waitlist'], 'no patterns, no staffing rules');
+check($out['waitlist'] === 'anna/visitplan-waitlist-ab12', 'the one waiting list');
 check(strpos($json, 'Krankheit') === false && strpos($json, 'Fortbildung') === false, 'no absence labels');
 check(strpos($json, 'pat1') === false && strpos($json, '#DDA0DD') === false && strpos($json, 'internal') === false, 'nothing beyond the listed fields');
 check($out['vacations'] === [
@@ -42,5 +44,5 @@ check(strpos($json, '"calendars":{}') !== false, 'empty calendar map is an objec
 check($out['settings']['closedDays'] === [['date' => '2027-05-07', 'label' => 'Brückentag']] && $out['settings']['holidayOverrides'] === ['corpuschristi' => false], 'settings');
 check($out['waitlists'] === ['2027' => 'anna/visitplan-wait-praxis-2027'], 'waiting lists of the practice, for people who take any practitioner');
 $empty = json_encode(PlanningView::build([], 0));
-check(strpos($empty, '"holidayOverrides":{}') !== false && strpos($empty, '"types":[]') !== false && strpos($empty, '"waitlists":{}') !== false, 'empty document');
+check(strpos($empty, '"holidayOverrides":{}') !== false && strpos($empty, '"types":[]') !== false && strpos($empty, '"waitlists":{}') !== false && strpos($empty, '"waitlist":""') !== false, 'empty document');
 echo "$n checks passed\n";

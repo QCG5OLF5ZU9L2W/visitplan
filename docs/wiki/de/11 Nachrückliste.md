@@ -3,15 +3,17 @@
 Auf der Nachrückliste stehen Patienten, die auf einen früheren Termin warten.
 Sagt jemand ab, bekommt ein Nachrücker den frei gewordenen Termin.
 
-## Einmal vorher: Listen anlegen und freigeben
+## Einmal vorher: Liste anlegen und freigeben
 
-Jeder Behandler hat je Jahr eine eigene Nachrückliste. Beim Ausrollen legt VisitPlan sie von selbst an.
+Die Praxis hat eine einzige Nachrückliste. Beim Ausrollen legt VisitPlan sie von selbst an.
 
 1. Oben auf **Nachrückliste** klicken.
-2. Auf **Listen anlegen** klicken. Fehlende Listen werden angelegt. Steht dort
-   „Alle Nachrücklisten sind schon da.“, ist nichts zu tun.
-3. In Nextcloud die neuen Listen („Nachrückliste … 2027“, auch „Nachrückliste Praxis 2027“) John
-   freigeben, mit Bearbeiten, genauso wie die Kalender.
+2. Auf **Liste anlegen** klicken. Steht dort „Die Nachrückliste ist schon da.“, ist nichts zu tun.
+3. In Nextcloud die Liste „Nachrückliste“ John freigeben, mit Bearbeiten, genauso wie die Kalender.
+
+Steht im Reiter „… Nachrücker stehen noch auf Listen früherer Versionen“, einmal auf
+**Listen zusammenführen** klicken. Die alten Listen („Nachrückliste … 2026“) können danach in der
+App „Aufgaben“ gelöscht werden, sobald John nicht mehr hineinschreibt.
 
 ## Jemanden eintragen
 
@@ -52,6 +54,11 @@ Es muss niemand absagen. Gibt es schon einen freien Termin, geht es auch so:
      schickt das Angebot. **Zusage** oder **Absage** klicken Sie danach in der Terminliste.
    - **Belegen**, wenn die Patientin schon zugesagt hat, zum Beispiel am Telefon. Der Termin ist
      dann sofort belegt, und sie steht nicht mehr auf der Nachrückliste.
+
+## Behandler ändern
+
+In der Spalte **Behandler** eine andere Ärztin wählen oder **Jeder Behandler**. Das gilt sofort.
+Oben erscheint kurz „… steht jetzt auf der Liste …“ mit **Rückgängig**. Das geht 30 Sekunden lang.
 
 ## Gut zu wissen
 

@@ -29,6 +29,9 @@ Ist die Oberfläche englisch, heißen die Knöpfe so:
 | Termin suchen | Find a slot |
 | Alle | All |
 | Ohne Arztwunsch | No preferred practitioner |
+| Liste anlegen | Create the list |
+| Listen zusammenführen | Merge lists |
+| Rückgängig | Undo |
 | Zusage | Accepted |
 | Absage | Declined |
 | Eintragen | Add |

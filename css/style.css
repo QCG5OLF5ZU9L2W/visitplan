@@ -29,6 +29,7 @@
 .vp-actions .vp-btn { margin-left: 6px; min-height: 36px; padding: 0 12px; }
 /* rows with several buttons wrap them inside the card instead of running out of it */
 .vp-cards td.vp-actions { white-space: normal; }
+.vp-btn { white-space: nowrap; }
 .vp-cards td.vp-actions .vp-btn { margin: 2px 0 2px 6px; }
 .vp-dayrow td { font-weight: 700; background: var(--color-background-dark, #f4f6f8); }
 .vp-state-cancel td { background: #fdf1e0; color: #1b1f24; }
@@ -180,3 +181,7 @@
 	.vp-cards tr.vp-dayrow td { display: block; padding: 8px 4px; }
 	.vp-cards td:empty { display: none; }
 }
+/* a quiet message, e.g. after changing the practitioner: no box, small grey text, "Undo" as a plain link */
+.vp-app .vp-note.vp-note-light { background: transparent; border-color: transparent; color: var(--color-text-maxcontrast, #6b6f75); font-size: 0.9em; padding: 2px 14px; }
+.vp-app .vp-note.vp-note-light:not(.vp-hidden) { box-shadow: none; background: var(--color-main-background, #fff); }
+.vp-app .vp-note .vp-btn.vp-note-act { margin-left: 6px; min-height: 0; padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; font-weight: normal; cursor: pointer; }

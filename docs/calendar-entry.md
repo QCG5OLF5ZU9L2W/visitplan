@@ -128,6 +128,17 @@ From 0.5.26 there is also one list per year for the whole practice (`waitlists` 
 planning data): people who take any practitioner. Their entries carry no
 `X-VISITPLAN-PRACTITIONER`.
 
+**From 0.5.30 there is one waiting list for the whole practice** (`waitlist` in the planning
+data), created with the first rollout or with "Create the list". Whom a person waits for is only
+`X-VISITPLAN-PRACTITIONER` in the entry; without it they take any practitioner. Changing the
+practitioner changes this field and nothing else; services must not assume it stays as it was.
+The lists per practitioner and year above are still read during the change-over, so entries a
+service still writes there appear. "Merge lists" in the "Waiting list" tab copies their open
+entries into the one list with the same `UID` and every line, and closes the old entry
+(`CANCELLED`) with `X-VISITPLAN-MOVED` = that `UID`. VisitPlan creates no new lists per
+practitioner or year and deletes no list; the old ones can be deleted in the Tasks app once no
+service writes to them.
+
 | Property | Content | Example |
 | --- | --- | --- |
 | `UID` | Unique identifier | `vpw-3f9a…` |
@@ -140,11 +151,12 @@ planning data): people who take any practitioner. Their entries carry no
 | `DESCRIPTION` | template, see below | |
 | `X-VISITPLAN-KIND` | always `waiter` | `waiter` |
 | `X-VISITPLAN-TYPE` | short code of the appointment type | `KG` |
-| `X-VISITPLAN-PRACTITIONER` | practitioner the person waits for; missing in the list of the practice (any practitioner) | `a1b2c3d4` |
+| `X-VISITPLAN-PRACTITIONER` | practitioner the person waits for; missing when any practitioner will do | `a1b2c3d4` |
 | `X-VISITPLAN-OFFER` | UID of the slot held for the person, only with `IN-PROCESS` | `vp-3f9a…` |
 | `X-VISITPLAN-OFFER-UNTIL` | end of the time to answer, UTC | `20270112T090000Z` |
 | `X-VISITPLAN-DECLINED` | UIDs of slots the person declined or let pass, separated by blanks | `vp-1 vp-2` |
 | `X-VISITPLAN-BOOKED` | UID of the slot booked, only with `COMPLETED` | `vp-3f9a…` |
+| `X-VISITPLAN-MOVED` | from 0.5.30, on a closed entry of an old list: the `UID` under which it continues on the one waiting list | `vpw-3f9a…` |
 | `X-VISITPLAN-BY` | who added the entry: Nextcloud user, `john` or `johm` | `anna` |
 
 Template in the description; it takes precedence over the hidden fields:
@@ -166,7 +178,7 @@ by the practice is always allowed. Foreign properties are kept, as with slots.
 only while it lies in the future. An entry fits when it is `NEEDS-ACTION`, has the type of the
 slot, the slot lies between earliest and latest date, and the slot is not in `DECLINED`. More than
 72 hours before the slot, the practitioner must match as well; within 72 hours any practitioner
-will do. Entries without a practitioner (list of the practice) fit every practitioner at any time.
+will do. Entries without a practitioner fit every practitioner at any time.
 Urgent entries first, then the oldest.
 
 **Time to answer:** more than 3 days before the slot 24 hours, 1 to 3 days 4 hours, under 24

@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 02.12.2026, Version 0.5.29, Zweig `main`.
+Stand: 02.12.2026, Version 0.5.30, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -38,6 +38,12 @@ Die vorige Sitzung endete, weil der Chat zu lang wurde. Stand zum Schluss:
   richtig, die Listen gab es bis 0.5.25 erst beim ersten Nachrücker.
 - **Wartet auf Weisung, nicht bauen:** Anmerkung beim Festhalten und Buchen (Offener Punkt 22).
   Antwort steht im Abstimmungspapier.
+- **Gebaut in 0.5.30 (Auftraggeber, 02.12.2026: „können wir nicht nur eine führen und das
+  Behandler-Kennzeichen als X-Header mitführen?“, „bau um“):** Eine Nachrückliste für die ganze
+  Praxis, siehe Abschnitt „Nachrückliste“, Absatz „Eine Liste“. Dazu „Behandler ändern“ als
+  Auswahlfeld in der Spalte „Behandler“, ohne Rückfrage, mit leisem „Rückgängig“ für 30 Sekunden
+  (Auftraggeber: „viel zu viele Klicks“, „lieber eine Undo-Funktion“, „nur 30 Sekunden und nur ganz
+  leicht sichtbar“). Knopftexte brechen nicht mehr im Knopf um. **johm muss mitziehen** (Papier).
 - **Gebaut in 0.5.29 (Auftraggeber, 01./02.12.2026: „Jeder Behandler“ zeigte Herrn F. nicht, „unlogisch“):**
   Oben heißt die Auswahl „Anzeigen“: „Alle“ (Standard, alle Listen, Spalte „Behandler“, ohne
   Arztwunsch „jeder“), die Behandler, „Ohne Arztwunsch“ (Praxis-Liste). Das Formular hat ein eigenes
@@ -60,7 +66,7 @@ Die vorige Sitzung endete, weil der Chat zu lang wurde. Stand zum Schluss:
   und beschreiben und Einträge „Nachrücker …“ betiteln. Das ist nicht in diesem Repository.
 - **Test von 0.5.26 (Screenshots 01.12.2026):** Die Liste eines Behandlers ist angelegt und zeigt
   einen Nachrücker; die App „Aufgaben“ zeigt die Liste. Offen: Praxis-Liste, Titel, wer eingetragen hat.
-- **Erste Frage an den Auftraggeber in der neuen Sitzung:** Was hat der Test von 0.5.27 bis 0.5.29 ergeben
+- **Erste Frage an den Auftraggeber in der neuen Sitzung:** Was hat der Test von 0.5.30 ergeben (Listen zusammenführen, Behandler ändern, Rückgängig)? Und von 0.5.27 bis 0.5.29
   („Termin suchen“, „Anbieten“, „Belegen“ in der Nachrückliste)? Und hat johm die drei Regeln aus dem
   Abstimmungspapier bestätigt?
 - Alte Zweige (`docs/*`, `feature/*`, `feat/*`, `fix/*`) sind alle in `main` aufgegangen und
@@ -296,6 +302,26 @@ Der Umweg über einen Test-Nachrücker wurde vom Auftraggeber verworfen. Jetzt:
   Behandler für dieses und das nächste Jahr sowie jedes spätere Jahr mit Kalender.
 - Die **Freigabe** an John bleibt ein Schritt in Nextcloud, wie bei den Kalendern (Regel 3).
 - Rückgängig machen eines Ausrollens löscht keine Liste; eine leere Liste schadet nicht.
+
+**Eine Liste, entschieden und gebaut am 02.12.2026 (0.5.30).** Ersetzt die Ablage je Behandler und
+Jahr und die Praxis-Listen (beides unten, bleibt als Geschichte stehen).
+- **Ablage:** eine Aufgabenliste „Nachrückliste“ für die ganze Praxis, in den Planungsdaten als
+  `waitlist` (ein Schlüssel). Angelegt mit dem ersten Ausrollen, einem neuen Jahreskalender oder
+  „Liste anlegen“. Auf wen jemand wartet, steht nur in `X-VISITPLAN-PRACTITIONER`; fehlt es, ist
+  jeder Arzt recht. Regeln für „wer passt“ unverändert.
+- **Behandler ändern:** ändert nur dieses Feld im selben Eintrag; kein neuer Eintrag. Nur bei
+  `wait`. Rückgängig prüft, dass der Eintrag inzwischen nicht geändert wurde. Protokoll
+  `waitMove` ohne Namen.
+- **Übergang:** Die alten Listen (`waitlists` je Behandler und oben) werden weiter gelesen und
+  nicht mehr angelegt. Gibt es dort offene Einträge, zeigt „Alle“ einen Hinweis und „Listen
+  zusammenführen“: offene Einträge mit gleicher `UID` und allen Zeilen in die eine Liste, der alte
+  Eintrag wird `CANCELLED` mit `X-VISITPLAN-MOVED` = `UID`. Doppelte `UID` beim Lesen: der Eintrag
+  der einen Liste gilt. VisitPlan löscht keine Liste; der Auftraggeber löscht die alten in
+  „Aufgaben“, wenn johm umgestellt hat. Das Mitlesen der alten Listen fällt weg, sobald johm
+  bestätigt (dann eigener Schritt).
+- **Planungsdaten:** Feld `waitlist` hinzugefügt, `waitlists` bleiben: `VERSION` bleibt 1.
+- **Nicht geprüft:** in der echten Nextcloud, auch nicht, ob Nextcloud dieselbe `UID` in zwei
+  Aufgabenlisten zulässt (laut Nextcloud-Code eindeutig je Kalender, nicht je Nutzer).
 
 **Gebunden und ungebunden, entschieden und gebaut am 01.12.2026 (0.5.26).** Ein Nachrücker wartet
 entweder auf einen bestimmten Arzt (gebunden) oder auf irgendeinen Arzt (ungebunden).
@@ -542,6 +568,11 @@ Nach Dringlichkeit, das Wichtigste zuerst.
     in derselben Liste einen Nachrücker „bis 30.01.2027“; ob es derselbe Eintrag ist, ist offen. VisitPlan legt einen Eintrag in der Liste des
     Jahres seines spätesten Datums an, schreibt so etwas also nicht. Laut Auftraggeber schreibt
     einer der Bots falsch. Klären mit dem Inhalt des Eintrags (Titel, Notizen) oder dem johm-Code.
+25. **Eine Nachrückliste** (entschieden 02.12.2026, **gebaut in 0.5.30**): johm muss neue Nachrücker in
+    die Liste aus `waitlist` schreiben, den Arztwunsch nur über `X-VISITPLAN-PRACTITIONER`, und darf
+    sich den Arzt eines Eintrags nicht merken. Danach: alte Listen nicht mehr mitlesen, Felder
+    `waitlists` aus den Planungsdaten nehmen (dann `VERSION` 2). In der echten Nextcloud prüfen:
+    „Listen zusammenführen“ (gleiche `UID` in zwei Listen), Behandler ändern, „Rückgängig“.
 
 ## Bekannte Schwächen
 

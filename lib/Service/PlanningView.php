@@ -118,6 +118,8 @@ class PlanningView {
 			'practitioners' => $practitioners,
 			'vacations' => $vacations,
 			'waitlists' => $practiceLists === [] ? new \stdClass() : $practiceLists,
+			// from 0.5.30 the one waiting list of the practice; the year-keyed lists above are only read during the change-over
+			'waitlist' => self::str($data['waitlist'] ?? ''),
 		];
 	}
 

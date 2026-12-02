@@ -109,7 +109,7 @@ wer abgesagt hat („Abgesagt: …“); der Vermerk verschwindet mit der nächst
 Die Nachrückliste erscheint, sobald Sie den Reiter öffnen. Bei „Anzeigen“ wählen Sie, was Sie sehen:
 „Alle“ (jeder, der wartet, mit dem Behandler, auf den er wartet), einen Behandler oder „Ohne
 Arztwunsch“. Beim Eintragen wählen Sie den Behandler im Formular; „Jeder Behandler“ für Nachrücker,
-denen jeder recht ist, der Zeit hat. Sie kommen auf die Nachrückliste der Praxis und passen jederzeit
+denen jeder recht ist, der Zeit hat. Sie passen jederzeit
 bei jedem Behandler.
 Wer auf einen bestimmten Behandler wartet, passt bis 72 Stunden vor einem Termin nur bei diesem.
 
@@ -122,11 +122,15 @@ hat: Der Termin wird sofort belegt, und der Eintrag verschwindet aus der Liste.
 In der Kalender- und der Aufgaben-App heißen Einträge der Nachrückliste „Nachrücker“, zum Beispiel
 „Nachrücker KG: Erika Muster“, damit niemand sie für Termine hält.
 
-Jeder Behandler hat je Jahr eine Nachrückliste, eine Aufgabenliste in Nextcloud, ebenso die Praxis. VisitPlan legt sie
-zusammen mit dem Kalender des Jahres und bei jedem Ausrollen an, damit ein Dienst wie John sie
-findet, bevor jemand darauf steht. „Listen anlegen“ im Reiter „Nachrückliste“ legt die noch
-fehlenden Listen an, für dieses und das nächste Jahr und jedes spätere Jahr mit Kalender. Geben Sie
-neue Listen in Nextcloud allen frei, die sie brauchen, wie die Kalender.
+Die Praxis hat eine Nachrückliste, eine Aufgabenliste in Nextcloud. VisitPlan legt sie mit dem
+ersten Ausrollen an, damit ein Dienst wie John sie findet, bevor jemand darauf steht; „Liste anlegen“
+im Reiter „Nachrückliste“ legt sie sofort an. Geben Sie sie in Nextcloud allen frei, die sie
+brauchen, wie die Kalender. Auf wen jemand wartet, steht im Eintrag: In der Spalte „Behandler“ der
+Liste wählen Sie einen anderen Behandler oder „Jeder Behandler“; „Rückgängig“ bleibt 30 Sekunden.
+
+Bis 0.5.29 hatten jeder Behandler und die Praxis je Jahr eine Liste. Diese werden weiter gelesen.
+Stehen dort noch Nachrücker, sagt der Reiter es; „Listen zusammenführen“ bringt sie auf die eine
+Liste. Die alten Listen löschen Sie in der App „Aufgaben“, sobald kein Dienst mehr hineinschreibt.
 
 ## Urlaub
 

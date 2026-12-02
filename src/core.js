@@ -564,7 +564,7 @@
 		var prio = +g('PRIORITY');
 		var w = { uid: g('UID'), status: status, practId: g('X-VISITPLAN-PRACTITIONER'), typeCode: g('X-VISITPLAN-TYPE'), from: dateFromCompact(g('DTSTART')), to: dateFromCompact(g('DUE')),
 			urgent: prio >= 1 && prio <= 4, created: stampToDate(g('CREATED')), offer: g('X-VISITPLAN-OFFER'), offerUntil: stampToDate(g('X-VISITPLAN-OFFER-UNTIL')),
-			declined: g('X-VISITPLAN-DECLINED').split(/[\s,]+/).filter(Boolean), booked: g('X-VISITPLAN-BOOKED'), by: g('X-VISITPLAN-BY'), extra: (v._extra || []).slice() };
+			declined: g('X-VISITPLAN-DECLINED').split(/[\s,]+/).filter(Boolean), booked: g('X-VISITPLAN-BOOKED'), moved: g('X-VISITPLAN-MOVED'), by: g('X-VISITPLAN-BY'), extra: (v._extra || []).slice() };
 		var pd = parseDescription(g('DESCRIPTION')), f = pd.fields, rest = [];
 		['person', 'firstName', 'email', 'phone', 'note'].forEach(function (k) { w[k] = f[k] || ''; });
 		w.viaMail = false; w.viaSms = false;
@@ -597,6 +597,7 @@
 		if (w.status === 'offered' && w.offer) { L.push('X-VISITPLAN-OFFER:' + esc(w.offer)); if (w.offerUntil) { L.push('X-VISITPLAN-OFFER-UNTIL:' + utcStamp(w.offerUntil)); } }
 		if ((w.declined || []).length) { L.push('X-VISITPLAN-DECLINED:' + w.declined.join(' ')); }
 		if (w.status === 'booked' && w.booked) { L.push('X-VISITPLAN-BOOKED:' + esc(w.booked)); }
+		if (w.status === 'gone' && w.moved) { L.push('X-VISITPLAN-MOVED:' + esc(w.moved)); }
 		if (w.status === 'booked' || w.status === 'gone') { L.push('PERCENT-COMPLETE:100', 'COMPLETED:' + utcStamp(now)); }
 		if (w.by) { L.push('X-VISITPLAN-BY:' + esc(w.by)); }
 		(w.extra || []).filter(function (line) { return !/^(PERCENT-COMPLETE|COMPLETED)[;:]/i.test(line); }).forEach(function (line) { L.push(line); });

@@ -106,7 +106,8 @@ const count = (f) => slotsIn().filter(f).length;
 	await click('Roll out now'); noError(); D.createEvent = origCreate; assert.ok(sawBar, 'progress bar with count shown while writing'); assert.ok(/vp-hidden/.test(document.getElementById('vp-progress').className), 'progress hidden afterwards');
 	assert.equal(count(e => e.kind === 'slot'), 834); assert.equal(count(e => e.kind === 'holiday'), 3); assert.equal(count(e => e.kind === 'closed'), 2);
 	assert.equal(cals.filter(c => (c.comp || 'VEVENT') === 'VEVENT').length, 2, 'one year calendar created'); assert.ok(cals[1].displayname.includes('Dr. Müller 2027'));
-	assert.equal(cals.filter(c => c.comp === 'VTODO').length, 2, 'the waiting lists of the year are created with the rollout'); assert.ok(cals[2].displayname.includes('Dr. Müller 2027')); assert.equal(cals[3].displayname, 'Waiting list Practice 2027', 'and the list for any practitioner');
+	assert.equal(cals.filter(c => c.comp === 'VTODO').length, 1, 'the one waiting list is created with the first rollout'); assert.equal(cals[2].displayname, 'Waiting list');
+	assert.equal(JSON.parse(stored.payload).waitlist, cals[2].key, 'and noted in the planning data');
 	// rolling out again creates nothing new
 	await click('Preview'); assert.ok(rootEl.textContent.includes('0slots will be created')); assert.ok(btn('Roll out now').disabled);
 	// book two slots on Thu 2027-05-13, mark one via a later vacation
@@ -310,7 +311,7 @@ const count = (f) => slotsIn().filter(f).length;
 	assert.equal(all(n => n.attrs['data-date'] === '2027-06-24').length, 2, 'two columns in the real week'); assert.ok(rootEl.textContent.includes('77 slots in this week'));
 	const calsBefore = cals.length, thu2 = all(n => n.attrs['data-date'] === '2027-06-24' && n.attrs['data-pract'] === p2id)[0];
 	fire2(thu2, 'pointerdown', { target: thu2, clientY: yr(540), button: 0 }); fire2(thu2, 'pointerup', { target: thu2, clientY: yr(600) }); await flush(); noError(); await click('Roll out changes'); noError();
-	assert.equal(count(e => e.kind === 'slot' && e.practId === p2id), 3, 'three slots for the second practitioner'); const evCals = cals.filter(c => (c.comp || 'VEVENT') === 'VEVENT'); assert.equal(cals.length, calsBefore + 2, 'year calendar and waiting list'); assert.ok(evCals[evCals.length - 1].displayname.includes('Dr. Zwei 2027')); assert.ok(cals.some(c => c.comp === 'VTODO' && c.displayname.includes('Dr. Zwei 2027')));
+	assert.equal(count(e => e.kind === 'slot' && e.practId === p2id), 3, 'three slots for the second practitioner'); const evCals = cals.filter(c => (c.comp || 'VEVENT') === 'VEVENT'); assert.equal(cals.length, calsBefore + 1, 'a year calendar, no further waiting list'); assert.ok(evCals[evCals.length - 1].displayname.includes('Dr. Zwei 2027'));
 	assert.ok(rootEl.textContent.includes('80 slots in this week')); assert.equal(all(n => n.attrs['data-pract'] === p2id && n.attrs['data-date'] === '2027-06-24')[0].children.filter(c => /vp-slot/.test(c.className || '')).length, 3);
 	await click('Pattern'); await setVal(all(n => n.attrs['data-also'] === p2id)[0], false);
 	// types tab renders with palette
@@ -506,7 +507,8 @@ const count = (f) => slotsIn().filter(f).length;
 	};
 	await addW('Warte', 'Wanda'); assert.equal(noteText(), 'Please fill in: Phone.', 'phone required on the waiting list too');
 	await setVal(byId('vp-wl-phone'), '0151 5550105'); await click('Add'); noError();
-	assert.equal(cals.filter(c => c.comp === 'VTODO').length, listsBefore, 'the task list of the year was there already'); assert.ok(JSON.parse(stored.payload).practitioners.find(p => p.id === lo.practId).waitlists[C.parseYmd(C.addDays(lo.date, 7)).y]);
+	assert.equal(cals.filter(c => c.comp === 'VTODO').length, listsBefore, 'the waiting list was there already'); const wlKey = JSON.parse(stored.payload).waitlist, wlHref = cals.find(c => c.key === wlKey).href;
+	assert.ok(Object.keys(events).some(h => h.startsWith(wlHref) && /Wanda/.test(events[h].ics)), 'the entry is on the one waiting list'); assert.ok(/X-VISITPLAN-PRACTITIONER:/.test(events[Object.keys(events).find(h => /Wanda/.test(events[h].ics))].ics), 'with the practitioner in the entry');
 	assert.equal(waits().length, 1); assert.equal(waits()[0].status, 'wait'); assert.equal(waits()[0].viaMail, true); assert.ok(rootEl.textContent.includes('Wanda Warte'));
 	assert.equal(logEntries[0].action, 'waitAdd'); assert.ok(!JSON.stringify(logEntries[0]).includes('Warte'), 'no names in the log');
 	// the slot booked through the link earlier is given back: then the waiting list fits
@@ -561,21 +563,18 @@ const count = (f) => slotsIn().filter(f).length;
 	await setVal(byId('vp-person'), 'Ressource'); await setVal(byId('vp-first'), 'Rita'); await setVal(byId('vp-phone'), '0151 5550108'); await click('Save');
 	assert.ok(/"Sono" is already in use at that time/.test(asked), 'asked before a double use'); assert.equal(objOf(pastH).state, 'free', 'not booked when the answer is no');
 	globalThis.confirm = () => true; await click('Save'); noError(); assert.equal(objOf(pastH).state, 'booked'); globalThis.confirm = realConfirm;
-	// ----- 0.5.25: waiting lists are created without a first person -----
+	// ----- 0.5.25/0.5.30: "Create the list" creates nothing twice -----
 	const nowL = Date.now; Date.now = () => Date.parse('2027-03-01T10:00:00Z');
-	const nP = JSON.parse(stored.payload).practitioners.length, todo2028 = () => cals.filter(c => c.comp === 'VTODO' && /2028/.test(c.displayname)).length;
-	assert.ok(todo2028() < nP + 1, 'some lists for 2028 are missing'); await click('Waiting list'); await click('Create lists'); noError();
-	assert.equal(todo2028(), nP + 1, 'one list for 2028 per practitioner and one for the practice'); assert.ok(/waiting lists were created/.test(noteText()), noteText());
-	assert.ok(JSON.parse(stored.payload).practitioners.every(p => p.waitlists['2027'] && p.waitlists['2028']), 'the lists are noted in the planning data'); assert.ok(JSON.parse(stored.payload).waitlists['2028'], 'and the list of the practice');
-	await click('Create lists'); noError(); assert.equal(todo2028(), nP + 1, 'nothing twice'); assert.equal(noteText(), 'All waiting lists are already there.');
-	// ----- 0.5.26: people who take any practitioner go on the list of the practice -----
+	const nTodo = cals.filter(c => c.comp === 'VTODO').length; await click('Waiting list'); await click('Create the list'); noError();
+	assert.equal(cals.filter(c => c.comp === 'VTODO').length, nTodo, 'nothing twice'); assert.equal(noteText(), 'The waiting list is already there.');
+	// ----- 0.5.26/0.5.30: people who take any practitioner carry no practitioner in the entry -----
 	await click('Show waiting list'); byId('vp-wl-pract').value = '*'; fire(byId('vp-wl-pract'), 'change'); await flush();
 	await click('Show waiting list'); noError(); assert.ok(rootEl.textContent.includes('Nobody is waiting.'));
-	const pList = cals.find(c => c.comp === 'VTODO' && c.displayname === 'Waiting list Practice 2027'), inPList = () => Object.keys(events).filter(h => h.startsWith(pList.href));
+	const pList = cals.find(c => c.key === JSON.parse(stored.payload).waitlist), inPList = () => Object.keys(events).filter(h => h.startsWith(pList.href));
 	const nPList = inPList().length;
 	await setVal(byId('vp-wl-person'), 'Frei'); await setVal(byId('vp-wl-first'), 'Fritzi'); await setVal(byId('vp-wl-phone'), '0151 5550109');
 	byId('vp-wl-type').value = tid(lo.typeCode); fire(byId('vp-wl-type'), 'change'); await setVal(byId('vp-wl-from'), '2027-02-01'); await setVal(byId('vp-wl-to'), '2027-02-26'); await click('Add'); noError();
-	assert.equal(inPList().length, nPList + 1, 'entry in the list of the practice'); const anyIcs = events[inPList().find(h => /Fritzi/.test(events[h].ics))].ics;
+	assert.equal(inPList().length, nPList + 1, 'entry on the waiting list'); const anyIcs = events[inPList().find(h => /Fritzi/.test(events[h].ics))].ics;
 	assert.ok(!/X-VISITPLAN-PRACTITIONER/.test(anyIcs), 'no practitioner on the entry'); assert.ok(rootEl.textContent.includes('Fritzi Frei'));
 	assert.ok(/SUMMARY:Nachrücker /.test(anyIcs), 'the title says it is a waiting-list entry');
 	const oldH = pList.href + 'old.ics'; events[oldH] = { etag: '"old"', ics: anyIcs.replace(/UID:[^\r]*/, 'UID:vpw-old').replace(/SUMMARY:Nachrücker /, 'SUMMARY:') };
@@ -607,7 +606,7 @@ const count = (f) => slotsIn().filter(f).length;
 	assert.ok(rootEl.textContent.includes('Offered from the waiting list until'));
 	// a second person says yes at the desk: book at once
 	await click('Waiting list'); await click('Show waiting list'); await addF('Fest', 'Felix', '0151 5550111');
-	const felixRow = all(n => n.tagName === 'tr' && n.textContent.includes('Felix Fest'))[0]; fire(felixRow.children[6].children.find(b => b.textContent.trim() === 'Find a slot'), 'click'); await flush(); noError();
+	const felixRow = all(n => n.tagName === 'tr' && n.textContent.includes('Felix Fest'))[0]; fire(felixRow.children[felixRow.children.length - 1].children.find(b => b.textContent.trim() === 'Find a slot'), 'click'); await flush(); noError();
 	assert.ok(rootEl.textContent.includes('Free slots for Felix Fest'));
 	if (susiCount < 30) { assert.equal(foundRows().length, susiCount - 1, 'the held slot is no longer free'); }
 	const firstFree = freeNow()[0]; await click('Book'); noError();
@@ -618,7 +617,7 @@ const count = (f) => slotsIn().filter(f).length;
 	// nothing fits: a period without slots of the type
 	await setVal(byId('vp-wl-person'), 'Leer'); await setVal(byId('vp-wl-first'), 'Lea'); await setVal(byId('vp-wl-phone'), '0151 5550112');
 	byId('vp-wl-type').value = tid(lo.typeCode); fire(byId('vp-wl-type'), 'change'); const xmas = C.parseYmd(fFrom).y + '-12-25'; await setVal(byId('vp-wl-from'), xmas); await setVal(byId('vp-wl-to'), C.addDays(xmas, 1)); await click('Add'); noError();
-	const leaRow = all(n => n.tagName === 'tr' && n.textContent.includes('Lea Leer'))[0]; fire(leaRow.children[6].children.find(b => b.textContent.trim() === 'Find a slot'), 'click'); await flush(); noError();
+	const leaRow = all(n => n.tagName === 'tr' && n.textContent.includes('Lea Leer'))[0]; fire(leaRow.children[leaRow.children.length - 1].children.find(b => b.textContent.trim() === 'Find a slot'), 'click'); await flush(); noError();
 	assert.ok(rootEl.textContent.includes('No free slot fits')); await click('Close'); assert.ok(!byId('vp-found-card'));
 	// ----- 0.5.28: the waiting list is shown as soon as the tab opens or another practitioner is chosen -----
 	await click('Slots'); await click('Waiting list'); await flush(); noError();
@@ -631,12 +630,42 @@ const count = (f) => slotsIn().filter(f).length;
 	const wlRows = () => all(n => n.tagName === 'tr' && n.parentNode && n.parentNode.tagName === 'tbody' && n.parentNode.parentNode.className === 'vp-table vp-cards');
 	byId('vp-wl-pract').value = '+all'; fire(byId('vp-wl-pract'), 'change'); await flush(); noError();
 	assert.ok(wlRows().some(r => r.textContent.includes('Lea Leer') && r.textContent.includes(JSON.parse(stored.payload).practitioners.find(p => p.id === lo.practId).name)), 'a bound entry with its practitioner');
-	assert.ok(wlRows().some(r => r.textContent.includes('Fritzi Frei') && r.children[2].textContent === 'any'), 'an entry without a wish: any practitioner');
+	assert.ok(wlRows().some(r => r.textContent.includes('Fritzi Frei') && r.children[2].children[0].value === '*'), 'an entry without a wish: any practitioner');
 	assert.equal(byId('vp-wl-for').value, lo.practId, 'the form keeps the practitioner chosen before');
 	await setVal(byId('vp-wl-for'), ''); await setVal(byId('vp-wl-person'), 'Ohne'); await setVal(byId('vp-wl-first'), 'Olga'); await setVal(byId('vp-wl-phone'), '0151 5550113');
 	await setVal(byId('vp-wl-to'), C.addDays(fFrom, 30)); await click('Add'); assert.equal(noteText(), 'Please choose a practitioner.');
 	await setVal(byId('vp-wl-for'), '*'); await click('Add'); noError();
 	const olga = waits().find(w => w.person === 'Ohne'); assert.ok(olga && !olga.practId, 'added without a practitioner');
 	assert.ok(wlRows().some(r => r.textContent.includes('Olga Ohne')), 'shown in "All" right away'); assert.equal(byId('vp-wl-for').value, '*', 'the choice stays for the next entry');
+	{
+	// ----- 0.5.30: one waiting list; changing the practitioner only changes the field; "Undo" for 30 seconds -----
+	const pIds = JSON.parse(stored.payload).practitioners.map(p => p.id), otherP = pIds.find(id => id !== lo.practId);
+	const rowByName = (name) => wlRows().find(r => r.textContent.includes(name)), nAll = () => Object.keys(events).filter(h => /BEGIN:VTODO/.test(events[h].ics)).length;
+	const nBefore = nAll(), leaH = Object.keys(events).find(h => /Leer/.test(events[h].ics));
+	let timer30 = null; const realST = globalThis.setTimeout; globalThis.setTimeout = (fn, ms) => { if (ms === 30000) { timer30 = fn; return 0; } return realST(fn, ms); };
+	await setVal(rowByName('Lea Leer').children[2].children[0], otherP); noError(); globalThis.setTimeout = realST;
+	assert.equal(nAll(), nBefore, 'no new entry'); assert.ok(events[leaH].ics.includes('X-VISITPLAN-PRACTITIONER:' + otherP), 'only the field changed');
+	assert.ok(/is now on the list/.test(noteText()), noteText()); assert.ok(byId('vp-note').className.includes('vp-note-light'), 'a quiet message');
+	assert.equal(logEntries[0].action, 'waitMove'); assert.ok(!JSON.stringify(logEntries[0]).includes('Leer'), 'no names in the log');
+	await click('Undo'); noError(); assert.ok(events[leaH].ics.includes('X-VISITPLAN-PRACTITIONER:' + lo.practId), 'undone'); assert.ok(/is back on the list/.test(noteText()));
+	globalThis.setTimeout = (fn, ms) => { if (ms === 30000) { timer30 = fn; return 0; } return realST(fn, ms); };
+	await setVal(rowByName('Lea Leer').children[2].children[0], '*'); noError(); globalThis.setTimeout = realST;
+	assert.ok(!/X-VISITPLAN-PRACTITIONER/.test(events[leaH].ics), 'any practitioner: no field'); assert.ok(all(n => n.tagName === 'button' && n.textContent.trim() === 'Undo').length);
+	timer30(); assert.ok(!all(n => n.tagName === 'button' && n.textContent.trim() === 'Undo').length, 'after 30 seconds "Undo" is gone'); assert.equal(noteText(), '');
+	// lists of earlier versions are still read, and can be merged into the one list
+	await D.makeCalendar('visitplan-wait-alt-2027', 'Waiting list Dr. Müller 2027', '', 'VTODO');
+	const oldCal = cals[cals.length - 1]; UI.state().cfg.practitioners[0].waitlists = { 2027: oldCal.key };
+	const altW = { uid: 'vpw-alt1', status: 'wait', practId: pIds[0], typeCode: lo.typeCode, from: fFrom, to: fTo, created: new Date('2026-11-20T08:00:00Z'), person: 'Alt', firstName: 'Anton', phone: '0151 5550114', email: '', note: '', declined: ['x1'], extra: ['X-JOHN-REF:42'] };
+	events[oldCal.href + 'alt1.ics'] = { etag: '"alt1"', ics: C.buildTodo(altW) };
+	await click('Create the list'); byId('vp-wl-pract').value = '+all'; fire(byId('vp-wl-pract'), 'change'); await flush(); noError();
+	assert.ok(rowByName('Anton Alt'), 'an entry on an old list is shown'); assert.ok(byId('vp-wl-old') && /1 people still wait/.test(byId('vp-wl-old').textContent));
+	await click('Merge lists'); noError();
+	const mergedH = Object.keys(events).filter(h => /vpw-alt1/.test(events[h].ics));
+	const inMain = mergedH.find(h => h.startsWith(pList.href)), inOld = mergedH.find(h => h.startsWith(oldCal.href));
+	assert.ok(inMain && inOld, 'copied, nothing deleted'); const mw = C.todoToObj(C.parseIcs(events[inMain].ics, 'VTODO')[0]), ow = C.todoToObj(C.parseIcs(events[inOld].ics, 'VTODO')[0]);
+	assert.equal(mw.status, 'wait'); assert.deepEqual(mw.declined, ['x1']); assert.equal(mw.created.toISOString(), '2026-11-20T08:00:00.000Z', 'keeps its place in the queue'); assert.ok(events[inMain].ics.includes('X-JOHN-REF:42'), 'lines of other services stay');
+	assert.equal(ow.status, 'gone'); assert.equal(ow.moved, 'vpw-alt1'); assert.ok(events[inOld].ics.includes('X-VISITPLAN-MOVED:vpw-alt1'));
+	assert.ok(!byId('vp-wl-old'), 'nothing left to merge'); assert.equal(wlRows().filter(r => r.textContent.includes('Anton Alt')).length, 1, 'shown once'); assert.equal(logEntries[0].action, 'waitMerge');
+	}
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });

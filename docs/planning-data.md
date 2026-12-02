@@ -60,7 +60,8 @@ The data is found under `ocs.data`:
     { "practitionerId": "c3d4", "from": "2027-07-05", "to": "2027-07-09", "allDay": true },
     { "practitionerId": "", "from": "2027-08-02", "to": "2027-08-02", "allDay": false, "fromMin": 720, "toMin": 1080 }
   ],
-  "waitlists": { "2027": "anna/visitplan-wait-praxis-2027" }
+  "waitlists": { "2027": "anna/visitplan-wait-praxis-2027" },
+  "waitlist": "anna/visitplan-waitlist-ab12"
 }
 ```
 
@@ -83,6 +84,7 @@ know. When a field is renamed or removed, `version` is raised.
 | `types[]` | Appointment types: `id`, `code` (short code, found in the calendar entry), `name`, `color` (hex), `duration` (minutes), `paid`, from 0.5.23 `resource`: name of a one-off resource (a device, a room) the type needs, empty when none. Two booked slots whose types name the same resource should not overlap; VisitPlan warns before booking, services should check the same |
 | `practitioners[]` | Practitioners: `id` (found as `X-VISITPLAN-PRACTITIONER` in the entry), `name`, calendars see below |
 | `practitioners[].waitlists` | From 0.5.21: the waiting lists (task lists, VTODO) of the practitioner, year → key, in the same key form as `calendars`; an entry is kept in the list of the year of its latest wished date. From 0.5.25 the lists exist from the rollout of a year on, before the first entry. Layout of an entry: [calendar-entry.md](calendar-entry.md#waiting-list-entry) |
+| `waitlist` | From 0.5.30: the one waiting list of the practice (task list, VTODO), key in the same form as `calendars`; empty until it is created. Whom an entry waits for is `X-VISITPLAN-PRACTITIONER` in the entry. New entries go here. The year-keyed `waitlists` (practitioners and practice) are lists of earlier versions: still read during the change-over, no longer created |
 | `waitlists` | From 0.5.26: the waiting lists of the whole practice, year → key, same form as `practitioners[].waitlists`. People on them take any practitioner; their entries carry no `X-VISITPLAN-PRACTITIONER` |
 | `vacations[]` | Absences: `practitionerId` (empty = whole practice), `from`, `to` (inclusive), `allDay`; with `allDay: false` also `fromMin` on the first and `toMin` on the last day, in minutes since midnight |
 

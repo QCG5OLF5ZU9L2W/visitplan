@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.30
+
+### Changed
+- One waiting list for the whole practice instead of one per practitioner and year plus the practice's. Whom a person waits for is only `X-VISITPLAN-PRACTITIONER` in the entry. The planning data names the list in the new field `waitlist`; the year-keyed `waitlists` stay for the change-over. The lists of earlier versions are still read; "Merge lists" copies their open entries into the one list with the same UID and closes the old entries with the new `X-VISITPLAN-MOVED`. Nothing is deleted
+- "Create lists" is now "Create the list"
+
+### Added
+- Waiting list: the "Practitioner" column is a choice for entries that wait. Changing it changes only the field, without a question; a quiet message offers "Undo" for 30 seconds
+- Messages can carry one button; a message with "Undo" goes away after 30 seconds
+
+### Fixed
+- Button labels no longer break inside the button
+
 ## 0.5.29
 
 ### Changed

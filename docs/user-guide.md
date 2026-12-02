@@ -109,7 +109,7 @@ it again. When a service such as John released the slot, the list also shows who
 The waiting list is shown as soon as you open the tab. "Show" chooses what you see: "All" (every
 person waiting, with the practitioner they wait for), one practitioner, or "No preferred
 practitioner". When you add someone, choose the practitioner in the form; choose "Any practitioner"
-for people who take whoever has time. They go on the waiting list of the practice and fit every
+for people who take whoever has time. They fit every
 practitioner at any time. People waiting for a
 particular practitioner fit only that practitioner until 72 hours before a slot.
 
@@ -122,11 +122,15 @@ entry leaves the list.
 In the Calendar and Tasks apps waiting-list entries are titled "Nachrücker", for example
 "Nachrücker KG: Erika Muster", so that they are not taken for slots.
 
-Each practitioner has one waiting list per year, a task list in Nextcloud, and so has the practice. VisitPlan creates it
-together with the calendar of the year and whenever you roll out, so a service such as John finds
-it before anybody is on it. "Create lists" in the "Waiting list" tab creates the lists that are
-still missing, for this year, the next one and every later year with a calendar. Share new lists
-in Nextcloud with everyone who needs them, like the calendars.
+The practice has one waiting list, a task list in Nextcloud. VisitPlan creates it with the first
+rollout, so a service such as John finds it before anybody is on it; "Create the list" in the
+"Waiting list" tab creates it at once. Share it in Nextcloud with everyone who needs it, like the
+calendars. Whom a person waits for is noted in the entry: choose another practitioner, or "Any
+practitioner", in the "Practitioner" column of the list; "Undo" stays for 30 seconds.
+
+Up to 0.5.29 each practitioner and the practice had a list per year. These are still read. When
+people still wait there, the tab says so; "Merge lists" puts them on the one list. Delete the old
+lists in the Tasks app once no service writes to them any more.
 
 ## Vacation
 
