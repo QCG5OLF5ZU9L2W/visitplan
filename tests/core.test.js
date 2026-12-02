@@ -319,6 +319,11 @@ ok('waiting list: entry as a task, who fits a slot, time to answer', () => {
 	assert.deepEqual(sw(Object.assign({}, a, { practId: '' })), ['p2 2027-01-13 9', 'p1 2027-01-20 9', 'p2 2027-01-20 9', 'p1 2027-01-20 10'], 'not bound: any practitioner');
 	assert.deepEqual(sw(Object.assign({}, a, { declined: ['vp-2027-01-2009'] })), ['p2 2027-01-13 9', 'p1 2027-01-20 10'], 'a declined slot is not shown again');
 	assert.deepEqual(C.slotsForWaiter(a, pool, now).map(s => s.freed || ''), ['', '', ''], 'slots that were never booked count');
+	// a waiting-list entry read and written again has every property once (Nextcloud refuses doubles with HTTP 415)
+	const once = C.buildTodo(C.todoToObj(C.parseIcs(C.buildTodo(Object.assign({}, a, { extra: ['X-JOHN-REF:7'] })), 'VTODO')[0]));
+	['CREATED', 'DUE', 'PRIORITY', 'DTSTART', 'X-JOHN-REF'].forEach(n => assert.equal(once.split('\r\n').filter(l => l.startsWith(n + ':') || l.startsWith(n + ';')).length, 1, n + ' once'));
+	const doubled = C.buildTodo(Object.assign({}, a, { extra: ['DUE;VALUE=DATE:20270101', 'CREATED:20261201T080000Z', 'PRIORITY:9'] }));
+	assert.equal(doubled.split('\r\n').filter(l => /^(DUE|CREATED|PRIORITY)[;:]/.test(l)).length, 3, 'doubles of earlier versions are dropped');
 	// time to answer
 	const dl = (date, h) => C.offerDeadline(new Date(date + 'T' + h + ':00:00Z'), now).toISOString();
 	assert.equal(dl('2027-01-20', '09'), '2027-01-12T08:00:00.000Z', 'more than 3 days: 24 hours');

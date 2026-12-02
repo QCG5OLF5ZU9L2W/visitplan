@@ -557,6 +557,8 @@
 	function dateFromCompact(v) { var m = /^(\d{4})(\d{2})(\d{2})/.exec(v || ''); return m ? m[1] + '-' + m[2] + '-' + m[3] : ''; }
 	function stampToDate(v) { var m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(v || ''); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6])) : null; }
 	/** Waiting-list entry from a parsed VTODO, or null when it is not one of ours. The description wins over the hidden fields. */
+	/** Lines of a VTODO that buildTodo writes itself besides OWN; they must not come back through `extra`, or they would be there twice. */
+	var TODO_OWN = /^(CREATED|DUE|PRIORITY|PERCENT-COMPLETE|COMPLETED)[;:]/i;
 	function todoToObj(v) {
 		if (!v || !v['X-VISITPLAN-KIND'] || unesc(v['X-VISITPLAN-KIND'].value) !== 'waiter') { return null; }
 		function g(n) { return v[n] ? unesc(v[n].value) : ''; }
@@ -565,7 +567,7 @@
 		var prio = +g('PRIORITY');
 		var w = { uid: g('UID'), status: status, practId: g('X-VISITPLAN-PRACTITIONER'), typeCode: g('X-VISITPLAN-TYPE'), from: dateFromCompact(g('DTSTART')), to: dateFromCompact(g('DUE')),
 			urgent: prio >= 1 && prio <= 4, created: stampToDate(g('CREATED')), offer: g('X-VISITPLAN-OFFER'), offerUntil: stampToDate(g('X-VISITPLAN-OFFER-UNTIL')),
-			declined: g('X-VISITPLAN-DECLINED').split(/[\s,]+/).filter(Boolean), booked: g('X-VISITPLAN-BOOKED'), moved: g('X-VISITPLAN-MOVED'), by: g('X-VISITPLAN-BY'), extra: (v._extra || []).slice() };
+			declined: g('X-VISITPLAN-DECLINED').split(/[\s,]+/).filter(Boolean), booked: g('X-VISITPLAN-BOOKED'), moved: g('X-VISITPLAN-MOVED'), by: g('X-VISITPLAN-BY'), extra: (v._extra || []).filter(function (line) { return !TODO_OWN.test(line); }) };
 		var pd = parseDescription(g('DESCRIPTION')), f = pd.fields, rest = [];
 		['person', 'firstName', 'email', 'phone', 'note'].forEach(function (k) { w[k] = f[k] || ''; });
 		w.viaMail = false; w.viaSms = false;
@@ -601,7 +603,7 @@
 		if (w.status === 'gone' && w.moved) { L.push('X-VISITPLAN-MOVED:' + esc(w.moved)); }
 		if (w.status === 'booked' || w.status === 'gone') { L.push('PERCENT-COMPLETE:100', 'COMPLETED:' + utcStamp(now)); }
 		if (w.by) { L.push('X-VISITPLAN-BY:' + esc(w.by)); }
-		(w.extra || []).filter(function (line) { return !/^(PERCENT-COMPLETE|COMPLETED)[;:]/i.test(line); }).forEach(function (line) { L.push(line); });
+		(w.extra || []).filter(function (line) { return !TODO_OWN.test(line); }).forEach(function (line) { L.push(line); });
 		L.push('END:VTODO', 'END:VCALENDAR');
 		return L.map(fold).join('\r\n') + '\r\n';
 	}

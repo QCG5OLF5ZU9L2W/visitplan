@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.31
+
+### Fixed
+- Waiting list: every change to an entry (practitioner, urgent, remove, offer, answer, merge) was refused by Nextcloud with HTTP 415. `CREATED`, `DUE` and `PRIORITY` were read back as lines of other services and then written twice. They are no longer kept as such, and doubles are dropped when an entry is written. The test calendar now refuses doubles as Nextcloud does
+
 ## 0.5.30
 
 ### Changed

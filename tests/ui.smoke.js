@@ -44,8 +44,11 @@ D.query = async (calHref, start, end) => Object.keys(events).filter(h => h.start
 	const s = o.kind === 'slot' ? o.start : C.zonedToUtc(o.date, 0, 'Europe/Berlin'), e = o.kind === 'slot' ? o.end : C.zonedToUtc(C.addDays(o.endDate, 1), 0, 'Europe/Berlin');
 	return s < end && e > start;
 });
-D.createEvent = async (calHref, uid, ics) => { const h = calHref + uid + '.ics'; assert.ok(!events[h], 'duplicate uid'); events[h] = { ics, etag: '"' + (++etag) + '"' }; writes++; return true; };
-D.updateEvent = async (href, tag, ics) => { assert.ok(events[href], 'update of missing entry'); assert.equal(events[href].etag, tag, 'stale etag'); events[href] = { ics, etag: '"' + (++etag) + '"' }; writes++; return true; };
+// Nextcloud refuses with HTTP 415 a component in which a property that may occur once occurs twice
+const ONCE = ['UID', 'DTSTAMP', 'CREATED', 'LAST-MODIFIED', 'DTSTART', 'DTEND', 'DUE', 'DURATION', 'SUMMARY', 'DESCRIPTION', 'LOCATION', 'STATUS', 'PRIORITY', 'PERCENT-COMPLETE', 'COMPLETED', 'TRANSP', 'CLASS', 'SEQUENCE'];
+const validIcs = (ics) => { const stack = [{}]; ics.replace(/\r\n[ \t]/g, '').split(/\r\n/).forEach(l => { if (/^BEGIN:/.test(l)) { stack.push({}); return; } if (/^END:/.test(l)) { stack.pop(); return; } const seen = stack[stack.length - 1], n = (/^([A-Z-]+)[;:]/.exec(l) || [])[1]; if (n && ONCE.includes(n)) { assert.ok(!seen[n], 'HTTP 415: ' + n + ' twice'); seen[n] = 1; } }); };
+D.createEvent = async (calHref, uid, ics) => { validIcs(ics); const h = calHref + uid + '.ics'; assert.ok(!events[h], 'duplicate uid'); events[h] = { ics, etag: '"' + (++etag) + '"' }; writes++; return true; };
+D.updateEvent = async (href, tag, ics) => { validIcs(ics); assert.ok(events[href], 'update of missing entry'); assert.equal(events[href].etag, tag, 'stale etag'); events[href] = { ics, etag: '"' + (++etag) + '"' }; writes++; return true; };
 D.deleteEvent = async (href, tag) => { assert.ok(events[href], 'delete of missing entry'); assert.equal(events[href].etag, tag, 'stale etag'); delete events[href]; writes++; return true; };
 require('../src/ui.js');
 
