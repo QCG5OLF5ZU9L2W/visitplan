@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 04.12.2026, Version 0.5.32, Zweig `main`.
+Stand: 04.12.2026, Version 0.5.33, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -38,6 +38,16 @@ Die vorige Sitzung endete, weil der Chat zu lang wurde. Stand zum Schluss:
   richtig, die Listen gab es bis 0.5.25 erst beim ersten Nachrücker.
 - **Wartet auf Weisung, nicht bauen:** Anmerkung beim Festhalten und Buchen (Offener Punkt 22).
   Antwort steht im Abstimmungspapier.
+- **Gebaut in 0.5.33 (Auftraggeber, 04.12.2026: „jeder Behandler hat seine individuellen
+  Terminarten … die angelegten Terminarten werden hier dem Behandler zugewiesen“):** Im Reiter
+  „Behandler“ eine Zeile „Terminarten“ mit allen Kürzeln, ein Klick schaltet ein/aus (`p.types`,
+  Liste von Typ-IDs; fehlt = alle, so bleiben alte Daten gültig). Wirkt im Wochenmuster (Zeichnen,
+  Pinsel, Hinzufügen), bei „Terminart ändern“ eines Termins (aktuelle Art bleibt wählbar), bei der
+  Massenänderung in „Termine“, im Formular der Nachrückliste („Jeder Behandler“: alle) und bei
+  „Eigene Farben“. Abgewählte Musterblöcke: rot gestrichelt, bleiben. Neue Terminart: bei niemandem
+  an. Planungsdaten: `practitioners[].types` immer ausgeschrieben; `VERSION` bleibt. johm soll nur
+  diese Arten anbieten (Papier). Nebenbei: „Eigene Farben“ in Spalten statt Zickzack; Tabelle
+  „Behandler“ als Karten am Telefon. Nicht in der echten Nextcloud geprüft.
 - **Behoben in 0.5.32 (Fehlermeldung 04.12.2026):** Der Auftraggeber hat den Kalender „Dr. Anja
   Fünfstück 2027“ bewusst gelöscht, um neu auszurollen; VisitPlan meldete „nicht verfügbar“. Jetzt:
   Ein eigener Kalender (Schlüssel beginnt mit dem eigenen Nutzernamen), den Nextcloud nicht mehr

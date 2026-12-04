@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.33
+
+### Added
+- Appointment types per practitioner: in the Practitioners tab one click on a type code switches it on or off for that practitioner. Only the types a practitioner offers are offered when drawing their pattern, when changing the type of their slots (the current type stays selectable) and in the waiting-list form; "Any practitioner" keeps all types. Pattern blocks of a type no longer offered get a dashed red frame and stay. Practitioners saved before keep all types; a new type is offered by nobody until switched on
+- Planning data: `practitioners[].types`, the ids of the types a practitioner offers, always written out
+
+### Fixed
+- Own colours: the rows line up in columns instead of zigzagging
+- The Practitioners tab becomes cards on narrow screens; it ran off the screen on phones
+
 ## 0.5.32
 
 ### Fixed

@@ -71,6 +71,14 @@ class PlanningView {
 					$waitlists[(string)$year] = $key;
 				}
 			}
+			// from 0.5.33 the appointment types a practitioner offers, always as an explicit list of type ids;
+			// a practitioner without such a list (saved before 0.5.33) offers all types
+			$offered = [];
+			foreach ($types as $t) {
+				if ($t['id'] !== '' && (!is_array($p['types'] ?? null) || in_array($t['id'], $p['types'], true))) {
+					$offered[] = $t['id'];
+				}
+			}
 			$practitioners[] = [
 				'id' => self::str($p['id']),
 				'name' => self::str($p['name'] ?? ''),
@@ -78,6 +86,7 @@ class PlanningView {
 				'calendar' => $fixed ? self::str($p['fixedCal'] ?? '') : '',
 				'calendars' => $calendars === [] ? new \stdClass() : $calendars,
 				'waitlists' => $waitlists === [] ? new \stdClass() : $waitlists,
+				'types' => $offered,
 			];
 		}
 		$vacations = [];

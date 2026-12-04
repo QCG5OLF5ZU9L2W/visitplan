@@ -185,3 +185,15 @@
 .vp-app .vp-note.vp-note-light { background: transparent; border-color: transparent; color: var(--color-text-maxcontrast, #6b6f75); font-size: 0.9em; padding: 2px 14px; }
 .vp-app .vp-note.vp-note-light:not(.vp-hidden) { box-shadow: none; background: var(--color-main-background, #fff); }
 .vp-app .vp-note .vp-btn.vp-note-act { margin-left: 6px; min-height: 0; padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; font-weight: normal; cursor: pointer; }
+/* appointment types of a practitioner: one click switches a type on or off; switched off is pale */
+.vp-typechips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+.vp-app .vp-typechip { min-height: 44px; padding: 0 6px; border: 1px solid transparent; background: none; border-radius: 6px; cursor: pointer; }
+.vp-app .vp-typechip:hover { border-color: var(--color-border-dark, #b8b8b8); }
+.vp-app .vp-typechip-off .vp-badge { opacity: 0.35; text-decoration: line-through; }
+/* a pattern block of a type the practitioner no longer offers */
+.vp-block-foreign { outline: 2px dashed #b00020; outline-offset: -2px; }
+/* own colours: badge, name, choice and picker in columns, so the rows line up */
+.vp-owncolors .vp-row { display: grid; grid-template-columns: 6em 11em max-content max-content; align-items: center; gap: 8px; }
+.vp-owncolor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 720px) { .vp-owncolors .vp-row { grid-template-columns: max-content 1fr; } }
+.vp-owncolors .vp-row > .vp-badge { justify-self: start; }

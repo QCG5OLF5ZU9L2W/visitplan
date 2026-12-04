@@ -53,8 +53,8 @@ The data is found under `ocs.data`:
   ],
   "practitioners": [
     { "id": "c3d4", "name": "Dr. Erika Muster", "calendarMode": "yearly", "calendar": "",
-      "calendars": { "2027": "anna/visitplan-c3d4-2027" }, "waitlists": { "2027": "anna/visitplan-wait-c3d4-2027" } },
-    { "id": "e5f6", "name": "Max Beispiel", "calendarMode": "fixed", "calendar": "max/sprechzeiten", "calendars": {} }
+      "calendars": { "2027": "anna/visitplan-c3d4-2027" }, "waitlists": { "2027": "anna/visitplan-wait-c3d4-2027" }, "types": ["a1b2"] },
+    { "id": "e5f6", "name": "Max Beispiel", "calendarMode": "fixed", "calendar": "max/sprechzeiten", "calendars": {}, "types": [] }
   ],
   "vacations": [
     { "practitionerId": "c3d4", "from": "2027-07-05", "to": "2027-07-09", "allDay": true },
@@ -83,6 +83,7 @@ know. When a field is renamed or removed, `version` is raised.
 | `settings.closedDays` | Additional closed days of the whole practice with `date` (`YYYY-MM-DD`) and `label` |
 | `types[]` | Appointment types: `id`, `code` (short code, found in the calendar entry), `name`, `color` (hex), `duration` (minutes), `paid`, from 0.5.23 `resource`: name of a one-off resource (a device, a room) the type needs, empty when none. Two booked slots whose types name the same resource should not overlap; VisitPlan warns before booking, services should check the same |
 | `practitioners[]` | Practitioners: `id` (found as `X-VISITPLAN-PRACTITIONER` in the entry), `name`, calendars see below |
+| `practitioners[].types` | From 0.5.33: ids of the appointment types (`types[].id`) this practitioner offers, always written out; a practitioner saved before 0.5.33 lists every type. Services offer only these types for this practitioner |
 | `practitioners[].waitlists` | From 0.5.21: the waiting lists (task lists, VTODO) of the practitioner, year → key, in the same key form as `calendars`; an entry is kept in the list of the year of its latest wished date. From 0.5.25 the lists exist from the rollout of a year on, before the first entry. Layout of an entry: [calendar-entry.md](calendar-entry.md#waiting-list-entry) |
 | `waitlist` | From 0.5.30: the one waiting list of the practice (task list, VTODO), key in the same form as `calendars`; empty until it is created. Whom an entry waits for is `X-VISITPLAN-PRACTITIONER` in the entry. New entries go here. The year-keyed `waitlists` (practitioners and practice) are lists of earlier versions: still read during the change-over, no longer created |
 | `waitlists` | From 0.5.26: the waiting lists of the whole practice, year → key, same form as `practitioners[].waitlists`. People on them take any practitioner; their entries carry no `X-VISITPLAN-PRACTITIONER` |

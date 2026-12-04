@@ -684,5 +684,30 @@ const count = (f) => slotsIn().filter(f).length;
 		await click('Preview'); assert.ok(/not available to you/.test(noteText()), 'a calendar of someone else: ask to share');
 		other.calendars['2027'] = newKey;
 	}
+	// ----- 0.5.33: appointment types per practitioner -----
+	{
+		const cfg0 = JSON.parse(stored.payload), me = cfg0.practitioners.find(x => x.id === lo.practId), types = cfg0.types;
+		assert.ok(types.length >= 2, 'two types at least'); const keep = types.find(t => t.code === lo.typeCode), drop = types.find(t => t.code !== lo.typeCode);
+		await click('Practitioners'); noError();
+		const rowOfP = () => all(n => n.tagName === 'tr' && n.children.some(c => c.children.some(i => i.tagName === 'input' && i.value === me.name)))[0];
+		const chip = (code) => all(n => n.tagName === 'button' && (n.className || '').includes('vp-typechip') && n.textContent === code).find(b => { let x = b; const r = rowOfP(); while (x && x !== r) { x = x.parentNode; } return !!x; });
+		assert.equal(chip(drop.code).attrs['aria-pressed'], 'true', 'all types are on at first');
+		fire(chip(drop.code), 'click'); await flush(); await click('Save'); noError();
+		let saved = JSON.parse(stored.payload).practitioners.find(x => x.id === me.id);
+		assert.ok(Array.isArray(saved.types) && !saved.types.includes(drop.id) && saved.types.includes(keep.id), 'switched off and saved');
+		assert.equal(chip(drop.code).attrs['aria-pressed'], 'false');
+		// the pattern offers only the practitioner's types
+		await click('Weekly pattern'); await click('Pattern'); const ps = all(n => n.tagName === 'select'); ps[0].value = me.id; fire(ps[0], 'change'); await flush();
+		const picks = () => all(n => n.tagName === 'button' && (n.className || '').includes('vp-typepick')).map(b => b.textContent);
+		assert.ok(picks().some(t => t.includes(keep.code)) && !picks().some(t => t.startsWith(drop.code + ' ')), 'only offered types to draw with: ' + picks().join('|'));
+		// the waiting list form follows the chosen practitioner; "any practitioner" has all types
+		await click('Waiting list'); await setVal(byId('vp-wl-for'), me.id);
+		const opts = () => byId('vp-wl-type').children.map(o => o.value);
+		assert.ok(opts().includes(keep.id) && !opts().includes(drop.id), 'form: offered types only'); await setVal(byId('vp-wl-for'), '*'); assert.ok(opts().includes(drop.id), 'any practitioner: all types');
+		// a new type is offered by nobody until it is switched on
+		await click('Appointment types'); await click('Add type'); const codes = all(n => n.tagName === 'input' && n.value === 'NEU'); await setVal(codes[codes.length - 1], 'NEU1');
+		await click('Save'); noError(); const cfg1 = JSON.parse(stored.payload), neu = cfg1.types.find(t => t.code === 'NEU1');
+		assert.ok(neu && cfg1.practitioners.every(x => Array.isArray(x.types) && !x.types.includes(neu.id)), 'new type: on nobody');
+	}
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });

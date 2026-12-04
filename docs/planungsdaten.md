@@ -53,8 +53,8 @@ Die Daten stehen unter `ocs.data`:
   ],
   "practitioners": [
     { "id": "c3d4", "name": "Dr. Erika Muster", "calendarMode": "yearly", "calendar": "",
-      "calendars": { "2027": "anna/visitplan-c3d4-2027" }, "waitlists": { "2027": "anna/visitplan-wait-c3d4-2027" } },
-    { "id": "e5f6", "name": "Max Beispiel", "calendarMode": "fixed", "calendar": "max/sprechzeiten", "calendars": {} }
+      "calendars": { "2027": "anna/visitplan-c3d4-2027" }, "waitlists": { "2027": "anna/visitplan-wait-c3d4-2027" }, "types": ["a1b2"] },
+    { "id": "e5f6", "name": "Max Beispiel", "calendarMode": "fixed", "calendar": "max/sprechzeiten", "calendars": {}, "types": [] }
   ],
   "vacations": [
     { "practitionerId": "c3d4", "from": "2027-07-05", "to": "2027-07-09", "allDay": true },
@@ -83,6 +83,7 @@ unbekannte Felder. Wird ein Feld umbenannt oder entfernt, steigt `version`.
 | `settings.closedDays` | Zusätzliche Schließtage der ganzen Praxis mit `date` (`JJJJ-MM-TT`) und `label` |
 | `types[]` | Terminarten: `id`, `code` (Kürzel, steht im Kalendereintrag), `name`, `color` (Hex), `duration` (Minuten), `paid`, ab 0.5.23 `resource`: Name einer einmaligen Ressource (ein Gerät, ein Raum), die die Terminart braucht, leer wenn keine. Zwei belegte Termine mit derselben Ressource sollen sich nicht überschneiden; VisitPlan warnt vor dem Belegen, Dienste prüfen dasselbe |
 | `practitioners[]` | Behandler: `id` (steht als `X-VISITPLAN-PRACTITIONER` im Eintrag), `name`, Kalender siehe unten |
+| `practitioners[].types` | Ab 0.5.33: Kennungen der Terminarten (`types[].id`), die dieser Behandler anbietet, immer ausgeschrieben; ein vor 0.5.33 gespeicherter Behandler führt alle Terminarten. Dienste bieten für diesen Behandler nur diese Terminarten an |
 | `practitioners[].waitlists` | Ab 0.5.21: die Nachrücklisten (Aufgabenlisten, VTODO) des Behandlers, Jahr → Schlüssel, in derselben Form wie `calendars`; ein Eintrag liegt in der Liste des Jahres seines spätesten Wunschdatums. Ab 0.5.25 gibt es die Listen ab dem Ausrollen eines Jahres, schon vor dem ersten Eintrag. Aufbau eines Eintrags: [kalendereintrag.md](kalendereintrag.md#eintrag-der-nachrückliste) |
 | `waitlist` | Ab 0.5.30: die eine Nachrückliste der Praxis (Aufgabenliste, VTODO), Schlüssel in derselben Form wie `calendars`; leer, bis sie angelegt ist. Auf wen ein Eintrag wartet, steht in `X-VISITPLAN-PRACTITIONER` im Eintrag. Neue Einträge kommen hierhin. Die nach Jahr geordneten `waitlists` (Behandler und Praxis) sind Listen früherer Versionen: in der Übergangszeit weiter gelesen, nicht mehr angelegt |
 | `waitlists` | Ab 0.5.26: die Nachrücklisten der ganzen Praxis, Jahr → Schlüssel, in derselben Form wie `practitioners[].waitlists`. Wer darauf steht, nimmt jeden Behandler; die Einträge haben kein `X-VISITPLAN-PRACTITIONER` |

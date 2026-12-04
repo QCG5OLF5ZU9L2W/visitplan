@@ -11,6 +11,8 @@ Add everyone whose office hours you plan. For each practitioner you choose where
 - **New calendar per year (automatic):** VisitPlan creates a calendar such as "Office hours Dr. Müller 2027" the first time you plan slots for that year. A finished year can later be archived or deleted as a whole. If you delete your own calendar of a year in the Calendar app, VisitPlan makes a new one the next time you roll out for that year; slots and bookings of the deleted calendar do not come back.
 - **Use an existing calendar:** choose one of the calendars you may write to, including calendars shared with you.
 
+**Appointment types:** under each practitioner, the codes of all appointment types are shown. One click switches a type on or off for this practitioner; types switched off are pale and struck through. Only the types a practitioner offers are offered when drawing their weekly pattern, changing the type of their slots, and adding them to the waiting list form. Blocks of a type no longer offered stay in the pattern and get a dashed red frame; slots in the calendar stay as they are. Practitioners saved before 0.5.33 offer every type until you switch one off. A new appointment type is offered by nobody until you switch it on for a practitioner.
+
 **Own colours:** by default a type has the same colour for everyone. Under "Own colours" a practitioner can get a different colour for single types; it takes precedence over the colour of the type. Slots that exist keep their colour until they are rolled out again or applied to the future.
 
 What you may do follows from your rights in Nextcloud alone. To let colleagues plan a calendar,

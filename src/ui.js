@@ -65,7 +65,7 @@
 		if (!Array.isArray(c.importRules)) { c.importRules = []; }
 		['types', 'practitioners', 'patterns', 'vacations', 'reductions'].forEach(function (k) { if (!Array.isArray(c[k])) { c[k] = k === 'types' ? d.types : []; } });
 		if (!Array.isArray(c.settings.closedDays)) { c.settings.closedDays = []; }
-		c.practitioners.forEach(function (p) { if (!p.calendars || Array.isArray(p.calendars)) { p.calendars = {}; } if (!p.colors || Array.isArray(p.colors)) { p.colors = {}; } if (!p.calMode) { p.calMode = 'auto'; } if (!p.waitlists || Array.isArray(p.waitlists)) { p.waitlists = {}; } });
+		c.practitioners.forEach(function (p) { if (!p.calendars || Array.isArray(p.calendars)) { p.calendars = {}; } if (!p.colors || Array.isArray(p.colors)) { p.colors = {}; } if (p.types != null && !Array.isArray(p.types)) { delete p.types; } else if (p.types) { p.types = p.types.filter(function (x) { return typeof x === 'string'; }); } if (!p.calMode) { p.calMode = 'auto'; } if (!p.waitlists || Array.isArray(p.waitlists)) { p.waitlists = {}; } });
 		c.patterns.forEach(function (p) { if (!Array.isArray(p.blocks)) { p.blocks = []; } });
 		if (!c.waitlists || Array.isArray(c.waitlists)) { c.waitlists = {}; }
 		if (typeof c.waitlist !== 'string') { c.waitlist = ''; }
@@ -125,6 +125,20 @@
 	function pract(id) { return C.byId(S.cfg.practitioners, id); }
 	/** Colour of a type for a practitioner: the practitioner's own colour takes precedence over the colour of the type. */
 	function typeColor(t, practId) { var p = pract(practId), c = p && p.colors ? p.colors[t.id] : ''; return C.isHex(c) ? c : t.color; }
+	/** The appointment types a practitioner offers, in the order of the type list. No list yet (versions before 0.5.33) means all of them. */
+	function typesOf(p) { return !p || !Array.isArray(p.types) ? S.cfg.types : S.cfg.types.filter(function (t) { return p.types.indexOf(t.id) >= 0; }); }
+	function offers(p, typeId) { return !p || !Array.isArray(p.types) || p.types.indexOf(typeId) >= 0; }
+	/** Switch a type on or off for a practitioner; the first change turns "all" into an explicit list. */
+	function toggleType(p, typeId) {
+		if (!Array.isArray(p.types)) { p.types = S.cfg.types.map(function (t) { return t.id; }); }
+		var i = p.types.indexOf(typeId); if (i >= 0) { p.types.splice(i, 1); } else { p.types.push(typeId); }
+	}
+	/** Type choices for a select: the practitioner's types, plus the current one when it is not among them, so that nothing changes by itself. */
+	function typeChoices(p, cur, label) {
+		var list = typesOf(p).slice(), t = C.byId(S.cfg.types, cur);
+		if (t && list.indexOf(t) < 0) { list.push(t); }
+		return list.map(function (x) { return [x.id, label(x)]; });
+	}
 	function typeByCode(code) { for (var i = 0; i < S.cfg.types.length; i++) { if (S.cfg.types[i].code === code) { return S.cfg.types[i]; } } return null; }
 
 	// ---------- calendars ----------
@@ -390,6 +404,7 @@
 			col.addEventListener('pointerdown', function (e) {
 				if (e.button || (e.target !== col)) { return; }
 				if (!C.byId(S.cfg.types, P.drawType)) { note(tr('Add an appointment type first.'), 'error'); return; }
+				if (!offers(entry.p, P.drawType)) { note(tr('{name} does not offer this appointment type. Choose another one, or assign it in the Practitioners tab.', { name: entry.p.name }), 'error'); return; }
 				drag = { a: minAt(e), b: minAt(e), ghost: el('div', { class: 'vp-block vp-ghost' }) }; col.appendChild(drag.ghost); paint();
 				if (col.setPointerCapture && e.pointerId != null) { try { col.setPointerCapture(e.pointerId); } catch (x) { /* not supported */ } }
 				if (e.preventDefault) { e.preventDefault(); }
@@ -405,7 +420,8 @@
 			blocksOf(pattern).filter(function (b) { return +b.weekday === d; }).forEach(function (b) {
 				var t = C.byId(S.cfg.types, b.typeId), n = t && t.duration > 0 ? Math.floor((C.toMin(b.end) - C.toMin(b.start)) / t.duration) : 0, hex = t && C.isHex(typeColor(t, entry.p.id)) ? typeColor(t, entry.p.id) : '#D9DEE4';
 				var timeEl = el('span', { class: 'vp-block-time' }, b.start + '–' + b.end);
-				var blk = el('div', { class: 'vp-block vp-block-move' + (P.selBlock && P.selBlock === b.id ? ' vp-block-sel' : ''), style: 'top:' + ((C.toMin(b.start) - lo) * px) + 'px;height:' + ((C.toMin(b.end) - C.toMin(b.start)) * px - 2) + 'px;background:' + hex + ';color:' + C.textColorFor(hex) },
+				var foreign = t && !offers(entry.p, t.id);
+				var blk = el('div', { class: 'vp-block vp-block-move' + (P.selBlock && P.selBlock === b.id ? ' vp-block-sel' : '') + (foreign ? ' vp-block-foreign' : ''), title: foreign ? tr('{name} no longer offers {code}.', { name: entry.p.name, code: t.code }) : null, style: 'top:' + ((C.toMin(b.start) - lo) * px) + 'px;height:' + ((C.toMin(b.end) - C.toMin(b.start)) * px - 2) + 'px;background:' + hex + ';color:' + C.textColorFor(hex) },
 					[el('strong', {}, t ? t.code : '?'), ' · ' + n, el('br'), timeEl,
 						el('button', { type: 'button', class: 'vp-block-x', 'aria-label': tr('Remove block {day} {from}', { day: weekdayName(d), from: b.start }), onclick: function () { pattern.blocks = pattern.blocks.filter(function (x) { return x !== b; }); P.preview = null; render(); } }, '×'),
 						el('div', { class: 'vp-block-resize', 'aria-hidden': 'true' })]);
@@ -446,7 +462,8 @@
 		if (!ps.length) { return el('div', { class: 'vp-card' }, [el('p', {}, tr('Add a practitioner first.')), button(tr('Go to practitioners'), function () { S.tab = 'practitioners'; render(); }, 'primary')]); }
 		if (!pract(P.practId)) { P.practId = ps[0].id; }
 		var pats = patternsOf(P.practId); if (!C.byId(pats, P.patternId)) { P.patternId = pats.length ? pats[0].id : ''; }
-		if (!C.byId(S.cfg.types, P.drawType)) { P.drawType = S.cfg.types.length ? S.cfg.types[0].id : ''; }
+		var own = typesOf(pract(P.practId));
+		if (!C.byId(own, P.drawType)) { P.drawType = own.length ? own[0].id : ''; }
 		var pat = C.byId(pats, P.patternId), kids = [];
 		kids.push(el('div', { class: 'vp-row' }, [
 			field(tr('Practitioner'), select(ps.map(function (x) { return [x.id, x.name]; }), P.practId, function (v) { P.practId = v; P.patternId = ''; P.preview = null; render(); })),
@@ -504,7 +521,8 @@
 		}))]));
 		if (P.view === 'week') { return el('div', { class: 'vp-card' }, kids.concat(weekViewKids(pat, cyc))); }
 		kids.push(el('div', { class: 'vp-row vp-row-mid' }, [el('span', { class: 'vp-label' }, tr('Draw with:')),
-			S.cfg.types.map(function (t) { return el('button', { type: 'button', class: 'vp-typepick' + (P.drawType === t.id ? ' vp-typepick-sel' : ''), 'aria-pressed': String(P.drawType === t.id), onclick: function () { P.drawType = t.id; render(); } }, [badge(t.code, typeColor(t, P.practId)), ' ' + t.name]); })]));
+			own.length ? null : el('span', { class: 'vp-hint' }, tr('No appointment type is assigned to this practitioner. Assign types in the Practitioners tab.')),
+			own.map(function (t) { return el('button', { type: 'button', class: 'vp-typepick' + (P.drawType === t.id ? ' vp-typepick-sel' : ''), 'aria-pressed': String(P.drawType === t.id), onclick: function () { P.drawType = t.id; render(); } }, [badge(t.code, typeColor(t, P.practId)), ' ' + t.name]); })]));
 		kids.push(el('p', { class: 'vp-hint' }, tr('Drag on a day to draw a block. Drag a block to move it, also to another day, or drag its lower edge to change its length. Times snap to 15 minutes. You can also enter blocks in the table below.')));
 		var shown = planEntries(pat), selB = null, selOwner = null;
 		shown.forEach(function (e) { var b = C.byId(e.pat.blocks, P.selBlock); if (b) { selB = b; selOwner = e; } });
@@ -918,7 +936,7 @@
 		kids.push(el('div', { class: 'vp-row vp-row-mid' }, [el('span', { class: 'vp-label' }, tr('Dragging:')),
 			[['move', tr('Move and add')], ['paint', tr('Change type')]].map(function (o) { return el('button', { type: 'button', class: 'vp-typepick' + (P.tool === o[0] ? ' vp-typepick-sel' : ''), 'aria-pressed': String(P.tool === o[0]), onclick: function () { P.tool = o[0]; render(); } }, o[1]); })]));
 		kids.push(el('div', { class: 'vp-row vp-row-mid' }, [el('span', { class: 'vp-label' }, P.tool === 'paint' ? tr('Change to:') : tr('Add with:')),
-			S.cfg.types.map(function (t) { return el('button', { type: 'button', class: 'vp-typepick' + (P.drawType === t.id ? ' vp-typepick-sel' : ''), 'aria-pressed': String(P.drawType === t.id), title: tr('Click to choose, or drag onto a slot to change its type'), onclick: function () { P.drawType = t.id; render(); }, onpointerdown: function (e) { startBrush(t, e); } }, [badge(t.code, typeColor(t, P.practId)), ' ' + t.name]); })]));
+			typesOf(pract(P.practId)).map(function (t) { return el('button', { type: 'button', class: 'vp-typepick' + (P.drawType === t.id ? ' vp-typepick-sel' : ''), 'aria-pressed': String(P.drawType === t.id), title: tr('Click to choose, or drag onto a slot to change its type'), onclick: function () { P.drawType = t.id; render(); }, onpointerdown: function (e) { startBrush(t, e); } }, [badge(t.code, typeColor(t, P.practId)), ' ' + t.name]); })]));
 		if (P.weekKey !== key || !P.weekRows) {
 			if (P.weekLoading !== key) { guard(loadWeek(ws)); }
 			kids.push(el('p', { class: 'vp-hint' }, tr('Loading …'))); return kids;
@@ -1010,9 +1028,9 @@
 		kids.push(el('p', { class: 'vp-hint' }, tr('{n} slots shown, {free} of them free.', { n: rows.length, free: allFree.length }) + (next ? ' ' + tr('Next free slot: {date}, {time}.', { date: fmtDate(next.date), time: C.fromMin(next.startMin) }) : '')
 			+ (allFree.length !== free.length ? ' ' + tr('{n} free slots lie in the past. Past slots are never changed in bulk or removed.', { n: allFree.length - free.length }) : '')));
 		if (free.length) {
-			if (!C.byId(S.cfg.types, F.bulkType)) { F.bulkType = S.cfg.types.length ? S.cfg.types[0].id : ''; }
+			var bulkTypes = typesOf(pract(F.practId)); if (!C.byId(bulkTypes, F.bulkType)) { F.bulkType = bulkTypes.length ? bulkTypes[0].id : ''; }
 			kids.push(el('div', { class: 'vp-row vp-bulk' }, [
-				field(tr('Change the free slots shown to'), select(S.cfg.types.map(function (t) { return [t.id, t.code + ' \u2013 ' + t.name + ' (' + t.duration + ' min)']; }), F.bulkType, function (v) { F.bulkType = v; })),
+				field(tr('Change the free slots shown to'), select(bulkTypes.map(function (t) { return [t.id, t.code + ' \u2013 ' + t.name + ' (' + t.duration + ' min)']; }), F.bulkType, function (v) { F.bulkType = v; })),
 				button(tr('Change {n} free slots', { n: free.length }), function () { guard(bulkChange(free)); }),
 				button(tr('Delete {n} free slots', { n: free.length }), function () { if (root.confirm(tr('Delete {n} free slots from the calendar?', { n: free.length }))) { guard(bulkDelete(free)); } })]));
 		}
@@ -1154,7 +1172,7 @@
 		}
 		if (M.full) {
 			kids.push(el('div', { class: 'vp-row' }, [
-				field(tr('Appointment type'), select(S.cfg.types.map(function (t) { return [t.id, t.code + ' \u2013 ' + t.name]; }), M.typeId, function (v) { M.typeId = v; }, { id: 'vp-edit-type' })),
+				field(tr('Appointment type'), select(typeChoices(pract(r.practId), M.typeId, function (t) { return t.code + ' \u2013 ' + t.name; }), M.typeId, function (v) { M.typeId = v; }, { id: 'vp-edit-type' })),
 				field(tr('From'), input('time', M.start, function (v) { M.start = v; }, { id: 'vp-edit-from' })), field(tr('To'), input('time', M.end, function (v) { M.end = v; }, { id: 'vp-edit-to' }))]));
 		}
 		kids.push(field(tr('Name') + ' *', input('text', M.person, function (v) { M.person = v; }, { id: 'vp-person', autocomplete: 'off' }), 'vp-wide'),
@@ -1487,7 +1505,10 @@
 		return el('div', { class: 'vp-card' }, [el('p', { class: 'vp-hint' }, tr('Short code and colour appear on every slot in the calendar. Changes apply to slots created from now on.')),
 			clashes.length ? el('p', { class: 'vp-warn' }, tr('The Calendar app only knows named colours. These types get the same colour there: {codes}. Choose colours from the palette to keep them apart.', { codes: clashes.join(' / ') })) : null,
 			el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Short code'), tr('Name'), tr('Colour'), tr('Minutes'), tr('Cost'), tr('One-off resource'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, rows)]),
-			el('div', { class: 'vp-row' }, [button(tr('Add type'), function () { S.cfg.types.push({ id: rnd(4), code: 'NEU', name: '', color: C.PASTELS[S.cfg.types.length % 16][1], duration: 20, paid: true }); render(); }),
+			el('div', { class: 'vp-row' }, [button(tr('Add type'), function () {
+				// a new type is offered by nobody until it is switched on for a practitioner
+				S.cfg.practitioners.forEach(function (p) { if (!Array.isArray(p.types)) { p.types = S.cfg.types.map(function (t) { return t.id; }); } });
+				S.cfg.types.push({ id: rnd(4), code: 'NEU', name: '', color: C.PASTELS[S.cfg.types.length % 16][1], duration: 20, paid: true }); render(); }),
 				button(tr('Save'), function () { guard(Promise.resolve().then(validateTypes).then(function () { return save(); })); }, 'primary')])]);
 	}
 	function validateTypes() {
@@ -1508,11 +1529,15 @@
 				if (p.fixedCal && !calByKey(p.fixedCal)) { opts.push([p.fixedCal, tr('not available to you')]); }
 				calCell.push(select(opts, p.fixedCal || '', function (v) { p.fixedCal = v; }, { 'aria-label': tr('Existing calendar') }));
 			} else { calCell.push(el('div', { class: 'vp-hint' }, years.length ? years.join(' · ') : tr('The calendar is created when slots are first planned for a year.'))); }
+			calCell.push(el('div', { class: 'vp-typechips', role: 'group', 'aria-label': tr('Appointment types of {name}', { name: p.name || '…' }) }, [el('span', { class: 'vp-label' }, tr('Appointment types:'))].concat(S.cfg.types.map(function (t) {
+				var on = offers(p, t.id);
+				return el('button', { type: 'button', class: 'vp-typechip' + (on ? '' : ' vp-typechip-off'), 'aria-pressed': String(on), title: t.name + ' \u2013 ' + (on ? tr('offered; click to switch off') : tr('not offered; click to switch on')), onclick: function () { toggleType(p, t.id); render(); } }, badge(t.code, typeColor(t, p.id)));
+			}))));
 			var own = Object.keys(p.colors || {}).filter(function (k) { return C.isHex(p.colors[k]) && C.byId(S.cfg.types, k); }).length;
 			calCell.push(el('div', {}, button(tr('Own colours') + (own ? ' (' + own + ')' : ''), function () { S.colorPract = S.colorPract === p.id ? null : p.id; render(); }, '', { 'aria-expanded': String(S.colorPract === p.id) })));
 			if (S.colorPract === p.id) {
 				calCell.push(el('p', { class: 'vp-hint' }, tr('Own colours take precedence over the colours of the appointment types. Slots that exist keep their colour until they are rolled out again or applied to the future.')));
-				calCell.push(el('div', { class: 'vp-owncolors' }, S.cfg.types.map(function (t) {
+				calCell.push(el('div', { class: 'vp-owncolors' }, typesOf(p).map(function (t) {
 					var cur = C.isHex(p.colors[t.id]) ? p.colors[t.id].toUpperCase() : '', opts = [['', tr('System colour')]].concat(C.PASTELS.map(function (c) { return [c[1], tr(c[0])]; }));
 					if (cur && !C.PASTELS.some(function (c) { return c[1] === cur; })) { opts.push([cur, cur]); }
 					return el('div', { class: 'vp-row vp-row-mid' }, [badge(t.code, typeColor(t, p.id)), el('span', { class: 'vp-owncolor-name' }, t.name),
@@ -1520,12 +1545,12 @@
 						input('color', cur || (C.isHex(t.color) ? t.color : '#D3D3D3'), function (v) { p.colors[t.id] = v.toUpperCase(); render(); }, { 'aria-label': tr('Own colour for {code}', { code: t.code }) })]);
 				})));
 			}
-			return el('tr', {}, [el('td', {}, input('text', p.name, function (v) { p.name = v; }, { 'aria-label': tr('Name') })), el('td', {}, calCell),
-				el('td', {}, button(tr('Remove'), function () { if (root.confirm(tr('Remove {name}? Calendars and slots stay untouched.', { name: p.name }))) { S.cfg.practitioners.splice(i, 1); S.cfg.patterns = S.cfg.patterns.filter(function (x) { return x.practitionerId !== p.id; }); render(); } }))]);
+			return el('tr', {}, [el('td', {}, input('text', p.name, function (v) { p.name = v; }, { 'aria-label': tr('Name') })), el('td', { class: 'vp-c-wide' }, calCell),
+				el('td', { class: 'vp-actions' }, button(tr('Remove'), function () { if (root.confirm(tr('Remove {name}? Calendars and slots stay untouched.', { name: p.name }))) { S.cfg.practitioners.splice(i, 1); S.cfg.patterns = S.cfg.patterns.filter(function (x) { return x.practitionerId !== p.id; }); render(); } }))]);
 		});
 		return el('div', { class: 'vp-card' }, [el('p', { class: 'vp-hint' }, tr('What you may do here follows from your rights in Nextcloud alone. To let colleagues plan a calendar, share it with them in the Calendar app with write access.')),
-			el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Name'), tr('Calendar'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, rows)]),
-			el('div', { class: 'vp-row' }, [button(tr('Add practitioner'), function () { S.cfg.practitioners.push({ id: rnd(4), name: '', calMode: 'auto', calendars: {}, fixedCal: '', colors: {} }); render(); }),
+			el('table', { class: 'vp-table vp-cards' }, [el('thead', {}, el('tr', {}, [tr('Name'), tr('Calendar'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, rows)]),
+			el('div', { class: 'vp-row' }, [button(tr('Add practitioner'), function () { S.cfg.practitioners.push({ id: rnd(4), name: '', calMode: 'auto', calendars: {}, fixedCal: '', colors: {}, types: S.cfg.types.map(function (t) { return t.id; }) }); render(); }),
 				button(tr('Save'), function () { guard(Promise.resolve().then(function () { S.cfg.practitioners.forEach(function (p) { if (!String(p.name).trim()) { throw new Error(tr('Every practitioner needs a name.')); } }); return save(); })); }, 'primary')])]);
 	}
 
@@ -1777,6 +1802,7 @@
 		if (miss.length) { note(tr('Please fill in: {fields}.', { fields: miss.join(', ') }), 'error'); return Promise.resolve(); }
 		if (!p) { note(tr('Please choose a practitioner.'), 'error'); return Promise.resolve(); }
 		if (!t) { note(tr('Please choose an appointment type.'), 'error'); return Promise.resolve(); }
+		if (f.practId !== ANY && !offers(pract(f.practId), t.id)) { note(tr('{name} does not offer this appointment type. Choose another one, or assign it in the Practitioners tab.', { name: pract(f.practId).name }), 'error'); return Promise.resolve(); }
 		if (!C.isDate(f.from) || !C.isDate(f.to)) { note(tr('Please enter a start and an end date.'), 'error'); return Promise.resolve(); }
 		if (f.to < f.from) { note(tr('The end date is before the start date.'), 'error'); return Promise.resolve(); }
 		var w = { uid: 'vpw-' + rnd(8), status: 'wait', practId: p.id, typeCode: t.code, from: f.from, to: f.to, urgent: !!f.urgent, created: new Date(nowMs()), person: f.person.trim(), firstName: f.firstName.trim(),
@@ -1805,8 +1831,10 @@
 				.then(loadWaitTab).then(function () { note(tr('{person} is back on the list "{name}".', { person: C.fullName(cur), name: waitName(from) }), 'light'); });
 		});
 	}
+	/** The type in the form must be one the chosen practitioner offers; otherwise the first of theirs. */
+	function fitFormType(f) { var list = typesOf(f.practId && f.practId !== ANY ? pract(f.practId) : null); if (!C.byId(list, f.typeId)) { f.typeId = list.length ? list[0].id : ''; } }
 	/** An empty form; the practitioner is kept from the last entry or the filter, never guessed. */
-	function waitForm(practId) { var t = S.cfg && S.cfg.types[0]; return { practId: practId && practId !== ALL ? practId : '', person: '', firstName: '', phone: '', email: '', note: '', typeId: t ? t.id : '', from: today(), to: '', urgent: false, viaMail: false, viaSms: false }; }
+	function waitForm(practId) { var t = S.cfg && S.cfg.types[0], f = { practId: practId && practId !== ALL ? practId : '', person: '', firstName: '', phone: '', email: '', note: '', typeId: t ? t.id : '', from: today(), to: '', urgent: false, viaMail: false, viaSms: false }; if (S.cfg) { fitFormType(f); } return f; }
 	/**
 	 * "Find a slot" in the waiting list: the free slots this person could get, also slots that were never booked.
 	 * Bound to a practitioner: their slots over the whole period, the others' only within 72 hours.
@@ -1885,7 +1913,7 @@
 		if (!W.form) { W.form = waitForm(W.practId); }
 		var choices = ps.map(function (x) { return [x.id, x.name]; }), all = W.practId === ALL;
 		var f = W.form, kids = [el('p', { class: 'vp-hint' }, tr('People waiting for an earlier slot. When a patient cancels, the slot list shows who fits; the slot is offered to them only after you press "Offer". With "Find a slot" you can offer or book a free slot for one person right away.')),
-			el('div', { class: 'vp-row' }, [field(tr('Show'), select([[ALL, tr('All')]].concat(choices, [[ANY, tr('No preferred practitioner')]]), W.practId, function (v) { W.practId = v; W.rows = null; W.failed = false; if (v !== ALL) { W.form.practId = v; } render(); }, { id: 'vp-wl-pract' })),
+			el('div', { class: 'vp-row' }, [field(tr('Show'), select([[ALL, tr('All')]].concat(choices, [[ANY, tr('No preferred practitioner')]]), W.practId, function (v) { W.practId = v; W.rows = null; W.failed = false; if (v !== ALL) { W.form.practId = v; fitFormType(W.form); } render(); }, { id: 'vp-wl-pract' })),
 				button(tr('Show waiting list'), function () { guard(loadWaitTab()); }, 'primary'),
 				button(tr('Create the list'), function () { guard(createList()); }),
 				el('label', { class: 'vp-check' }, [input('checkbox', W.showDone, function (v) { W.showDone = v; render(); }), tr('Also show finished entries')])])];
@@ -1913,12 +1941,12 @@
 				}))]) : el('p', { class: 'vp-hint' }, tr('Nobody is waiting.')));
 		}
 		var form = el('div', { class: 'vp-card' }, [el('h3', {}, tr('Add to the waiting list')),
-			el('div', { class: 'vp-row' }, [field(tr('Practitioner') + ' *', select([['', tr('\u2013 please choose \u2013')]].concat(choices, [[ANY, tr('Any practitioner')]]), f.practId, function (v) { f.practId = v; }, { id: 'vp-wl-for' }))]),
+			el('div', { class: 'vp-row' }, [field(tr('Practitioner') + ' *', select([['', tr('\u2013 please choose \u2013')]].concat(choices, [[ANY, tr('Any practitioner')]]), f.practId, function (v) { f.practId = v; fitFormType(f); render(); }, { id: 'vp-wl-for' }))]),
 			el('div', { class: 'vp-row' }, [field(tr('Name') + ' *', input('text', f.person, function (v) { f.person = v; }, { id: 'vp-wl-person', autocomplete: 'off' })),
 				field(tr('First name') + ' *', input('text', f.firstName, function (v) { f.firstName = v; }, { id: 'vp-wl-first', autocomplete: 'off' })),
 				field(tr('Phone') + ' *', input('tel', f.phone, function (v) { f.phone = v; }, { id: 'vp-wl-phone', autocomplete: 'off' })),
 				field(tr('Email (optional)'), input('email', f.email, function (v) { f.email = v; }, { id: 'vp-wl-email', autocomplete: 'off' }))]),
-			el('div', { class: 'vp-row' }, [field(tr('Appointment type'), select(S.cfg.types.map(function (t) { return [t.id, t.code + ' – ' + t.name]; }), f.typeId, function (v) { f.typeId = v; }, { id: 'vp-wl-type' })),
+			el('div', { class: 'vp-row' }, [field(tr('Appointment type'), select(typeChoices(f.practId && f.practId !== ANY ? pract(f.practId) : null, '', function (t) { return t.code + ' – ' + t.name; }), f.typeId, function (v) { f.typeId = v; }, { id: 'vp-wl-type' })),
 				field(tr('Earliest'), input('date', f.from, function (v) { f.from = v; }, { id: 'vp-wl-from' })), field(tr('Latest'), input('date', f.to, function (v) { f.to = v; }, { id: 'vp-wl-to' })),
 				el('label', { class: 'vp-check' }, [input('checkbox', f.urgent, function (v) { f.urgent = v; }, { id: 'vp-wl-urgent' }), tr('Urgent')])]),
 			el('div', { class: 'vp-row' }, [el('label', { class: 'vp-check' }, [input('checkbox', f.viaMail, function (v) { f.viaMail = v; }, { id: 'vp-wl-mail' }), tr('May be offered a slot by email')]),

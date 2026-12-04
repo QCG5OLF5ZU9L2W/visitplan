@@ -42,3 +42,10 @@ Dann sorgt VisitPlan dafür, dass immer 12 Wochen im Voraus Termine da sind.
 Die Termine im Kalender folgen noch dem alten Plan. Mit
 **Änderungen für die Zukunft übernehmen** ersetzt VisitPlan die freien Termine ab einem Tag.
 Belegte Termine bleiben. Passen sie nicht mehr, können Sie sie zur Absage markieren.
+
+## Welche Terminarten eine Ärztin anbietet
+
+Im Reiter **Behandler** stehen unter jeder Ärztin die Kürzel aller Terminarten. Ein Klick schaltet
+eine Terminart für sie ein oder aus, danach **Speichern**. Im Wochenplan, beim Ändern eines Termins
+und auf der Nachrückliste stehen dann nur noch ihre Terminarten zur Auswahl. Ein Block mit rot
+gestricheltem Rahmen hat eine Terminart, die sie nicht mehr anbietet.

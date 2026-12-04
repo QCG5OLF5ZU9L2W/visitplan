@@ -523,5 +523,12 @@
 "{n} entries are now on the one waiting list. The old lists can be deleted in the Tasks app once no service writes to them any more.": "{n} Einträge stehen jetzt auf der einen Nachrückliste. Die alten Listen können Sie in der App „Aufgaben“ löschen, sobald kein Dienst mehr hineinschreibt.",
 "Create the list": "Liste anlegen",
 "{n} people still wait on the lists of earlier versions. Merge them into the one waiting list.": "{n} Nachrücker stehen noch auf Listen früherer Versionen. Führen Sie sie in die eine Nachrückliste zusammen.",
-"Merge lists": "Listen zusammenführen"
+"Merge lists": "Listen zusammenführen",
+"{name} does not offer this appointment type. Choose another one, or assign it in the Practitioners tab.": "{name} bietet diese Terminart nicht an. Wählen Sie eine andere oder weisen Sie sie im Reiter „Behandler“ zu.",
+"{name} no longer offers {code}.": "{name} bietet {code} nicht mehr an.",
+"No appointment type is assigned to this practitioner. Assign types in the Practitioners tab.": "Diesem Behandler ist keine Terminart zugewiesen. Weisen Sie Terminarten im Reiter „Behandler“ zu.",
+"Appointment types of {name}": "Terminarten von {name}",
+"Appointment types:": "Terminarten:",
+"offered; click to switch off": "angeboten; zum Abschalten klicken",
+"not offered; click to switch on": "nicht angeboten; zum Einschalten klicken"
 }
