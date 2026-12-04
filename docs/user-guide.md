@@ -8,7 +8,7 @@ VisitPlan has eight tabs. This guide follows the order in which you need them th
 
 Add everyone whose office hours you plan. For each practitioner you choose where the slots go:
 
-- **New calendar per year (automatic):** VisitPlan creates a calendar such as "Office hours Dr. Müller 2027" the first time you plan slots for that year. A finished year can later be archived or deleted as a whole.
+- **New calendar per year (automatic):** VisitPlan creates a calendar such as "Office hours Dr. Müller 2027" the first time you plan slots for that year. A finished year can later be archived or deleted as a whole. If you delete your own calendar of a year in the Calendar app, VisitPlan makes a new one the next time you roll out for that year; slots and bookings of the deleted calendar do not come back.
 - **Use an existing calendar:** choose one of the calendars you may write to, including calendars shared with you.
 
 **Own colours:** by default a type has the same colour for everyone. Under "Own colours" a practitioner can get a different colour for single types; it takes precedence over the colour of the type. Slots that exist keep their colour until they are rolled out again or applied to the future.

@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 02.12.2026, Version 0.5.31, Zweig `main`.
+Stand: 04.12.2026, Version 0.5.32, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -38,6 +38,12 @@ Die vorige Sitzung endete, weil der Chat zu lang wurde. Stand zum Schluss:
   richtig, die Listen gab es bis 0.5.25 erst beim ersten Nachrücker.
 - **Wartet auf Weisung, nicht bauen:** Anmerkung beim Festhalten und Buchen (Offener Punkt 22).
   Antwort steht im Abstimmungspapier.
+- **Behoben in 0.5.32 (Fehlermeldung 04.12.2026):** Der Auftraggeber hat den Kalender „Dr. Anja
+  Fünfstück 2027“ bewusst gelöscht, um neu auszurollen; VisitPlan meldete „nicht verfügbar“. Jetzt:
+  Ein eigener Kalender (Schlüssel beginnt mit dem eigenen Nutzernamen), den Nextcloud nicht mehr
+  zeigt, gilt als gelöscht. Ansichten zeigen für das Jahr nichts, Ausrollen legt einen neuen an und
+  trägt ihn in die Planungsdaten ein. Fremde Kalender ohne Freigabe melden weiter „nicht verfügbar“.
+  Gleiches für die Nachrückliste. Vor dem Schreiben liest VisitPlan die Kalender neu.
 - **Behoben in 0.5.31 (Fehlermeldung 02.12.2026, „Change entry (HTTP 415)“):** Jede Änderung an
   einem Nachrücker schrieb `CREATED`, `DUE` und `PRIORITY` doppelt (seit 0.5.21: sie landeten beim
   Lesen in `extra`); Nextcloud lehnt das ab. Betraf Dringend, Entfernen, Anbieten, Zusage/Absage,

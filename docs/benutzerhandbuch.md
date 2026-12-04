@@ -8,7 +8,7 @@ VisitPlan hat acht Reiter. Dieses Handbuch folgt der Reihenfolge, in der Sie sie
 
 Legen Sie alle an, deren Sprechzeiten Sie planen. Für jeden Behandler wählen Sie, wohin die Termine geschrieben werden:
 
-- **Neuer Kalender pro Jahr (automatisch):** VisitPlan legt einen Kalender wie „Sprechzeiten Dr. Müller 2027“ an, sobald Sie zum ersten Mal Termine für dieses Jahr planen. Ein abgeschlossenes Jahr lässt sich später als Ganzes archivieren oder löschen.
+- **Neuer Kalender pro Jahr (automatisch):** VisitPlan legt einen Kalender wie „Sprechzeiten Dr. Müller 2027“ an, sobald Sie zum ersten Mal Termine für dieses Jahr planen. Ein abgeschlossenes Jahr lässt sich später als Ganzes archivieren oder löschen. Löschen Sie Ihren eigenen Kalender eines Jahres in der Kalender-App, legt VisitPlan beim nächsten Ausrollen für dieses Jahr einen neuen an; Termine und Buchungen des gelöschten Kalenders kommen nicht zurück.
 - **Vorhandenen Kalender verwenden:** Wählen Sie einen der Kalender, in die Sie schreiben dürfen, auch für Sie freigegebene.
 
 **Eigene Farben:** Standardmäßig hat eine Terminart für alle dieselbe Farbe. Unter „Eigene Farben“ bekommt ein Behandler für einzelne Terminarten eine abweichende Farbe; sie hat Vorrang vor der Farbe der Terminart. Vorhandene Termine behalten ihre Farbe, bis sie neu ausgerollt oder für die Zukunft übernommen werden.

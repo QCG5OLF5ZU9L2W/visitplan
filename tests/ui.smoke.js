@@ -670,5 +670,19 @@ const count = (f) => slotsIn().filter(f).length;
 	assert.equal(ow.status, 'gone'); assert.equal(ow.moved, 'vpw-alt1'); assert.ok(events[inOld].ics.includes('X-VISITPLAN-MOVED:vpw-alt1'));
 	assert.ok(!byId('vp-wl-old'), 'nothing left to merge'); assert.equal(wlRows().filter(r => r.textContent.includes('Anton Alt')).length, 1, 'shown once'); assert.equal(logEntries[0].action, 'waitMerge');
 	}
+	// ----- 0.5.32: an own calendar deleted on purpose is made anew when rolling out; someone else's stays an error -----
+	{
+		const pl = JSON.parse(stored.payload).practitioners.find(x => x.id === lo.practId), oldKey = pl.calendars['2027'], oldCal = cals.find(c => c.key === oldKey);
+		cals.splice(cals.indexOf(oldCal), 1); Object.keys(events).filter(h => h.startsWith(oldCal.href)).forEach(h => delete events[h]);
+		await click('Weekly pattern'); await click('Pattern'); const ps = all(n => n.tagName === 'select'); ps[0].value = pl.id; fire(ps[0], 'change'); await flush();
+		await setVal(rollDates()[0], '2027-11-01'); await setVal(rollDates()[1], '2027-11-05'); await click('Preview'); noError();
+		await click('Roll out now'); noError();
+		const newKey = JSON.parse(stored.payload).practitioners.find(x => x.id === pl.id).calendars['2027'];
+		assert.ok(newKey && newKey !== oldKey, 'a new calendar for 2027'); const newCal = cals.find(c => c.key === newKey);
+		assert.ok(Object.keys(events).some(h => h.startsWith(newCal.href) && /BEGIN:VEVENT/.test(events[h].ics)), 'slots in the new calendar');
+		const other = UI.state().cfg.practitioners.find(x => x.id === pl.id); other.calendars['2027'] = 'someone-else/visitplan-x-2027';
+		await click('Preview'); assert.ok(/not available to you/.test(noteText()), 'a calendar of someone else: ask to share');
+		other.calendars['2027'] = newKey;
+	}
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });

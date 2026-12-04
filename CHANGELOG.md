@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.32
+
+### Fixed
+- A calendar of a year that the user deleted on purpose blocked every view and rollout with "not available to you". Nextcloud always shows users their own calendars, so an own calendar that is missing was deleted: views show no slots for that year, and rolling out makes a new calendar. Calendars of other users that are not shared still give the message. The same holds for the waiting list. The calendars are read again before writing, so a calendar deleted while VisitPlan is open is noticed too
+
 ## 0.5.31
 
 ### Fixed

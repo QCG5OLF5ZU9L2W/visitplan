@@ -958,13 +958,25 @@
 	function calByKey(key) { for (var i = 0; i < S.cals.length; i++) { if (S.cals[i].key === key) { return S.cals[i]; } } return null; }
 	function calKey(p, year) { return p.calMode === 'fixed' ? (p.fixedCal || '') : ((p.calendars || {})[year] || ''); }
 	/** Calendar of a practitioner for one year; created on demand in automatic mode. */
+	/** A calendar or list key ("owner/uri") of the signed-in user: Nextcloud always shows a user their own calendars, so if it is missing, it was deleted. */
+	function ownKey(key) { return !!key && !!S.uid && key.split('/')[0] === S.uid; }
 	function ensureCal(p, year, create) {
+		// before writing, read the calendars again: one may have been deleted since the page was opened
+		var fresh = create ? D.listCalendars().then(function (l) { S.cals = l; }, function () {}) : Promise.resolve();
+		return fresh.then(function () { return ensureCalNow(p, year, create); });
+	}
+	function ensureCalNow(p, year, create) {
 		var key = calKey(p, year), cal = key ? calByKey(key) : null;
 		if (cal) {
 			if (!cal.writable) { return Promise.reject(new Error(tr('The calendar "{name}" is read-only for you.', { name: cal.displayname }))); }
 			return Promise.resolve(cal);
 		}
 		if (p.calMode === 'fixed' && !key) { return Promise.reject(new Error(tr('No calendar is selected for {name}.', { name: p.name }))); }
+		if (key && p.calMode !== 'fixed' && ownKey(key)) {
+			// the user's own calendar of the year is gone: deleted on purpose; there are no slots to show, and rolling out makes a new one
+			if (!create) { return Promise.resolve(null); }
+			delete p.calendars[year]; key = '';
+		}
 		if (key) { return Promise.reject(new Error(tr('The calendar of {name} for {year} is not available to you. Ask its owner to share it with you.', { name: p.name, year: year }))); }
 		if (!create) { return Promise.resolve(null); }
 		var uri = 'visitplan-' + slug(p.name) + '-' + year + '-' + rnd(2);
@@ -2505,7 +2517,7 @@
 			return Promise.resolve(list);
 		}
 		if (key && !create) { return Promise.resolve(null); }
-		if (key) { return Promise.reject(new Error(tr('The waiting list is not available to you. Ask its owner to share it with you.'))); }
+		if (key && !ownKey(key)) { return Promise.reject(new Error(tr('The waiting list is not available to you. Ask its owner to share it with you.'))); }
 		if (!create) { return Promise.resolve(null); }
 		var uri = 'visitplan-waitlist-' + rnd(4);
 		return D.makeCalendar(uri, tr('Waiting list'), '#F5DEB3', 'VTODO').then(function () { return D.listCalendars('VTODO'); }).then(function (lists) {
