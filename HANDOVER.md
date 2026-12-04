@@ -621,6 +621,33 @@ Nach Dringlichkeit, das Wichtigste zuerst.
     sich den Arzt eines Eintrags nicht merken. Danach: alte Listen nicht mehr mitlesen, Felder
     `waitlists` aus den Planungsdaten nehmen (dann `VERSION` 2). In der echten Nextcloud prüfen:
     „Listen zusammenführen“ (gleiche `UID` in zwei Listen), Behandler ändern, „Rückgängig“.
+26. **Folgetermine und Terminketten** (Wunsch 04.12.2026, **geplant, nicht entschieden, nicht
+    gebaut**). Entwurf:
+    - **Folgetermin:** An einem belegten Termin „Folgetermin“: Abstand (z. B. 6 Wochen, 3 Monate),
+      Spielraum (± Tage), Terminart (vorgegeben: dieselbe), Behandler (derselbe). VisitPlan zeigt
+      die freien Termine um das Zieldatum, nächstgelegener zuerst; „Belegen“ übernimmt die Person.
+      Kein passender Termin: „Auf die Nachrückliste“ mit Zeitraum = Zieldatum ± Spielraum.
+    - **Terminkette:** im Reiter „Terminarten“ benannte Ketten, Schritte aus Terminart, Abstand
+      zum vorigen Schritt und Spielraum. Am belegten ersten Termin „Kette planen“: VisitPlan sucht
+      je Schritt den nächstgelegenen freien Termin, zeigt den Vorschlag als Liste, der Empfang
+      ändert einzelne Zeilen und belegt alle mit einem Klick (Protokoll mit Rückgängig).
+    - **Kalendereintrag:** neues Feld `X-VISITPLAN-CHAIN` (gemeinsame Kennung der Kette) und
+      `X-VISITPLAN-STEP` (Nummer), damit die Liste Zusammengehöriges zeigt und bei einer Absage
+      fragt, ob die übrigen Termine bleiben. Schnittstelle: johm/John bekommen die Felder mitgeteilt.
+    - **Offen:** Welche Ketten nutzt die Praxis (Schritte, Abstände)? Bucht die Kette nur über
+      freie Termine oder darf sie Termine anlegen? (Vorschlag: nur freie.)
+27. **Verspätung melden** (Wunsch 04.12.2026, **geplant, nicht entschieden, nicht gebaut**). Entwurf:
+    - Im Reiter „Termine“ für den heutigen Tag je Behandler „Verspätung melden“: Minuten (15, 30,
+      45, 60 oder frei), gilt ab jetzt bis Tagesende oder bis „Verspätung aufheben“.
+    - VisitPlan schreibt die Verspätung in die Planungsdaten (`delays`: Behandler, Minuten, seit,
+      Datum), nicht in jeden Termin: ein Schreibvorgang, sofort aufhebbar, keine Patientendaten.
+    - John/johm benachrichtigt die Patienten der noch nicht begonnenen, belegten Termine dieses
+      Behandlers heute: SMS, wenn am Termin „SMS-Erinnerung“ steht, sonst Mail, wenn eine Adresse
+      da ist. Änderung der Minuten: neue Nachricht nur bei mindestens 15 Minuten Unterschied.
+    - VisitPlan zeigt die Verspätung in der Terminliste an den betroffenen Terminen.
+    - **Offen:** ab wie vielen Minuten Nachricht? Wer darf melden (jeder mit Zugriff, wie bisher)?
+      Text der Nachricht (macht johm). Zustimmung John/johm (Papier, Abschnitt „Verspätung“).
+
 
 ## Bekannte Schwächen
 
