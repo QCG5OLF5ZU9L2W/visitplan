@@ -324,6 +324,15 @@ ok('waiting list: entry as a task, who fits a slot, time to answer', () => {
 	['CREATED', 'DUE', 'PRIORITY', 'DTSTART', 'X-JOHN-REF'].forEach(n => assert.equal(once.split('\r\n').filter(l => l.startsWith(n + ':') || l.startsWith(n + ';')).length, 1, n + ' once'));
 	const doubled = C.buildTodo(Object.assign({}, a, { extra: ['DUE;VALUE=DATE:20270101', 'CREATED:20261201T080000Z', 'PRIORITY:9'] }));
 	assert.equal(doubled.split('\r\n').filter(l => /^(DUE|CREATED|PRIORITY)[;:]/.test(l)).length, 3, 'doubles of earlier versions are dropped');
+	// the same person twice on the waiting list
+	const pw = (first, last, phone, extra) => Object.assign({ uid: Math.random().toString(36), status: 'wait', firstName: first, person: last, phone: phone }, extra || {});
+	assert.equal(C.phoneKey('+49 151 555-0101'), '01515550101'); assert.equal(C.phoneKey('0049 151 5550101'), '01515550101');
+	assert.ok(C.sameWaiter(pw('Erika', 'Muster', '1'), pw(' erika ', 'MUSTER', '2')), 'same name, any phone');
+	assert.ok(C.sameWaiter(pw('Erika', 'Muster', '0151 5550101'), pw('Erika', 'Mustermann', '+49 151 5550101')), 'same first name and phone');
+	assert.ok(!C.sameWaiter(pw('Erika', 'Muster', '0151 5550101'), pw('Lena', 'Muster', '0151 5550101')), 'a daughter on the same phone is someone else');
+	assert.ok(!C.sameWaiter(pw('Erika', 'Muster', ''), pw('Erika', 'Probe', '')), 'no phone, other name');
+	assert.equal(C.duplicateWaiter(pw('Erika', 'Muster', '1'), [pw('Erika', 'Muster', '1', { status: 'gone' }), pw('Erika', 'Muster', '1', { status: 'booked' })]), null, 'closed entries do not count');
+	assert.ok(C.duplicateWaiter(pw('Erika', 'Muster', '1'), [pw('Erika', 'Muster', '9', { status: 'offered' })]), 'an offer running counts');
 	// time to answer
 	const dl = (date, h) => C.offerDeadline(new Date(date + 'T' + h + ':00:00Z'), now).toISOString();
 	assert.equal(dl('2027-01-20', '09'), '2027-01-12T08:00:00.000Z', 'more than 3 days: 24 hours');

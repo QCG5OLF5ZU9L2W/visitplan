@@ -60,7 +60,18 @@ Es muss niemand absagen. Gibt es schon einen freien Termin, geht es auch so:
 In der Spalte **Behandler** eine andere Ärztin wählen oder **Jeder Behandler**. Das gilt sofort.
 Oben erscheint kurz „… steht jetzt auf der Liste …“ mit **Rückgängig**. Das geht 30 Sekunden lang.
 
+## Wenn die Praxis absagt
+
+Urlaub oder weniger Personal: Die betroffenen Termine stehen in **Termine** als „abzusagen“. Beim
+Patienten auf **Auf die Nachrückliste** klicken, oder bei mehreren auf **Alle auf die
+Nachrückliste**. Sie stehen dann dringend auf der Liste, bei derselben Ärztin.
+
 ## Gut zu wissen
+
+- Wer schon wartet, kann nicht ein zweites Mal eingetragen werden. VisitPlan sagt, seit wann.
+- Ist das Datum „spätestens“ vorbei, verschwindet der Eintrag beim nächsten Öffnen von selbst.
+- Ein roter Hinweis am Eintrag heißt: Diese Ärztin bietet die Terminart nicht (mehr) an. Eine
+  andere Ärztin oder **Jeder Behandler** wählen.
 
 - **Wer passt?** Die Terminart muss stimmen und der Termin im Zeitraum liegen. Ist der Termin
   weiter als 3 Tage weg, muss auch der Behandler stimmen. Kurz vorher passt jeder Behandler.

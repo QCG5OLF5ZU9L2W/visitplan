@@ -531,7 +531,27 @@
   "Appointment types of {name}": "Terminarten von {name}",
   "Appointment types:": "Terminarten:",
   "offered; click to switch off": "angeboten; zum Abschalten klicken",
-  "not offered; click to switch on": "nicht angeboten; zum Einschalten klicken"
+  "not offered; click to switch on": "nicht angeboten; zum Einschalten klicken",
+  "{n} people waiting for {name} go to \"Any practitioner\".": "{n} Nachrücker, die auf {name} warten, kommen zu „Jeder Behandler“.",
+  "Moving the waiting list": "Nachrücker werden umgesetzt",
+  "{n} people waiting for {name} now take any practitioner. Save to remove {name}.": "{n} Nachrücker von {name} stehen jetzt bei „Jeder Behandler“. Speichern Sie, um {name} zu entfernen.",
+  "{n} people wait for {code} at {name}. After saving they no longer fit; the waiting list marks them so you can choose another practitioner.": "{n} Nachrücker warten bei {name} auf {code}. Nach dem Speichern passen sie nicht mehr; die Nachrückliste markiert sie, damit Sie einen anderen Behandler wählen.",
+  "{n} patients shown whose appointment the practice cancels.": "{n} Patienten gezeigt, deren Termin die Praxis absagt.",
+  "Put all of them on the waiting list": "Alle auf die Nachrückliste",
+  "Put on the waiting list": "Auf die Nachrückliste",
+  "{n} people on the waiting list wait for {code}. Remove them there or wait until they are done.": "{n} Nachrücker warten auf {code}. Entfernen Sie sie dort oder warten Sie, bis sie erledigt sind.",
+  "Closing expired entries": "Abgelaufene Einträge werden geschlossen",
+  "{person} is already on the waiting list (added on {date}, {list}).": "{person} steht schon auf der Nachrückliste (eingetragen am {date}, {list}).",
+  "Appointment on {date} at {time} cancelled by the practice": "Termin am {date} um {time} von der Praxis abgesagt",
+  "Putting on the waiting list": "Auf die Nachrückliste setzen",
+  "{n} put on the waiting list as urgent.": "{n} als dringend auf die Nachrückliste gesetzt.",
+  "{n} were on it already.": "{n} standen schon darauf.",
+  "Removed practitioner": "Entfernter Behandler",
+  "The appointment type {code} no longer exists.": "Die Terminart {code} gibt es nicht mehr.",
+  "This practitioner was removed. Choose another one.": "Dieser Behandler wurde entfernt. Wählen Sie einen anderen.",
+  "{name} does not offer {code}. Choose another practitioner.": "{name} bietet {code} nicht an. Wählen Sie einen anderen Behandler.",
+  "Closed {n} entries of the waiting list whose latest date had passed": "{n} Einträge der Nachrückliste geschlossen, deren spätestes Datum vorbei war",
+  "Put {n} patients whose appointment the practice cancels on the waiting list": "{n} Patienten, deren Termin die Praxis absagt, auf die Nachrückliste gesetzt"
  },
  "pluralForm": "nplurals=2; plural=(n != 1);"
 }

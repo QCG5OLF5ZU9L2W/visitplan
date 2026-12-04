@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 04.12.2026, Version 0.5.33, Zweig `main`.
+Stand: 04.12.2026, Version 0.5.34, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -38,6 +38,32 @@ Die vorige Sitzung endete, weil der Chat zu lang wurde. Stand zum Schluss:
   richtig, die Listen gab es bis 0.5.25 erst beim ersten Nachrücker.
 - **Wartet auf Weisung, nicht bauen:** Anmerkung beim Festhalten und Buchen (Offener Punkt 22).
   Antwort steht im Abstimmungspapier.
+- **Entschieden am 04.12.2026 (Auftraggeber, auf meine Liste fachlicher Mängel), gebaut in 0.5.34:**
+  1. „Behandler ändern“ bietet nur Ärzte an, die die Terminart des Nachrückers anbieten, dazu
+     „Jeder Behandler“.
+  2. Nachrücker, deren Arzt ihre Terminart nicht (mehr) anbietet, bekommen in der Liste einen
+     Warnhinweis; beim Abschalten einer Terminart sagt VisitPlan, wie viele Nachrücker betroffen sind.
+  3. Behandler entfernen: seine offenen Nachrücker gehen auf „Jeder Behandler“ (Hinweis vorher).
+  4. Terminart löschen: verweigert, solange Muster oder offene Nachrücker sie nutzen; die Meldung
+     sagt, wo.
+  5. Abgelaufene Nachrücker („spätestens“ vorbei, Zustand wartet): Auftraggeber „löschen“. Gebaut
+     wie „Entfernen“: Eintrag wird `CANCELLED` (verschwindet aus der Liste, bleibt als Geschichte),
+     beim Öffnen der Nachrückliste, Protokoll `waitExpire`. Kein hartes Löschen (Grundsatz „nichts
+     wird einfach gelöscht“); wenn der Auftraggeber wirklich Löschen will, eigener Schritt.
+  6. Doubletten werden verhindert: Eintragen wird abgelehnt, wenn schon ein offener Eintrag (wartet
+     oder Angebot läuft) mit gleichem Vor- und Nachnamen oder gleichem Vornamen und gleicher
+     Telefonnummer (nur Ziffern, +49/0049 = 0) besteht. Regel `C.sameWaiter`. johm soll dieselbe
+     Regel anwenden (Papier).
+  7. Absagen durch die Praxis: In „Termine“ bei „abzusagen“/„abgesagt“ mit Person ein Knopf „Auf die
+     Nachrückliste“, und bei Filter „abzusagen“ ein Knopf für alle gezeigten. Der Eintrag: dringend,
+     gleicher Arzt, gleiche Terminart, von heute bis 4 Wochen nach dem alten Termin, Angebot per
+     Anruf, Anmerkung „Termin am … von der Praxis abgesagt“. Doubletten werden übersprungen.
+  - **Bestätigung nach „Belegen“ schickt johm** (Auftraggeber: „sonst weiß der Patient ja nichts“).
+    Vorschlag im Papier: johm bestätigt jeden Eintrag `COMPLETED` mit `X-VISITPLAN-BOOKED`, den es
+    noch nicht bestätigt hat, und merkt sich das in einer eigenen Zeile im Eintrag (VisitPlan
+    behält fremde Zeilen).
+  - **Keine Dauer je Arzt:** Terminarten sind nur Schlagworte (Auftraggeber).
+  - **Punkt 22** dem Auftraggeber erklärt, Entscheidung offen.
 - **Gebaut in 0.5.33 (Auftraggeber, 04.12.2026: „jeder Behandler hat seine individuellen
   Terminarten … die angelegten Terminarten werden hier dem Behandler zugewiesen“):** Im Reiter
   „Behandler“ eine Zeile „Terminarten“ mit allen Kürzeln, ein Klick schaltet ein/aus (`p.types`,

@@ -139,6 +139,14 @@ entries into the one list with the same `UID` and every line, and closes the old
 practitioner or year and deletes no list; the old ones can be deleted in the Tasks app once no
 service writes to them.
 
+**From 0.5.34:** an entry still waiting whose `DUE` has passed is closed (`CANCELLED`) when the
+waiting list is opened; it is not deleted. VisitPlan refuses a second open entry (waiting or
+offered) of the same person: same first and last name, or same first name and same phone number
+(digits only, `+49`/`0049` read as `0`); services should apply the same rule. A patient whose
+appointment the practice cancels (state "to be cancelled" or "cancelled") can be put on the list
+from the slot list: urgent, same practitioner and type, from today until four weeks after the old
+date, offer by phone only, with the old date in the note.
+
 | Property | Content | Example |
 | --- | --- | --- |
 | `UID` | Unique identifier | `vpw-3f9a…` |

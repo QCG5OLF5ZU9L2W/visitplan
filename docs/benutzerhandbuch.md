@@ -130,6 +130,16 @@ im Reiter „Nachrückliste“ legt sie sofort an. Geben Sie sie in Nextcloud al
 brauchen, wie die Kalender. Auf wen jemand wartet, steht im Eintrag: In der Spalte „Behandler“ der
 Liste wählen Sie einen anderen Behandler oder „Jeder Behandler“; „Rückgängig“ bleibt 30 Sekunden.
 
+Die Nachrückliste hält sich selbst sauber: Wessen spätestes Datum vorbei ist, verschwindet beim
+Öffnen aus der Liste (geschlossen, wie mit „Entfernen“). Dieselbe Person lässt sich nicht zweimal
+eintragen; VisitPlan sagt, wann und wo sie schon wartet. Die Spalte „Behandler“ bietet nur Behandler
+an, die die Terminart der Person anbieten; ein Warnhinweis erscheint, wenn der Behandler entfernt
+wurde oder die Art nicht mehr anbietet. Wer einen Behandler entfernt, setzt dessen Nachrücker auf
+„Jeder Behandler“. Eine Terminart lässt sich nicht löschen, solange jemand darauf wartet. Sagt die
+Praxis Termine ab (Urlaub, reduzierte Besetzung), bietet die Terminliste bei jedem betroffenen
+Patienten „Auf die Nachrückliste“ und bei mehreren „Alle auf die Nachrückliste“: Sie warten dann
+dringend auf denselben Behandler und dieselbe Terminart.
+
 Bis 0.5.29 hatten jeder Behandler und die Praxis je Jahr eine Liste. Diese werden weiter gelesen.
 Stehen dort noch Nachrücker, sagt der Reiter es; „Listen zusammenführen“ bringt sie auf die eine
 Liste. Die alten Listen löschen Sie in der App „Aufgaben“, sobald kein Dienst mehr hineinschreibt.

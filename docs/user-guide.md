@@ -130,6 +130,15 @@ rollout, so a service such as John finds it before anybody is on it; "Create the
 calendars. Whom a person waits for is noted in the entry: choose another practitioner, or "Any
 practitioner", in the "Practitioner" column of the list; "Undo" stays for 30 seconds.
 
+The waiting list keeps itself tidy: a person whose latest date has passed leaves the list when it
+is opened (closed, as with "Remove"). The same person cannot be added twice; VisitPlan says when
+and where they already wait. The "Practitioner" column offers only practitioners who offer the
+person's type; a warning shows when the practitioner was removed or no longer offers it. Removing
+a practitioner moves the people waiting for them to "Any practitioner". A type cannot be removed
+while people wait for it. When the practice cancels appointments (vacation, reduced staffing), the
+slot list offers "Put on the waiting list" for each patient affected, and "Put all of them on the
+waiting list" when several are shown: they wait as urgent for the same practitioner and type.
+
 Up to 0.5.29 each practitioner and the practice had a list per year. These are still read. When
 people still wait there, the tab says so; "Merge lists" puts them on the one list. Delete the old
 lists in the Tasks app once no service writes to them any more.

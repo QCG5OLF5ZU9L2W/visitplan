@@ -197,3 +197,7 @@
 .vp-owncolor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 720px) { .vp-owncolors .vp-row { grid-template-columns: max-content 1fr; } }
 .vp-owncolors .vp-row > .vp-badge { justify-self: start; }
+.vp-app .vp-note.vp-note-warn { background: #fff4d6; border-color: #e0b84a; color: #5a4300; }
+/* on narrow screens a table that is no card list scrolls inside its card instead of widening the page */
+@media (max-width: 720px) { .vp-app table.vp-table:not(.vp-cards) { display: block; max-width: 100%; overflow-x: auto; } }
+

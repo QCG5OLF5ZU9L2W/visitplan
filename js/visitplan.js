@@ -323,6 +323,21 @@
 		phone: ['telefon', 'telefonnummer', 'phone', 'tel', 'mobil'], sms: ['sms-erinnerung', 'sms erinnerung', 'sms-reminder', 'sms reminder', 'sms'], note: ['anmerkung', 'anmerkungen', 'bemerkung', 'notiz', 'note', 'remark', 'comment'], reason: ['grund', 'reason'] };
 	var YES = /^(ja|j|yes|y|x|1|true|oui|si|s\u00ED|tak)$/i;
 	/** First name, then name: the order used in the title and in lists. */
+	/** Phone number reduced to its digits, +49 and 0049 written as 0, for comparing. */
+	function phoneKey(s) { var d = String(s || '').replace(/^\s*\+/, '00').replace(/\D/g, ''); return d.replace(/^0049/, '0'); }
+	function nameKey(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+	/**
+	 * The same person twice on the waiting list: same first and last name, or same first name and same phone number
+	 * (a typo in the last name, or a married name). Members of a family sharing one phone have different first names.
+	 */
+	function sameWaiter(a, b) {
+		var fa = nameKey(a.firstName), fb = nameKey(b.firstName);
+		if (!fa || fa !== fb) { return false; }
+		if (nameKey(a.person) && nameKey(a.person) === nameKey(b.person)) { return true; }
+		var pa = phoneKey(a.phone); return pa.length >= 5 && pa === phoneKey(b.phone);
+	}
+	/** An open entry (waiting, or offered) of the same person in `rows`, if there is one. */
+	function duplicateWaiter(w, rows) { return (rows || []).filter(function (x) { return x.uid !== w.uid && (x.status === 'wait' || x.status === 'offered') && sameWaiter(w, x); })[0] || null; }
 	function fullName(ev) { return [ev.firstName, ev.person].filter(Boolean).join(' '); }
 	/** The two fixed lines on top of the template: the link to the slot in VisitPlan and the required fields. */
 	var LINK_LINE = '\u25B6 In VisitPlan bearbeiten: ', REQUIRED_LINE = 'Pflichtfelder: Name, Vorname, Telefon';
@@ -691,7 +706,7 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, overlappingBlocks: overlappingBlocks, todoToObj: todoToObj, todoSummary: todoSummary, buildTodo: buildTodo, matchWaiters: matchWaiters, slotsForWaiter: slotsForWaiter, offerDeadline: offerDeadline, reservedNote: reservedNote, WAIT_STATUS: WAIT_STATUS, DISPLAY: DISPLAY };
+		summaryFor: summaryFor, fullName: fullName, phoneKey: phoneKey, sameWaiter: sameWaiter, duplicateWaiter: duplicateWaiter, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, overlappingBlocks: overlappingBlocks, todoToObj: todoToObj, todoSummary: todoSummary, buildTodo: buildTodo, matchWaiters: matchWaiters, slotsForWaiter: slotsForWaiter, offerDeadline: offerDeadline, reservedNote: reservedNote, WAIT_STATUS: WAIT_STATUS, DISPLAY: DISPLAY };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /**
@@ -960,6 +975,24 @@
 		if (!Array.isArray(p.types)) { p.types = S.cfg.types.map(function (t) { return t.id; }); }
 		var i = p.types.indexOf(typeId); if (i >= 0) { p.types.splice(i, 1); } else { p.types.push(typeId); }
 	}
+	/** Remove a practitioner from the planning (on saving); their calendars stay, people waiting for them go to any practitioner at once. */
+	function removePract(p) {
+		return loadWaiters().catch(function () { return []; }).then(function (rows) {
+			var mine = rows.filter(function (w) { return w.practId === p.id && (w.status === 'wait' || w.status === 'offered'); });
+			if (!root.confirm(tr('Remove {name}? Calendars and slots stay untouched.', { name: p.name }) + (mine.length ? ' ' + tr('{n} people waiting for {name} go to "Any practitioner".', { n: mine.length, name: p.name }) : ''))) { return; }
+			var i = S.cfg.practitioners.indexOf(p); if (i >= 0) { S.cfg.practitioners.splice(i, 1); }
+			S.cfg.patterns = S.cfg.patterns.filter(function (x) { return x.practitionerId !== p.id; });
+			return runJobs(mine.map(function (w) { return function () { return putWaiter(w, { practId: '' }); }; }), tr('Moving the waiting list'))
+				.then(function () { render(); if (mine.length) { note(tr('{n} people waiting for {name} now take any practitioner. Save to remove {name}.', { n: mine.length, name: p.name }), 'ok'); } });
+		});
+	}
+	/** After switching a type off: people waiting for it at this practitioner no longer fit; say how many. */
+	function warnStranded(p, t) {
+		return loadWaiters().then(function (rows) {
+			var n = rows.filter(function (w) { return w.practId === p.id && w.typeCode === t.code && w.status === 'wait'; }).length;
+			if (n) { note(tr('{n} people wait for {code} at {name}. After saving they no longer fit; the waiting list marks them so you can choose another practitioner.', { n: n, code: t.code, name: p.name }), 'warn'); }
+		});
+	}
 	/** Type choices for a select: the practitioner's types, plus the current one when it is not among them, so that nothing changes by itself. */
 	function typeChoices(p, cur, label) {
 		var list = typesOf(p).slice(), t = C.byId(S.cfg.types, cur);
@@ -1113,6 +1146,8 @@
 		case 'waitRemove': return tr('Took someone off the waiting list of {name} for {code}', i);
 		case 'waitMove': return tr('Moved someone waiting for {code} from {from} to {name}', i);
 		case 'waitMerge': return tr('Merged {n} entries of earlier waiting lists into the one waiting list', i);
+		case 'waitExpire': return tr('Closed {n} entries of the waiting list whose latest date had passed', i);
+		case 'waitFromCancel': return tr('Put {n} patients whose appointment the practice cancels on the waiting list', i);
 		case 'offer': return tr('Held {code} on {date} at {time} for someone on the waiting list ({name})', i);
 		case 'waitBook': return tr('Booked {code} on {date} at {time} for someone on the waiting list ({name})', i);
 		case 'offerAccepted': return tr('Offer of {code} on {date} at {time} accepted ({name})', i);
@@ -1854,6 +1889,11 @@
 		var rows = visibleRows(), allFree = rows.filter(function (r) { return r.state === 'free'; }), free = allFree.filter(removable), next = free[0];
 		kids.push(el('p', { class: 'vp-hint' }, tr('{n} slots shown, {free} of them free.', { n: rows.length, free: allFree.length }) + (next ? ' ' + tr('Next free slot: {date}, {time}.', { date: fmtDate(next.date), time: C.fromMin(next.startMin) }) : '')
 			+ (allFree.length !== free.length ? ' ' + tr('{n} free slots lie in the past. Past slots are never changed in bulk or removed.', { n: allFree.length - free.length }) : '')));
+		var toWait = rows.filter(function (r) { return (r.state === 'cancel' || r.state === 'cancelled') && (r.person || r.firstName); });
+		if (toWait.length > 1) {
+			kids.push(el('div', { class: 'vp-row' }, [el('span', { class: 'vp-hint' }, tr('{n} patients shown whose appointment the practice cancels.', { n: toWait.length })),
+				button(tr('Put all of them on the waiting list'), function () { guard(slotsToWaitlist(toWait)); })]));
+		}
 		if (free.length) {
 			var bulkTypes = typesOf(pract(F.practId)); if (!C.byId(bulkTypes, F.bulkType)) { F.bulkType = bulkTypes.length ? bulkTypes[0].id : ''; }
 			kids.push(el('div', { class: 'vp-row vp-bulk' }, [
@@ -1881,6 +1921,7 @@
 				acts.push(button(tr('Release'), function () { if (root.confirm(tr('Remove {name} from this slot?', { name: C.fullName(r) }))) { act(putSlot(r, FREE), 'release', r); } }));
 				if (r.state === 'booked') { acts.push(button(tr('Mark for cancellation'), function () { act(putSlot(r, { state: 'cancel' }), 'markCancel', r); })); }
 				if (r.state === 'cancel') { acts.push(button(tr('Undo cancellation mark'), function () { act(putSlot(r, { state: 'booked' }), 'unmarkCancel', r); })); acts.push(button(tr('Cancellation done'), function () { act(putSlot(r, { state: 'cancelled', reason: doneReason(r) }), 'cancelDone', r); })); }
+				if ((r.state === 'cancel' || r.state === 'cancelled') && (r.person || r.firstName)) { acts.push(button(tr('Put on the waiting list'), function () { guard(slotsToWaitlist([r])); })); }
 			}
 			var wi = waitInfo(r); acts = wi.acts.concat(acts);
 			var t = typeByCode(r.typeCode), contact = [r.email, r.phone].filter(Boolean).join(' \u00B7 ');
@@ -2312,11 +2353,15 @@
 				el('td', {}, input('number', t.duration, function (v) { t.duration = Math.max(5, Math.min(480, parseInt(v, 10) || 20)); render(); }, { min: '5', max: '480', step: '5', 'aria-label': tr('Duration in minutes') })),
 				el('td', {}, el('label', { class: 'vp-check' }, [input('checkbox', t.paid, function (v) { t.paid = v; }), tr('paid')])),
 				el('td', {}, input('text', t.resource || '', function (v) { t.resource = v.trim(); }, { 'aria-label': tr('One-off resource'), placeholder: tr('e.g. ultrasound'), size: '12' })),
-				el('td', {}, button(tr('Use colour for existing slots'), function () { guard(recolor(t)); }, '', { 'data-recolor': t.id, title: tr('Give the future slots of this type in the calendar the colour chosen here') })),
-				el('td', {}, button(tr('Remove'), function () {
+				el('td', { class: 'vp-actions' }, [button(tr('Use colour for existing slots'), function () { guard(recolor(t)); }, '', { 'data-recolor': t.id, title: tr('Give the future slots of this type in the calendar the colour chosen here') }),
+				button(tr('Remove'), function () {
 					if (S.cfg.patterns.some(function (p) { return p.blocks.some(function (b) { return b.typeId === t.id; }); })) { note(tr('This type is used in a weekly pattern. Remove it there first.'), 'error'); return; }
-					S.cfg.types.splice(i, 1); render();
-				}))]));
+					guard(loadWaiters().then(function (rows) {
+						var n = rows.filter(function (w) { return w.typeCode === t.code && (w.status === 'wait' || w.status === 'offered'); }).length;
+						if (n) { note(tr('{n} people on the waiting list wait for {code}. Remove them there or wait until they are done.', { n: n, code: t.code }), 'error'); return; }
+						var at = S.cfg.types.indexOf(t); if (at >= 0) { S.cfg.types.splice(at, 1); } S.cfg.practitioners.forEach(function (p) { if (Array.isArray(p.types)) { p.types = p.types.filter(function (x) { return x !== t.id; }); } }); render();
+					}));
+				})])]));
 			if (S.colorRow === t.id) {
 				rows.push(el('tr', { class: 'vp-palrow' }, el('td', { colspan: '8' }, [
 					el('div', { class: 'vp-palette' }, C.PASTELS.map(function (c) {
@@ -2331,7 +2376,7 @@
 		var clashes = Object.keys(byName).filter(function (k) { return byName[k].length > 1; }).map(function (k) { return byName[k].join(', '); });
 		return el('div', { class: 'vp-card' }, [el('p', { class: 'vp-hint' }, tr('Short code and colour appear on every slot in the calendar. Changes apply to slots created from now on.')),
 			clashes.length ? el('p', { class: 'vp-warn' }, tr('The Calendar app only knows named colours. These types get the same colour there: {codes}. Choose colours from the palette to keep them apart.', { codes: clashes.join(' / ') })) : null,
-			el('table', { class: 'vp-table' }, [el('thead', {}, el('tr', {}, [tr('Short code'), tr('Name'), tr('Colour'), tr('Minutes'), tr('Cost'), tr('One-off resource'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, rows)]),
+			el('table', { class: 'vp-table vp-cards' }, [el('thead', {}, el('tr', {}, [tr('Short code'), tr('Name'), tr('Colour'), tr('Minutes'), tr('Cost'), tr('One-off resource'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, rows)]),
 			el('div', { class: 'vp-row' }, [button(tr('Add type'), function () {
 				// a new type is offered by nobody until it is switched on for a practitioner
 				S.cfg.practitioners.forEach(function (p) { if (!Array.isArray(p.types)) { p.types = S.cfg.types.map(function (t) { return t.id; }); } });
@@ -2358,7 +2403,7 @@
 			} else { calCell.push(el('div', { class: 'vp-hint' }, years.length ? years.join(' · ') : tr('The calendar is created when slots are first planned for a year.'))); }
 			calCell.push(el('div', { class: 'vp-typechips', role: 'group', 'aria-label': tr('Appointment types of {name}', { name: p.name || '…' }) }, [el('span', { class: 'vp-label' }, tr('Appointment types:'))].concat(S.cfg.types.map(function (t) {
 				var on = offers(p, t.id);
-				return el('button', { type: 'button', class: 'vp-typechip' + (on ? '' : ' vp-typechip-off'), 'aria-pressed': String(on), title: t.name + ' \u2013 ' + (on ? tr('offered; click to switch off') : tr('not offered; click to switch on')), onclick: function () { toggleType(p, t.id); render(); } }, badge(t.code, typeColor(t, p.id)));
+				return el('button', { type: 'button', class: 'vp-typechip' + (on ? '' : ' vp-typechip-off'), 'aria-pressed': String(on), title: t.name + ' \u2013 ' + (on ? tr('offered; click to switch off') : tr('not offered; click to switch on')), onclick: function () { toggleType(p, t.id); render(); if (!offers(p, t.id)) { guard(warnStranded(p, t)); } } }, badge(t.code, typeColor(t, p.id)));
 			}))));
 			var own = Object.keys(p.colors || {}).filter(function (k) { return C.isHex(p.colors[k]) && C.byId(S.cfg.types, k); }).length;
 			calCell.push(el('div', {}, button(tr('Own colours') + (own ? ' (' + own + ')' : ''), function () { S.colorPract = S.colorPract === p.id ? null : p.id; render(); }, '', { 'aria-expanded': String(S.colorPract === p.id) })));
@@ -2373,7 +2418,7 @@
 				})));
 			}
 			return el('tr', {}, [el('td', {}, input('text', p.name, function (v) { p.name = v; }, { 'aria-label': tr('Name') })), el('td', { class: 'vp-c-wide' }, calCell),
-				el('td', { class: 'vp-actions' }, button(tr('Remove'), function () { if (root.confirm(tr('Remove {name}? Calendars and slots stay untouched.', { name: p.name }))) { S.cfg.practitioners.splice(i, 1); S.cfg.patterns = S.cfg.patterns.filter(function (x) { return x.practitionerId !== p.id; }); render(); } }))]);
+				el('td', { class: 'vp-actions' }, button(tr('Remove'), function () { guard(removePract(p)); }))]);
 		});
 		return el('div', { class: 'vp-card' }, [el('p', { class: 'vp-hint' }, tr('What you may do here follows from your rights in Nextcloud alone. To let colleagues plan a calendar, share it with them in the Calendar app with write access.')),
 			el('table', { class: 'vp-table vp-cards' }, [el('thead', {}, el('tr', {}, [tr('Name'), tr('Calendar'), ''].map(function (h) { return el('th', {}, h); }))), el('tbody', {}, rows)]),
@@ -2613,15 +2658,48 @@
 		return w.status === 'booked' ? tr('booked') : w.status === 'gone' ? tr('no longer wanted') : tr('waiting');
 	}
 	function fmtStamp(d) { var z = C.utcToZoned(d, tz()); return fmtDate(z.date) + ' ' + C.fromMin(z.min); }
+	/** Entries whose latest date has passed while they still wait leave the list, as with "Remove" (closed, not deleted). */
+	function expireWaiters(rows) {
+		var old = rows.filter(function (w) { return w.status === 'wait' && C.isDate(w.to) && w.to < today(); });
+		if (!old.length) { return rows; }
+		var n = 0;
+		return runJobs(old.map(function (w) { return function () { return putWaiter(w, { status: 'gone' }).then(function () { w.status = 'gone'; n++; }, function () {}); }; }), tr('Closing expired entries'))
+			.then(function () { return n ? logAdd('waitExpire', { n: n }) : null; }).then(function () { return rows; });
+	}
 	function loadWaitTab() {
 		var W = S.wl, pid = W.practId;
-		return loadWaiters().then(function (rows) {
+		return loadWaiters().then(expireWaiters).then(function (rows) {
 			if (W.practId !== pid) { return; } // another practitioner was chosen meanwhile
 			W.oldOpen = rows.filter(function (w) { return w.oldList && (w.status === 'wait' || w.status === 'offered'); }).length;
 			if (pid !== ALL) { rows = rows.filter(function (w) { return (w.practId || '') === (pid === ANY ? '' : pid); }); }
 			W.failed = false; W.rows = rows.sort(function (a, b) { return (a.status === 'wait' || a.status === 'offered' ? 0 : 1) - (b.status === 'wait' || b.status === 'offered' ? 0 : 1) || (a.urgent === b.urgent ? 0 : a.urgent ? -1 : 1) || ((a.created ? a.created.getTime() : 0) - (b.created ? b.created.getTime() : 0)); });
 			render();
 		});
+	}
+	/** Someone of the waiting list already: the open entry of the same person, read fresh. */
+	function findDuplicate(w) { return loadWaiters().then(function (rows) { return C.duplicateWaiter(w, rows); }); }
+	function dupText(d) { return tr('{person} is already on the waiting list (added on {date}, {list}).', { person: C.fullName(d), date: fmtDate(C.ymd(d.created.getFullYear(), d.created.getMonth() + 1, d.created.getDate())), list: waitName(d.practId) }); }
+	/** A patient whose appointment the practice cancels goes on the waiting list: urgent, same practitioner and type, from today until four weeks after the old date. */
+	function waiterFromSlot(r) {
+		var until = C.addDays(r.date > today() ? r.date : today(), 28);
+		return { uid: 'vpw-' + rnd(8), status: 'wait', practId: r.practId, typeCode: r.typeCode, from: today(), to: until, urgent: true, created: new Date(nowMs()), person: r.person || '', firstName: r.firstName || '',
+			phone: r.phone || '', email: r.email || '', note: tr('Appointment on {date} at {time} cancelled by the practice', { date: fmtDate(r.date), time: C.fromMin(r.startMin) }), viaMail: false, viaSms: false, declined: [], by: S.uid || '' };
+	}
+	function slotsToWaitlist(rows) {
+		rows = rows.filter(function (r) { return (r.state === 'cancel' || r.state === 'cancelled') && (r.person || r.firstName); });
+		if (!rows.length) { return Promise.resolve(); }
+		var added = 0, had = 0;
+		return Promise.all([waitList(true), loadWaiters()]).then(function (x) {
+			var list = x[0], open = x[1];
+			return runJobs(rows.map(function (r) {
+				return function () {
+					var w = waiterFromSlot(r);
+					if (C.duplicateWaiter(w, open)) { had++; return Promise.resolve(); }
+					return D.createEvent(list.href, w.uid, C.buildTodo(w, new Date(nowMs()))).then(function () { added++; open.push(w); });
+				};
+			}), tr('Putting on the waiting list'));
+		}).then(function () { return added ? logAdd('waitFromCancel', { n: added }) : null; })
+			.then(function () { note(tr('{n} put on the waiting list as urgent.', { n: added }) + (had ? ' ' + tr('{n} were on it already.', { n: had }) : ''), 'ok'); });
 	}
 	function addWaiter() {
 		var W = S.wl, f = W.form, p = f.practId ? waitOwner(f.practId) : null, t = C.byId(S.cfg.types, f.typeId);
@@ -2634,8 +2712,11 @@
 		if (f.to < f.from) { note(tr('The end date is before the start date.'), 'error'); return Promise.resolve(); }
 		var w = { uid: 'vpw-' + rnd(8), status: 'wait', practId: p.id, typeCode: t.code, from: f.from, to: f.to, urgent: !!f.urgent, created: new Date(nowMs()), person: f.person.trim(), firstName: f.firstName.trim(),
 			phone: f.phone.trim(), email: f.email.trim(), note: f.note.trim(), viaMail: !!f.viaMail, viaSms: !!f.viaSms, declined: [], by: S.uid || '' };
-		return waitList(true).then(function (list) { return D.createEvent(list.href, w.uid, C.buildTodo(w, new Date(nowMs()))); })
+		return findDuplicate(w).then(function (d) {
+			if (d) { note(dupText(d), 'error'); return; }
+			return waitList(true).then(function (list) { return D.createEvent(list.href, w.uid, C.buildTodo(w, new Date(nowMs()))); })
 			.then(function () { W.form = waitForm(f.practId); note(tr('Added to the waiting list.'), 'ok'); return logAdd('waitAdd', { code: t.code, name: p.name }); }).then(loadWaitTab);
+		});
 	}
 	/** Name of the list a person waits on, as the reception says it: a practitioner, or "Any practitioner". */
 	function waitName(practId) { var p = practId ? pract(practId) : null; return practId ? (p ? p.name : practId) : tr('Any practitioner'); }
@@ -2733,6 +2814,22 @@
 		W.loading = true;
 		guard(loadWaitTab().then(function () { W.loading = false; if (!W.rows) { render(); } }, function (e) { W.loading = false; W.failed = true; render(); throw e; }));
 	}
+	/** Practitioners a waiting person can be moved to: those offering the type, any practitioner, and where they are now. */
+	function moveChoices(w) {
+		var t = typeByCode(w.typeCode), out = S.cfg.practitioners.filter(function (p) { return p.id === w.practId || !t || offers(p, t.id); }).map(function (p) { return [p.id, p.name]; });
+		if (w.practId && !pract(w.practId)) { out.push([w.practId, tr('Removed practitioner')]); }
+		return out.concat([[ANY, tr('Any practitioner')]]);
+	}
+	/** Why an entry cannot fit any slot: its practitioner is gone or does not offer its type (any more). */
+	function waiterProblem(w) {
+		if (w.status !== 'wait' && w.status !== 'offered') { return ''; }
+		var t = typeByCode(w.typeCode);
+		if (!t) { return tr('The appointment type {code} no longer exists.', { code: w.typeCode }); }
+		if (!w.practId) { return ''; }
+		var p = pract(w.practId);
+		if (!p) { return tr('This practitioner was removed. Choose another one.'); }
+		return offers(p, t.id) ? '' : tr('{name} does not offer {code}. Choose another practitioner.', { name: p.name, code: t.code });
+	}
 	function tabWaitlist() {
 		var W = S.wl, ps = S.cfg.practitioners;
 		if (!ps.length) { return el('div', { class: 'vp-card' }, el('p', {}, tr('Add a practitioner first.'))); }
@@ -2761,8 +2858,8 @@
 						acts.push(button(tr('Remove'), function () { if (root.confirm(tr('Take {name} off the waiting list?', { name: C.fullName(w) }))) { guard(putWaiter(w, { status: 'gone' }).then(function () { return logAdd('waitRemove', { code: w.typeCode, name: pract(w.practId) ? pract(w.practId).name : '' }); }).then(loadWaitTab)); } }));
 					}
 					return el('tr', { class: w.urgent && w.status === 'wait' ? 'vp-urgent' : '' }, [el('td', {}, w.created ? fmtDate(C.utcToZoned(w.created, tz()).date) : ''),
-						el('td', { class: 'vp-c-wide' }, [C.fullName(w), w.urgent ? [' ', el('span', { class: 'vp-warn' }, tr('urgent'))] : null, el('div', { class: 'vp-hint' }, [w.phone, w.email].filter(Boolean).join(' · ')), w.note ? el('div', { class: 'vp-hint' }, w.note) : null]),
-						el('td', {}, w.status === 'wait' ? select(choices.concat([[ANY, tr('Any practitioner')]]), w.practId || ANY, function (v) { guard(moveWaiter(w, v === ANY ? '' : v)); }, { 'aria-label': tr('Practitioner'), class: 'vp-wl-move' })
+						el('td', { class: 'vp-c-wide' }, [C.fullName(w), w.urgent ? [' ', el('span', { class: 'vp-warn' }, tr('urgent'))] : null, el('div', { class: 'vp-hint' }, [w.phone, w.email].filter(Boolean).join(' · ')), w.note ? el('div', { class: 'vp-hint' }, w.note) : null, waiterProblem(w) ? el('div', { class: 'vp-warn vp-wl-problem' }, waiterProblem(w)) : null]),
+						el('td', {}, w.status === 'wait' ? select(moveChoices(w), w.practId || ANY, function (v) { guard(moveWaiter(w, v === ANY ? '' : v)); }, { 'aria-label': tr('Practitioner'), class: 'vp-wl-move' })
 							: (w.practId ? waitName(w.practId) : tr('any'))),
 						el('td', {}, badge(w.typeCode, t && t.color)), el('td', {}, (w.from ? fmtDate(w.from) : '') + ' – ' + (w.to ? fmtDate(w.to) : '')), el('td', {}, via), el('td', {}, waiterState(w)), el('td', { class: 'vp-actions' }, acts)]);
 				}))]) : el('p', { class: 'vp-hint' }, tr('Nobody is waiting.')));

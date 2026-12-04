@@ -31,7 +31,8 @@ Ist die Oberfläche englisch, heißen die Knöpfe so:
 | Ohne Arztwunsch | No preferred practitioner |
 | Liste anlegen | Create the list |
 | Listen zusammenführen | Merge lists |
-| Rückgängig | Undo |
+| Auf die Nachrückliste | Put on the waiting list |
+| Alle auf die Nachrückliste | Put all of them on the waiting list |
 | Zusage | Accepted |
 | Absage | Declined |
 | Eintragen | Add |

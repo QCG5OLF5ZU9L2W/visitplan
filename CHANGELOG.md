@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.34
+
+### Added
+- Slot list: "Put on the waiting list" for a patient whose appointment the practice cancels, and "Put all of them on the waiting list" when several are shown; they wait as urgent for the same practitioner and type until four weeks after the old date
+- Waiting list: a warning at entries whose practitioner was removed or does not offer their type
+
+### Changed
+- Waiting list: the same person cannot be added twice (same first and last name, or same first name and phone number)
+- Waiting list: entries still waiting after their latest date are closed when the list is opened
+- Moving someone on the waiting list offers only practitioners who offer their type
+- Removing a practitioner moves the people waiting for them to "Any practitioner"; switching a type off says how many people waiting are affected
+- A type cannot be removed while people on the waiting list wait for it
+
+### Fixed
+- Appointment types: "Remove" ran out of the card on wide screens; the table becomes cards on phones
+- Tables that are no card lists scroll inside their card on phones instead of widening the page
+
 ## 0.5.33
 
 ### Added

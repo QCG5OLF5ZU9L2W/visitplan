@@ -141,6 +141,15 @@ den alten Eintrag (`CANCELLED`) mit `X-VISITPLAN-MOVED` = dieser `UID`. VisitPla
 Behandler oder Jahr mehr an und löscht keine Liste; die alten können in der App „Aufgaben“ gelöscht
 werden, sobald kein Dienst mehr hineinschreibt.
 
+**Ab 0.5.34:** Ein Eintrag, der noch wartet und dessen `DUE` vorbei ist, wird beim Öffnen der
+Nachrückliste geschlossen (`CANCELLED`), nicht gelöscht. VisitPlan lehnt einen zweiten offenen
+Eintrag (wartet oder Angebot läuft) derselben Person ab: gleicher Vor- und Nachname, oder gleicher
+Vorname und gleiche Telefonnummer (nur Ziffern, `+49`/`0049` gelesen als `0`); Dienste sollen
+dieselbe Regel anwenden. Patienten, deren Termin die Praxis absagt (Zustand „abzusagen“ oder
+„abgesagt“), lassen sich aus der Terminliste auf die Nachrückliste setzen: dringend, gleicher
+Behandler und gleiche Terminart, von heute bis vier Wochen nach dem alten Termin, Angebot nur per
+Anruf, der alte Termin steht in der Anmerkung.
+
 | Eigenschaft | Inhalt | Beispiel |
 | --- | --- | --- |
 | `UID` | Eindeutige Kennung | `vpw-3f9a…` |

@@ -576,14 +576,14 @@ const count = (f) => slotsIn().filter(f).length;
 	const pList = cals.find(c => c.key === JSON.parse(stored.payload).waitlist), inPList = () => Object.keys(events).filter(h => h.startsWith(pList.href));
 	const nPList = inPList().length;
 	await setVal(byId('vp-wl-person'), 'Frei'); await setVal(byId('vp-wl-first'), 'Fritzi'); await setVal(byId('vp-wl-phone'), '0151 5550109');
-	byId('vp-wl-type').value = tid(lo.typeCode); fire(byId('vp-wl-type'), 'change'); await setVal(byId('vp-wl-from'), '2027-02-01'); await setVal(byId('vp-wl-to'), '2027-02-26'); await click('Add'); noError();
+	byId('vp-wl-type').value = tid(lo.typeCode); fire(byId('vp-wl-type'), 'change'); await setVal(byId('vp-wl-from'), '2027-03-02'); await setVal(byId('vp-wl-to'), '2027-03-26'); await click('Add'); noError();
 	assert.equal(inPList().length, nPList + 1, 'entry on the waiting list'); const anyIcs = events[inPList().find(h => /Fritzi/.test(events[h].ics))].ics;
 	assert.ok(!/X-VISITPLAN-PRACTITIONER/.test(anyIcs), 'no practitioner on the entry'); assert.ok(rootEl.textContent.includes('Fritzi Frei'));
 	assert.ok(/SUMMARY:Nachrücker /.test(anyIcs), 'the title says it is a waiting-list entry');
 	const oldH = pList.href + 'old.ics'; events[oldH] = { etag: '"old"', ics: anyIcs.replace(/UID:[^\r]*/, 'UID:vpw-old').replace(/SUMMARY:Nachrücker /, 'SUMMARY:') };
 	await click('Show waiting list'); noError(); assert.ok(/SUMMARY:Nachrücker /.test(events[oldH].ics), 'an entry of an earlier version gets the new title'); assert.notEqual(events[oldH].etag, '"old"');
 	await click('Show waiting list'); noError();
-	assert.equal(C.matchWaiters({ uid: 'x', typeCode: lo.typeCode, practId: 'other', date: '2027-02-10', start: new Date('2027-02-10T09:00:00Z') }, [C.todoToObj(C.parseIcs(anyIcs, 'VTODO')[0])], Date.parse('2027-01-01T00:00:00Z')).length, 1, 'fits any practitioner long before');
+	assert.equal(C.matchWaiters({ uid: 'x', typeCode: lo.typeCode, practId: 'other', date: '2027-03-10', start: new Date('2027-03-10T09:00:00Z') }, [C.todoToObj(C.parseIcs(anyIcs, 'VTODO')[0])], Date.parse('2027-01-01T00:00:00Z')).length, 1, 'fits any practitioner long before');
 	Date.now = nowL;
 	// ----- 0.5.27: from the waiting list, find a free slot (also one never booked) and offer or book it -----
 	const freeNow = () => Object.keys(events).filter(h => /BEGIN:VEVENT/.test(events[h].ics)).map(h => [h, objOf(h)])
@@ -708,6 +708,51 @@ const count = (f) => slotsIn().filter(f).length;
 		await click('Appointment types'); await click('Add type'); const codes = all(n => n.tagName === 'input' && n.value === 'NEU'); await setVal(codes[codes.length - 1], 'NEU1');
 		await click('Save'); noError(); const cfg1 = JSON.parse(stored.payload), neu = cfg1.types.find(t => t.code === 'NEU1');
 		assert.ok(neu && cfg1.practitioners.every(x => Array.isArray(x.types) && !x.types.includes(neu.id)), 'new type: on nobody');
+	}
+	// ----- 0.5.34: no doubles, expired entries close, moves and types checked, removals, cancellations to the waiting list -----
+	{
+		const dNow = new Date(Date.now()), today = C.ymd(dNow.getFullYear(), dNow.getMonth() + 1, dNow.getDate());
+		const cfgA = JSON.parse(stored.payload), wlHrefA = cals.find(c => c.key === cfgA.waitlist).href, todos = () => Object.keys(events).filter(h => h.startsWith(wlHrefA)).map(h => [h, C.todoToObj(C.parseIcs(events[h].ics, 'VTODO')[0])]);
+		const meP = cfgA.practitioners.find(x => x.id === lo.practId), zwei = cfgA.practitioners.find(x => x.id !== lo.practId);
+		const wlRowsA = () => all(n => n.tagName === 'tr' && n.parentNode && n.parentNode.tagName === 'tbody' && n.parentNode.parentNode.className === 'vp-table vp-cards');
+		await click('Waiting list'); byId('vp-wl-pract').value = '+all'; fire(byId('vp-wl-pract'), 'change'); await flush(); noError();
+		// a double is refused
+		const nT = todos().length; await setVal(byId('vp-wl-for'), lo.practId); byId('vp-wl-type').value = tid(lo.typeCode); fire(byId('vp-wl-type'), 'change');
+		await setVal(byId('vp-wl-person'), 'leer'); await setVal(byId('vp-wl-first'), 'Lea'); await setVal(byId('vp-wl-phone'), '0170 1112223'); await setVal(byId('vp-wl-from'), today); await setVal(byId('vp-wl-to'), C.addDays(today, 20));
+		await click('Add'); assert.ok(/Lea Leer is already on the waiting list/.test(noteText()), noteText()); assert.equal(todos().length, nT, 'nothing added');
+		// an entry whose latest date has passed closes when the list is opened
+		const exp = { uid: 'vpw-exp1', status: 'wait', practId: '', typeCode: lo.typeCode, from: '2026-01-01', to: C.addDays(today, -1), created: new Date('2026-01-01T08:00:00Z'), person: 'Ab', firstName: 'Alma', phone: '0151 5550120', email: '', note: '', declined: [] };
+		events[wlHrefA + 'exp1.ics'] = { etag: '"e1"', ics: C.buildTodo(exp) };
+		await click('Waiting list'); noError(); assert.equal(todos().find(([, w]) => w.uid === 'vpw-exp1')[1].status, 'gone', 'closed, not deleted'); assert.equal(logEntries[0].action, 'waitExpire');
+		assert.ok(!wlRowsA().some(r => r.textContent.includes('Alma Ab')), 'gone from the list');
+		// moving offers only practitioners with the type; a practitioner without it gets a warning
+		const zw = UI.state().cfg.practitioners.find(x => x.id === zwei.id), keepT = UI.state().cfg.types.find(t => t.code === lo.typeCode);
+		zw.types = UI.state().cfg.types.map(t => t.id).filter(id => id !== keepT.id);
+		await click('Show waiting list'); const leaSel = wlRowsA().find(r => r.textContent.includes('Lea Leer')).children[2].children[0];
+		assert.ok(!leaSel.children.some(o => o.value === zwei.id), 'not offered: not a choice'); assert.ok(leaSel.children.some(o => o.value === '*'));
+		const leaH = todos().find(([, w]) => w.person === 'Leer')[0]; events[leaH].ics = events[leaH].ics.replace(/X-VISITPLAN-PRACTITIONER:[^\r]*\r\n/, '').replace('END:VTODO', 'X-VISITPLAN-PRACTITIONER:' + zwei.id + '\r\nEND:VTODO');
+		await click('Show waiting list'); assert.ok(wlRowsA().find(r => r.textContent.includes('Lea Leer')).textContent.includes('does not offer ' + lo.typeCode), 'warned');
+		// removing a practitioner: their people go to any practitioner
+		await click('Practitioners'); const zRow = all(n => n.tagName === 'tr' && n.children.some(c => c.children.some(i => i.tagName === 'input' && i.value === zwei.name)))[0];
+		fire(zRow.children[zRow.children.length - 1].children[0], 'click'); await flush(); noError();
+		assert.ok(!/X-VISITPLAN-PRACTITIONER/.test(events[leaH].ics), 'moved to any practitioner'); assert.ok(/now take any practitioner/.test(noteText()));
+		await click('Save'); noError(); assert.ok(!JSON.parse(stored.payload).practitioners.some(x => x.id === zwei.id), 'removed on saving');
+		// a type with people waiting cannot be removed
+		const neuT = UI.state().cfg.types.find(t => t.code === 'NEU1');
+		events[wlHrefA + 'neu.ics'] = { etag: '"n1"', ics: C.buildTodo(Object.assign({}, exp, { uid: 'vpw-neu1', typeCode: 'NEU1', to: C.addDays(today, 30), person: 'Neu', firstName: 'Nora', phone: '0151 5550121' })) };
+		await click('Appointment types'); const neuRow = all(n => n.tagName === 'tr' && n.children.some(c => c.children.some(i => i.tagName === 'input' && i.value === 'NEU1')))[0];
+		fire(neuRow.children[neuRow.children.length - 1].children.find(b => b.textContent.trim() === 'Remove'), 'click'); await flush(); assert.ok(/1 people on the waiting list wait for NEU1/.test(noteText()), noteText()); assert.ok(UI.state().cfg.types.includes(neuT), 'still there');
+		// a patient whose appointment the practice cancels goes on the waiting list, once
+		const bk = Object.keys(events).filter(h => /BEGIN:VEVENT/.test(events[h].ics)).map(h => [h, objOf(h)]).find(([, o]) => o && o.kind === 'slot' && o.state === 'booked' && o.practId === lo.practId && o.start.getTime() > Date.now() && o.person && o.firstName && !/Leer|Such/.test(o.person));
+		assert.ok(bk, 'a booked slot'); await click('Slots'); await setVal(inputsOf('date')[0], bk[1].date); await setVal(inputsOf('date')[1], bk[1].date); await click('Show slots'); noError();
+		const bRow = () => all(n => n.tagName === 'tr' && n.textContent.includes(C.fullName(bk[1])))[0];
+		fire(bRow().children[bRow().children.length - 1].children.find(b => b.textContent.trim() === 'Mark for cancellation'), 'click'); await flush(); noError();
+		fire(bRow().children[bRow().children.length - 1].children.find(b => b.textContent.trim() === 'Put on the waiting list'), 'click'); await flush(); noError();
+		const fromC = todos().find(([, w]) => w.person === bk[1].person && w.firstName === bk[1].firstName && w.status === 'wait');
+		assert.ok(fromC, 'on the waiting list'); assert.ok(fromC[1].urgent); assert.equal(fromC[1].practId, lo.practId); assert.equal(fromC[1].typeCode, bk[1].typeCode); assert.ok(/cancelled by the practice/.test(fromC[1].note));
+		assert.equal(logEntries[0].action, 'waitFromCancel'); assert.ok(!JSON.stringify(logEntries[0]).includes(bk[1].person), 'no names in the log');
+		fire(bRow().children[bRow().children.length - 1].children.find(b => b.textContent.trim() === 'Put on the waiting list'), 'click'); await flush();
+		assert.ok(/1 were on it already/.test(noteText()), noteText()); assert.equal(todos().filter(([, w]) => w.person === bk[1].person && w.firstName === bk[1].firstName && w.status === 'wait').length, 1, 'once');
 	}
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });
