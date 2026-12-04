@@ -436,6 +436,8 @@
 			L.push('X-VISITPLAN-TYPE:' + esc(ev.typeCode || ''));
 			L.push('X-VISITPLAN-PAID:' + (ev.paid ? '1' : '0'));
 			if (hasPerson(ev.state)) {
+				// a booked appointment of a chain: the chain it belongs to and its step; a free slot belongs to no chain
+				if (ev.chain) { L.push('X-VISITPLAN-CHAIN:' + esc(ev.chain)); if (ev.step) { L.push('X-VISITPLAN-STEP:' + esc(String(ev.step))); } }
 				if (ev.person) { L.push('X-VISITPLAN-PERSON:' + esc(ev.person)); }
 				if (ev.firstName) { L.push('X-VISITPLAN-FIRSTNAME:' + esc(ev.firstName)); }
 				L.push('X-VISITPLAN-SMS:' + (ev.sms ? '1' : '0'));
@@ -513,6 +515,7 @@
 			o.person = g('X-VISITPLAN-PERSON'); o.firstName = g('X-VISITPLAN-FIRSTNAME'); o.email = g('X-VISITPLAN-EMAIL'); o.phone = g('X-VISITPLAN-PHONE'); o.sms = g('X-VISITPLAN-SMS') === '1'; o.note = g('X-VISITPLAN-NOTE'); o.reason = g('X-VISITPLAN-REASON'); o.offRef = g('X-VISITPLAN-OFFREF');
 			// The description is what people edit in the calendar app, so it wins over the hidden fields.
 			o.freed = g('X-VISITPLAN-FREED'); o.freedBy = g('X-VISITPLAN-FREED-BY');
+			o.chain = g('X-VISITPLAN-CHAIN'); o.step = parseInt(g('X-VISITPLAN-STEP'), 10) || 0;
 			// left over on a slot that is no longer free: the name of whoever cancelled must not stay in the next booking
 			var leftover = !!(o.freed || o.freedBy);
 			var pd = parseDescription(o.description), changed = false, st = o.state;
@@ -646,6 +649,19 @@
 				&& (w.declined || []).indexOf(s.uid) < 0 && (!w.practId || w.practId === s.practId || t - nowMs <= 72 * 3600000);
 		}).sort(function (a, b) { return a.start - b.start; });
 	}
+	/**
+	 * Free slots near a target date for a follow-up or a step of a chain: free, not begun, of the type, of one of the
+	 * practitioners (none given: any), at most `tol` days from the target; nearest day first, then earliest time.
+	 */
+	function slotsNear(target, tol, typeCode, practIds, slots, nowMs) {
+		var t0 = Date.parse(target + 'T00:00:00Z');
+		function dist(d) { return Math.abs(Date.parse(d + 'T00:00:00Z') - t0) / 86400000; }
+		return (slots || []).filter(function (s) {
+			return s.state === 'free' && s.start.getTime() > nowMs && s.typeCode === typeCode && (!practIds || !practIds.length || practIds.indexOf(s.practId) >= 0) && dist(s.date) <= tol;
+		}).sort(function (a, b) { return dist(a.date) - dist(b.date) || a.start - b.start; });
+	}
+	/** Target date of each step after the first: the date of the step before (as chosen) plus the step's days. */
+	function chainTarget(prevDate, step) { return addDays(prevDate, Math.max(0, parseInt(step.afterDays, 10) || 0)); }
 	/** End of the time to answer an offer: 24 hours when the slot is more than 3 days away, 4 hours from 1 to 3 days, 1 hour under a day; never after the slot starts. */
 	function offerDeadline(start, nowMs) {
 		var left = start.getTime() - nowMs, h = left > 72 * 3600000 ? 24 : left >= 24 * 3600000 ? 4 : 1;
@@ -705,5 +721,5 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, phoneKey: phoneKey, sameWaiter: sameWaiter, duplicateWaiter: duplicateWaiter, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, overlappingBlocks: overlappingBlocks, todoToObj: todoToObj, todoSummary: todoSummary, buildTodo: buildTodo, matchWaiters: matchWaiters, slotsForWaiter: slotsForWaiter, offerDeadline: offerDeadline, reservedNote: reservedNote, WAIT_STATUS: WAIT_STATUS, DISPLAY: DISPLAY };
+		summaryFor: summaryFor, fullName: fullName, phoneKey: phoneKey, sameWaiter: sameWaiter, duplicateWaiter: duplicateWaiter, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, overlappingBlocks: overlappingBlocks, todoToObj: todoToObj, todoSummary: todoSummary, buildTodo: buildTodo, matchWaiters: matchWaiters, slotsForWaiter: slotsForWaiter, slotsNear: slotsNear, chainTarget: chainTarget, offerDeadline: offerDeadline, reservedNote: reservedNote, WAIT_STATUS: WAIT_STATUS, DISPLAY: DISPLAY };
 })(typeof window !== 'undefined' ? window : globalThis);

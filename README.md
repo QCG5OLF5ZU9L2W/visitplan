@@ -12,7 +12,7 @@ see or change a calendar.
 
 ## Status
 
-Version 0.5.34 is a test version. The planning logic and the complete flow of the interface
+Version 0.5.35 is a test version. The planning logic and the complete flow of the interface
 are covered by automated tests against an in-memory calendar. In a real Nextcloud the app has
 only been tried briefly so far. Please report what you find in the
 [issue tracker](https://github.com/QCG5OLF5ZU9L2W/visitplan/issues).

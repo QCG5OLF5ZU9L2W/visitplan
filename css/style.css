@@ -180,6 +180,8 @@
 	.vp-cards tr.vp-dayrow { display: block; padding: 0; }
 	.vp-cards tr.vp-dayrow td { display: block; padding: 8px 4px; }
 	.vp-cards td:empty { display: none; }
+	/* in a card a cell that needs its column heading carries it in data-label */
+	.vp-cards td[data-label]::before { content: attr(data-label); display: block; font-size: 0.85em; color: var(--color-text-maxcontrast, #6b6f75); }
 }
 /* a quiet message, e.g. after changing the practitioner: no box, small grey text, "Undo" as a plain link */
 .vp-app .vp-note.vp-note-light { background: transparent; border-color: transparent; color: var(--color-text-maxcontrast, #6b6f75); font-size: 0.9em; padding: 2px 14px; }

@@ -46,7 +46,8 @@ Die Daten stehen unter `ocs.data`:
     "donePrefix": "ABGESAGT",
     "noteInTitle": false,
     "holidayOverrides": { "corpuschristi": false },
-    "closedDays": [{ "date": "2027-05-07", "label": "Brückentag" }]
+    "closedDays": [{ "date": "2027-05-07", "label": "Brückentag" }],
+    "delayNoticeFrom": 15
   },
   "types": [
     { "id": "a1b2", "code": "KG", "name": "Krankengymnastik", "color": "#98FB98", "duration": 20, "paid": true }
@@ -61,7 +62,9 @@ Die Daten stehen unter `ocs.data`:
     { "practitionerId": "", "from": "2027-08-02", "to": "2027-08-02", "allDay": false, "fromMin": 720, "toMin": 1080 }
   ],
   "waitlists": { "2027": "anna/visitplan-wait-praxis-2027" },
-  "waitlist": "anna/visitplan-waitlist-ab12"
+  "waitlist": "anna/visitplan-waitlist-ab12",
+  "chains": [ { "id": "k1", "name": "Kontrollen", "steps": [ { "typeId": "a1b2", "afterDays": 0, "toleranceDays": 0 }, { "typeId": "a1b2", "afterDays": 28, "toleranceDays": 3 } ] } ],
+  "delays": [ { "practitionerId": "c3d4", "date": "2027-01-11", "minutes": 30, "since": "2027-01-11T08:12:00.000Z" } ]
 }
 ```
 
@@ -81,11 +84,14 @@ unbekannte Felder. Wird ein Feld umbenannt oder entfernt, steigt `version`.
 | `settings.noteInTitle` | `true`, wenn die Anmerkung im Titel belegter Termine steht |
 | `settings.holidayOverrides` | Abweichungen von den Feiertagen der Region: Schlüssel des Feiertags, `true` zusätzlich aktiv, `false` abgeschaltet |
 | `settings.closedDays` | Zusätzliche Schließtage der ganzen Praxis mit `date` (`JJJJ-MM-TT`) und `label` |
+| `settings.delayNoticeFrom` | Ab 0.5.35: ab wie vielen Minuten Verspätung Patienten benachrichtigt werden; Standard 15 |
 | `types[]` | Terminarten: `id`, `code` (Kürzel, steht im Kalendereintrag), `name`, `color` (Hex), `duration` (Minuten), `paid`, ab 0.5.23 `resource`: Name einer einmaligen Ressource (ein Gerät, ein Raum), die die Terminart braucht, leer wenn keine. Zwei belegte Termine mit derselben Ressource sollen sich nicht überschneiden; VisitPlan warnt vor dem Belegen, Dienste prüfen dasselbe |
 | `practitioners[]` | Behandler: `id` (steht als `X-VISITPLAN-PRACTITIONER` im Eintrag), `name`, Kalender siehe unten |
 | `practitioners[].types` | Ab 0.5.33: Kennungen der Terminarten (`types[].id`), die dieser Behandler anbietet, immer ausgeschrieben; ein vor 0.5.33 gespeicherter Behandler führt alle Terminarten. Dienste bieten für diesen Behandler nur diese Terminarten an |
 | `practitioners[].waitlists` | Ab 0.5.21: die Nachrücklisten (Aufgabenlisten, VTODO) des Behandlers, Jahr → Schlüssel, in derselben Form wie `calendars`; ein Eintrag liegt in der Liste des Jahres seines spätesten Wunschdatums. Ab 0.5.25 gibt es die Listen ab dem Ausrollen eines Jahres, schon vor dem ersten Eintrag. Aufbau eines Eintrags: [kalendereintrag.md](kalendereintrag.md#eintrag-der-nachrückliste) |
 | `waitlist` | Ab 0.5.30: die eine Nachrückliste der Praxis (Aufgabenliste, VTODO), Schlüssel in derselben Form wie `calendars`; leer, bis sie angelegt ist. Auf wen ein Eintrag wartet, steht in `X-VISITPLAN-PRACTITIONER` im Eintrag. Neue Einträge kommen hierhin. Die nach Jahr geordneten `waitlists` (Behandler und Praxis) sind Listen früherer Versionen: in der Übergangszeit weiter gelesen, nicht mehr angelegt |
+| `chains` | Ab 0.5.35: Terminketten, frei eingerichtet im Reiter „Terminarten“. `id`, `name`, `steps`: `typeId`, `afterDays` (Tage nach dem vorigen Schritt; 0 beim ersten), `toleranceDays`. Dienste, die Termine planen, nutzen dieselben Ketten; belegte Termine einer Kette tragen `X-VISITPLAN-CHAIN` und `X-VISITPLAN-STEP` |
+| `delays` | Ab 0.5.35: gemeldete Verspätungen eines Tages: `practitionerId`, `date`, `minutes`, `since` (UTC). Dienste benachrichtigen die Patienten der noch nicht begonnenen, belegten Termine dieses Behandlers an diesem Tag, ab `settings.delayNoticeFrom` Minuten. Fällt beim Aufheben weg |
 | `waitlists` | Ab 0.5.26: die Nachrücklisten der ganzen Praxis, Jahr → Schlüssel, in derselben Form wie `practitioners[].waitlists`. Wer darauf steht, nimmt jeden Behandler; die Einträge haben kein `X-VISITPLAN-PRACTITIONER` |
 | `vacations[]` | Abwesenheiten: `practitionerId` (leer = ganze Praxis), `from`, `to` (einschließlich), `allDay`; bei `allDay: false` zusätzlich `fromMin` am ersten und `toMin` am letzten Tag, in Minuten seit Mitternacht |
 

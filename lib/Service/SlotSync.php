@@ -21,7 +21,8 @@ namespace OCA\VisitPlan\Service;
 final class SlotSync {
 	/** Lines this sync rewrites. Other X-VISITPLAN fields (kind, type, paid, colour of the type, practitioner, ref, batch) stay. */
 	private const MANAGED = ['SUMMARY', 'DESCRIPTION', 'COLOR', 'TRANSP', 'X-VISITPLAN-STATE', 'X-VISITPLAN-REASON', 'X-VISITPLAN-OFFREF',
-		'X-VISITPLAN-PERSON', 'X-VISITPLAN-FIRSTNAME', 'X-VISITPLAN-SMS', 'X-VISITPLAN-NOTE', 'X-VISITPLAN-EMAIL', 'X-VISITPLAN-PHONE', 'X-VISITPLAN-FREED', 'X-VISITPLAN-FREED-BY'];
+		'X-VISITPLAN-PERSON', 'X-VISITPLAN-FIRSTNAME', 'X-VISITPLAN-SMS', 'X-VISITPLAN-NOTE', 'X-VISITPLAN-EMAIL', 'X-VISITPLAN-PHONE', 'X-VISITPLAN-FREED', 'X-VISITPLAN-FREED-BY',
+		'X-VISITPLAN-CHAIN', 'X-VISITPLAN-STEP'];
 	private const DISPLAY = ['offPrefix' => 'ENTFÄLLT', 'donePrefix' => 'ABGESAGT', 'offColor' => '#D3D3D3', 'cancelColor' => '#FFA07A', 'doneColor' => '#D8BFD8'];
 	private const LABELS = ['person' => 'Name', 'firstName' => 'Vorname', 'email' => 'E-Mail', 'phone' => 'Telefon', 'sms' => 'SMS-Erinnerung', 'note' => 'Anmerkung', 'reason' => 'Grund'];
 	private const ALIASES = ['person' => ['name', 'nachname', 'last name', 'surname'], 'firstName' => ['vorname', 'first name', 'given name'], 'email' => ['e-mail', 'email', 'mail'],
@@ -236,6 +237,13 @@ final class SlotSync {
 			}
 		}
 		if (self::hasPerson($st)) {
+			// an appointment of a chain keeps its chain while someone is booked; a slot made free belongs to no chain
+			if ($g('X-VISITPLAN-CHAIN') !== '') {
+				$own[] = 'X-VISITPLAN-CHAIN:' . self::esc($g('X-VISITPLAN-CHAIN'));
+				if ($g('X-VISITPLAN-STEP') !== '') {
+					$own[] = 'X-VISITPLAN-STEP:' . self::esc($g('X-VISITPLAN-STEP'));
+				}
+			}
 			if ($o['person'] !== '') {
 				$own[] = 'X-VISITPLAN-PERSON:' . self::esc($o['person']);
 			}

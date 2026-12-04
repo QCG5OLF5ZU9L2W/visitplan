@@ -109,6 +109,29 @@ class PlanningView {
 				$practiceLists[(string)$year] = $key;
 			}
 		}
+		// from 0.5.35: chains of appointments (steps: type id, days after the step before, tolerance in days) and delays
+		$typeIds = array_map(fn ($t) => $t['id'], $types);
+		$chains = [];
+		foreach (self::arr($data['chains'] ?? null) as $c) {
+			if (!is_array($c) || self::str($c['id'] ?? '') === '') {
+				continue;
+			}
+			$steps = [];
+			foreach (self::arr($c['steps'] ?? null) as $st) {
+				if (is_array($st) && in_array(self::str($st['typeId'] ?? ''), $typeIds, true)) {
+					$steps[] = ['typeId' => self::str($st['typeId']), 'afterDays' => max(0, (int)($st['afterDays'] ?? 0)), 'toleranceDays' => max(0, (int)($st['toleranceDays'] ?? 0))];
+				}
+			}
+			if ($steps !== []) {
+				$chains[] = ['id' => self::str($c['id']), 'name' => self::str($c['name'] ?? ''), 'steps' => $steps];
+			}
+		}
+		$delays = [];
+		foreach (self::arr($data['delays'] ?? null) as $d) {
+			if (is_array($d) && self::str($d['practitionerId'] ?? '') !== '' && self::isDate($d['date'] ?? null) && (int)($d['minutes'] ?? 0) > 0) {
+				$delays[] = ['practitionerId' => self::str($d['practitionerId']), 'date' => $d['date'], 'minutes' => (int)$d['minutes'], 'since' => self::str($d['since'] ?? '')];
+			}
+		}
 		return [
 			'version' => self::VERSION,
 			'rev' => $rev,
@@ -122,6 +145,7 @@ class PlanningView {
 				'noteInTitle' => !empty($settings['noteInTitle']),
 				'holidayOverrides' => $overrides === [] ? new \stdClass() : $overrides,
 				'closedDays' => $closed,
+				'delayNoticeFrom' => max(0, (int)($settings['delayNoticeFrom'] ?? 15)),
 			],
 			'types' => $types,
 			'practitioners' => $practitioners,
@@ -129,6 +153,8 @@ class PlanningView {
 			'waitlists' => $practiceLists === [] ? new \stdClass() : $practiceLists,
 			// from 0.5.30 the one waiting list of the practice; the year-keyed lists above are only read during the change-over
 			'waitlist' => self::str($data['waitlist'] ?? ''),
+			'chains' => $chains,
+			'delays' => $delays,
 		];
 	}
 

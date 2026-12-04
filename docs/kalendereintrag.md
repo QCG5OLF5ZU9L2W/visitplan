@@ -27,6 +27,8 @@ Die Planungsdaten dazu (Behandler, Kalender, Terminarten, Abwesenheiten) beschre
 | `X-VISITPLAN-REF` | Nur bei importierten Terminen: `imp:` + UID und Beginn des alten Eintrags. Daran erkennt ein zweiter Import, was schon übernommen ist | `imp:abc123:20270114T071500Z` |
 | `X-VISITPLAN-FREED` | Ab 0.5.21: wann ein belegter Termin frei wurde (UTC); nur an freien Terminen. Setzt VisitPlan und der Abgleich beim Speichern. Markiert einen Termin, den ein Patient zurückgegeben hat und der Nachrückern angeboten werden kann | `20270105T101200Z` |
 | `X-VISITPLAN-FREED-BY` | Ab 0.5.22: wer abgesagt hat und wie, gesetzt vom Dienst, der den Termin freigibt, etwa John/johm; nur an freien Terminen. VisitPlan und der Abgleich beim Speichern entfernen es zusammen mit `X-VISITPLAN-FREED`, sobald der Termin wieder belegt wird, auch wenn ein Dienst vollständig bucht. Die Terminliste zeigt es an | `Erika Beispiel\, Absage per Mail` |
+| `X-VISITPLAN-CHAIN` | Ab 0.5.35, nur solange jemand eingetragen ist: die Terminkette, zu der der Termin gehört; alle Termine einer Kette tragen dieselbe. Fällt weg, wenn der Termin frei wird | `k-3f9a2b1c` |
+| `X-VISITPLAN-STEP` | Ab 0.5.35, mit `X-VISITPLAN-CHAIN`: der Schritt der Kette, 1 = der Termin, von dem sie ausging | `2` |
 | `X-VISITPLAN-BATCH` | Kennung der Aktion, die den Eintrag angelegt hat (für Rückgängig); Dienste lassen sie unverändert | `9c41e07ab2d3` |
 | `DESCRIPTION` | Vorlage mit den Angaben zur Person, siehe unten | |
 | `X-VISITPLAN-PERSON` | Name (Nachname), nur wenn nicht frei | `Muster` |
@@ -35,6 +37,8 @@ Die Planungsdaten dazu (Behandler, Kalender, Terminarten, Abwesenheiten) beschre
 | `X-VISITPLAN-EMAIL` | E-Mail, optional | `erika@example.org` |
 | `X-VISITPLAN-PHONE` | Telefon, optional | `0221 5550101` |
 | `X-VISITPLAN-NOTE` | Anmerkung, optional | `MA Sono` |
+
+**Überbuchen (0.5.35):** Findet ein Folgetermin oder ein Schritt einer Kette keinen freien Termin, kann der Empfang einen Termin außerhalb des Musters anlegen. Er ist ein Termin wie jeder andere, gleich belegt angelegt, ohne `X-VISITPLAN-REF`, mit der Anmerkung „Überbucht“; er darf andere Termine überlappen.
 
 ## Zustände
 

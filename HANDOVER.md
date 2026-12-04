@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 04.12.2026, Version 0.5.34, Zweig `main`.
+Stand: 04.12.2026, Version 0.5.35, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -621,8 +621,9 @@ Nach Dringlichkeit, das Wichtigste zuerst.
     sich den Arzt eines Eintrags nicht merken. Danach: alte Listen nicht mehr mitlesen, Felder
     `waitlists` aus den Planungsdaten nehmen (dann `VERSION` 2). In der echten Nextcloud prüfen:
     „Listen zusammenführen“ (gleiche `UID` in zwei Listen), Behandler ändern, „Rückgängig“.
-26. **Folgetermine und Terminketten** (Wunsch 04.12.2026, **geplant, nicht entschieden, nicht
-    gebaut**). Entwurf:
+26. **Folgetermine und Terminketten** (Wunsch 04.12.2026; entschieden: Ketten frei konfigurierbar,
+    nur freie Termine, manuell überbuchen; johm plant Termine auch, daher Ketten in den
+    Planungsdaten `chains`; **gebaut in 0.5.35** wie folgt, in der echten Nextcloud zu prüfen):
     - **Folgetermin:** An einem belegten Termin „Folgetermin“: Abstand (z. B. 6 Wochen, 3 Monate),
       Spielraum (± Tage), Terminart (vorgegeben: dieselbe), Behandler (derselbe). VisitPlan zeigt
       die freien Termine um das Zieldatum, nächstgelegener zuerst; „Belegen“ übernimmt die Person.
@@ -634,9 +635,14 @@ Nach Dringlichkeit, das Wichtigste zuerst.
     - **Kalendereintrag:** neues Feld `X-VISITPLAN-CHAIN` (gemeinsame Kennung der Kette) und
       `X-VISITPLAN-STEP` (Nummer), damit die Liste Zusammengehöriges zeigt und bei einer Absage
       fragt, ob die übrigen Termine bleiben. Schnittstelle: johm/John bekommen die Felder mitgeteilt.
-    - **Offen:** Welche Ketten nutzt die Praxis (Schritte, Abstände)? Bucht die Kette nur über
-      freie Termine oder darf sie Termine anlegen? (Vorschlag: nur freie.)
-27. **Verspätung melden** (Wunsch 04.12.2026, **geplant, nicht entschieden, nicht gebaut**). Entwurf:
+    - **Überbuchen:** Termin außerhalb der freien Termine, gleich belegt, Anmerkung „Überbucht“,
+      darf überlappen. Rückgängig der Kette: freie Termine wieder frei, überbuchte gelöscht
+      (`u.created`), Starttermin verliert die Kette (`u.unchain`).
+    - Die Felder `X-VISITPLAN-CHAIN`/`-STEP` stehen nur bei Terminen mit Person; `SlotSync.php`
+      lässt sie beim Freiwerden fallen (zwei neue Fälle in `tests/sync_cases.json`).
+27. **Verspätung melden** (Wunsch 04.12.2026; entschieden: Schwelle konfigurierbar,
+    `settings.delayNoticeFrom`, Standard 15; **VisitPlan-Teil gebaut in 0.5.35**, Nachrichten macht
+    John/johm, Zustimmung offen):
     - Im Reiter „Termine“ für den heutigen Tag je Behandler „Verspätung melden“: Minuten (15, 30,
       45, 60 oder frei), gilt ab jetzt bis Tagesende oder bis „Verspätung aufheben“.
     - VisitPlan schreibt die Verspätung in die Planungsdaten (`delays`: Behandler, Minuten, seit,
@@ -645,8 +651,10 @@ Nach Dringlichkeit, das Wichtigste zuerst.
       Behandlers heute: SMS, wenn am Termin „SMS-Erinnerung“ steht, sonst Mail, wenn eine Adresse
       da ist. Änderung der Minuten: neue Nachricht nur bei mindestens 15 Minuten Unterschied.
     - VisitPlan zeigt die Verspätung in der Terminliste an den betroffenen Terminen.
-    - **Offen:** ab wie vielen Minuten Nachricht? Wer darf melden (jeder mit Zugriff, wie bisher)?
-      Text der Nachricht (macht johm). Zustimmung John/johm (Papier, Abschnitt „Verspätung“).
+    - Gebaut: „Verspätung melden“ eingeklappt oben in „Termine“, aktive Verspätungen immer sichtbar;
+      Speichern schreibt die Planungsdaten (ältere Tage fallen weg), Protokoll `delay`.
+    - **Offen:** Text der Nachricht (johm), Zustimmung John/johm. Anzeige an den einzelnen Terminen
+      noch nicht gebaut (nur oben).
 
 
 ## Bekannte Schwächen

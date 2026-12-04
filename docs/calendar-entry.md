@@ -27,6 +27,8 @@ types, absences) is described in [planning-data.md](planning-data.md).
 | `X-VISITPLAN-REF` | Imported slots only: `imp:` + UID and start of the old entry. A second import tells by it what has been taken over | `imp:abc123:20270114T071500Z` |
 | `X-VISITPLAN-FREED` | From 0.5.21: when a booked slot became free (UTC); only on free slots. Set by VisitPlan and by the sync on save. It marks a slot a patient gave back, which may be offered to the waiting list | `20270105T101200Z` |
 | `X-VISITPLAN-FREED-BY` | From 0.5.22: who cancelled and how, set by the service that releases the slot, for example John/johm; only on free slots. VisitPlan and the sync on save remove it, together with `X-VISITPLAN-FREED`, as soon as the slot is booked again, also when a service books in full. It is shown in the slot list | `Erika Beispiel\, Absage per Mail` |
+| `X-VISITPLAN-CHAIN` | From 0.5.35, only while someone is booked: the chain of appointments the slot belongs to; all appointments of one chain share it. Dropped when the slot becomes free | `k-3f9a2b1c` |
+| `X-VISITPLAN-STEP` | From 0.5.35, with `X-VISITPLAN-CHAIN`: the step of the chain, 1 = the appointment it started from | `2` |
 | `X-VISITPLAN-BATCH` | Identifier of the action that created the entry (for undo); services leave it unchanged | `9c41e07ab2d3` |
 | `DESCRIPTION` | Template with the person's details, see below | |
 | `X-VISITPLAN-PERSON` | Name (surname), only when not free | `Muster` |
@@ -35,6 +37,8 @@ types, absences) is described in [planning-data.md](planning-data.md).
 | `X-VISITPLAN-EMAIL` | Email, optional | `erika@example.org` |
 | `X-VISITPLAN-PHONE` | Phone, optional | `0221 5550101` |
 | `X-VISITPLAN-NOTE` | Remark, optional | `MA Sono` |
+
+**Overbooking (0.5.35):** when a follow-up or a step of a chain finds no free slot, the reception can add an appointment outside the pattern. It is a slot like any other, created booked, without `X-VISITPLAN-REF`, with the remark "Überbucht"; it may overlap other slots.
 
 ## States
 

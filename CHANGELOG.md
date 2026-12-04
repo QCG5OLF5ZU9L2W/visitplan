@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.35
+
+### Added
+- Follow-ups: "Follow-up" at a booked slot finds free slots for the same person after some days, weeks or months, give or take a tolerance, for a chosen type and practitioner; book one, put the person on the waiting list for that period, or overbook
+- Chains of appointments, set up freely in the Appointment types tab (steps with type, days after the step before and tolerance). "Plan a chain" at a booked slot proposes the nearest free slot per step; each can be changed, left out or overbooked; "Book all" books them, logged with undo. Booked appointments of a chain carry `X-VISITPLAN-CHAIN` and `X-VISITPLAN-STEP`, which the server sync drops when a slot becomes free
+- Overbooking: a booked appointment outside the free slots, with the remark "Überbucht"
+- Delays: "Report a delay" in the Slots tab sets for today how late a practitioner is; kept in the planning data for services that tell the patients, from a number of minutes set in Settings (15 by default)
+- Planning data: `chains`, `delays`, `settings.delayNoticeFrom`
+
+### Changed
+- Cards on phones show the heading of a cell where it is needed
+
 ## 0.5.34
 
 ### Added

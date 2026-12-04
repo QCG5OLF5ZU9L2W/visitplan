@@ -46,7 +46,8 @@ The data is found under `ocs.data`:
     "donePrefix": "ABGESAGT",
     "noteInTitle": false,
     "holidayOverrides": { "corpuschristi": false },
-    "closedDays": [{ "date": "2027-05-07", "label": "Brückentag" }]
+    "closedDays": [{ "date": "2027-05-07", "label": "Brückentag" }],
+    "delayNoticeFrom": 15
   },
   "types": [
     { "id": "a1b2", "code": "KG", "name": "Krankengymnastik", "color": "#98FB98", "duration": 20, "paid": true }
@@ -61,7 +62,9 @@ The data is found under `ocs.data`:
     { "practitionerId": "", "from": "2027-08-02", "to": "2027-08-02", "allDay": false, "fromMin": 720, "toMin": 1080 }
   ],
   "waitlists": { "2027": "anna/visitplan-wait-praxis-2027" },
-  "waitlist": "anna/visitplan-waitlist-ab12"
+  "waitlist": "anna/visitplan-waitlist-ab12",
+  "chains": [ { "id": "k1", "name": "Kontrollen", "steps": [ { "typeId": "a1b2", "afterDays": 0, "toleranceDays": 0 }, { "typeId": "a1b2", "afterDays": 28, "toleranceDays": 3 } ] } ],
+  "delays": [ { "practitionerId": "c3d4", "date": "2027-01-11", "minutes": 30, "since": "2027-01-11T08:12:00.000Z" } ]
 }
 ```
 
@@ -81,11 +84,14 @@ know. When a field is renamed or removed, `version` is raised.
 | `settings.noteInTitle` | `true` when the remark is shown in the title of booked slots |
 | `settings.holidayOverrides` | Deviations from the holidays of the region: key of the holiday, `true` active in addition, `false` switched off |
 | `settings.closedDays` | Additional closed days of the whole practice with `date` (`YYYY-MM-DD`) and `label` |
+| `settings.delayNoticeFrom` | From 0.5.35: from how many minutes of delay patients are told; default 15 |
 | `types[]` | Appointment types: `id`, `code` (short code, found in the calendar entry), `name`, `color` (hex), `duration` (minutes), `paid`, from 0.5.23 `resource`: name of a one-off resource (a device, a room) the type needs, empty when none. Two booked slots whose types name the same resource should not overlap; VisitPlan warns before booking, services should check the same |
 | `practitioners[]` | Practitioners: `id` (found as `X-VISITPLAN-PRACTITIONER` in the entry), `name`, calendars see below |
 | `practitioners[].types` | From 0.5.33: ids of the appointment types (`types[].id`) this practitioner offers, always written out; a practitioner saved before 0.5.33 lists every type. Services offer only these types for this practitioner |
 | `practitioners[].waitlists` | From 0.5.21: the waiting lists (task lists, VTODO) of the practitioner, year → key, in the same key form as `calendars`; an entry is kept in the list of the year of its latest wished date. From 0.5.25 the lists exist from the rollout of a year on, before the first entry. Layout of an entry: [calendar-entry.md](calendar-entry.md#waiting-list-entry) |
 | `waitlist` | From 0.5.30: the one waiting list of the practice (task list, VTODO), key in the same form as `calendars`; empty until it is created. Whom an entry waits for is `X-VISITPLAN-PRACTITIONER` in the entry. New entries go here. The year-keyed `waitlists` (practitioners and practice) are lists of earlier versions: still read during the change-over, no longer created |
+| `chains` | From 0.5.35: chains of appointments, set up freely in the Appointment types tab. `id`, `name`, `steps`: `typeId`, `afterDays` (days after the step before; 0 for the first step), `toleranceDays`. Services that plan appointments use the same chains; booked appointments of a chain carry `X-VISITPLAN-CHAIN` and `X-VISITPLAN-STEP` |
+| `delays` | From 0.5.35: delays reported for a day: `practitionerId`, `date`, `minutes`, `since` (UTC). Services tell the patients of the booked slots of this practitioner on that day that have not begun, from `settings.delayNoticeFrom` minutes on. Gone when lifted |
 | `waitlists` | From 0.5.26: the waiting lists of the whole practice, year → key, same form as `practitioners[].waitlists`. People on them take any practitioner; their entries carry no `X-VISITPLAN-PRACTITIONER` |
 | `vacations[]` | Absences: `practitionerId` (empty = whole practice), `from`, `to` (inclusive), `allDay`; with `allDay: false` also `fromMin` on the first and `toMin` on the last day, in minutes since midnight |
 

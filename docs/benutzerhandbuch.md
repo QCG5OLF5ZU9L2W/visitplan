@@ -92,6 +92,27 @@ Lassen Sie die Termine eines Behandlers für einen Zeitraum anzeigen, dann könn
 Termine lassen sich auch direkt in der Kalender-App ausfüllen, über die Vorlage in der
 Beschreibung. VisitPlan übernimmt solche Änderungen, sobald Sie die Termine das nächste Mal anzeigen.
 
+### Folgetermine, Ketten, Überbuchen
+
+„Folgetermin“ an einem belegten Termin sucht für dieselbe Person einen freien Termin in einigen
+Tagen, Wochen oder Monaten, mit ± Tagen Spielraum, für dieselbe oder eine andere Terminart und
+einen Behandler; „Belegen“ trägt sie ein. Ist nichts frei: auf die Nachrückliste für diesen
+Zeitraum, oder überbuchen: ein Termin zu einer selbst gewählten Uhrzeit außerhalb der freien
+Termine, mit der Anmerkung „Überbucht“.
+
+Eine Kette belegt mehrere Termine auf einmal, etwa regelmäßige Kontrollen. Ketten richten Sie frei
+im Reiter „Terminarten“ ein: Name und Schritte, je mit Terminart, Tagen nach dem vorigen Schritt und
+Spielraum. „Kette planen“ an einem belegten Termin schlägt für jeden weiteren Schritt den freien
+Termin vor, der seinem Ziel am nächsten liegt; Sie ändern jeden, lassen einen aus oder überbuchen
+ihn, dann „Alle belegen“. Die Termine einer Kette sind im Kalender als solche markiert.
+„Rückgängig“ im Protokoll nimmt die ganze Kette zurück.
+
+### Verspätung
+
+„Verspätung melden“ oben im Reiter „Termine“ legt für heute fest, wie viele Minuten ein Behandler
+später ist, oder wieder „pünktlich“. Dienste wie John benachrichtigen die Patienten der noch
+anstehenden Termine, ab der Minutenzahl, die im Reiter „Einstellungen“ steht (Standard 15).
+
 ## Nachrückliste
 
 Wer auf einen früheren Termin wartet, kommt auf die Nachrückliste eines Behandlers: Name, Vorname,

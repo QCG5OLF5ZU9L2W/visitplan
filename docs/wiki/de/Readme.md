@@ -9,6 +9,7 @@ VisitPlan legt sie dort an und ändert sie.
 | --- | --- |
 | einen Termin vergeben | [Termin belegen](1%20Termin%20belegen.md) |
 | jemanden vormerken, der früher kommen möchte | [Nachrückliste](11%20Nachr%C3%BCckliste.md) |
+| Folgetermin, mehrere Termine auf einmal, Ärztin verspätet sich | [Folgetermine, Ketten, Verspätung](12%20Folgetermine%2C%20Ketten%2C%20Versp%C3%A4tung.md) |
 | einen Termin ändern oder wieder freigeben | [Termin ändern oder freigeben](2%20Termin%20%C3%A4ndern%20oder%20freigeben.md) |
 | Urlaub oder Krankheit eintragen | [Urlaub und Ausfall](3%20Urlaub%20und%20Ausfall.md) |
 | Termine streichen, weil Personal fehlt | [Weniger Personal](4%20Weniger%20Personal.md) |

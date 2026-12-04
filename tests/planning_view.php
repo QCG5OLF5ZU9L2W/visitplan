@@ -18,6 +18,8 @@ $data = [
 	],
 	'waitlists' => ['2027' => 'anna/visitplan-wait-praxis-2027', 'z' => 'bad'],
 	'waitlist' => 'anna/visitplan-waitlist-ab12',
+	'chains' => [['id' => 'k1', 'name' => 'Vorsorge', 'steps' => [['typeId' => 't1', 'afterDays' => 0, 'toleranceDays' => 0], ['typeId' => 't1', 'afterDays' => 28, 'toleranceDays' => 3], ['typeId' => 'gone', 'afterDays' => 7]]], ['id' => '', 'steps' => []]],
+	'delays' => [['practitionerId' => 'p1', 'date' => '2027-01-11', 'minutes' => 30, 'since' => '2027-01-11T09:12:00Z'], ['practitionerId' => 'p1', 'date' => 'x', 'minutes' => 5]],
 	'patterns' => [['id' => 'pat1', 'practitionerId' => 'p1', 'blocks' => [['weekday' => 1]]]],
 	'reductions' => [['id' => 'r1']],
 	'vacations' => [
@@ -30,7 +32,10 @@ $out = PlanningView::build($data, 7);
 $json = json_encode($out, JSON_UNESCAPED_UNICODE);
 check($out['version'] === 1 && $out['rev'] === 7, 'version and revision');
 check($out['settings']['offPrefix'] === 'ENTFÄLLT' && $out['settings']['donePrefix'] === 'ABGESAGT', 'prefixes of slots that do not take place');
-check(array_keys($out) === ['version', 'rev', 'settings', 'types', 'practitioners', 'vacations', 'waitlists', 'waitlist'], 'no patterns, no staffing rules');
+check(array_keys($out) === ['version', 'rev', 'settings', 'types', 'practitioners', 'vacations', 'waitlists', 'waitlist', 'chains', 'delays'], 'no patterns, no staffing rules');
+check($out['chains'] === [['id' => 'k1', 'name' => 'Vorsorge', 'steps' => [['typeId' => 't1', 'afterDays' => 0, 'toleranceDays' => 0], ['typeId' => 't1', 'afterDays' => 28, 'toleranceDays' => 3]]]], 'chains: steps of existing types only');
+check($out['delays'] === [['practitionerId' => 'p1', 'date' => '2027-01-11', 'minutes' => 30, 'since' => '2027-01-11T09:12:00Z']], 'delays: valid ones only');
+check($out['settings']['delayNoticeFrom'] === 15, 'notice from 15 minutes by default');
 check($out['waitlist'] === 'anna/visitplan-waitlist-ab12', 'the one waiting list');
 check(strpos($json, 'Krankheit') === false && strpos($json, 'Fortbildung') === false, 'no absence labels');
 check(strpos($json, 'pat1') === false && strpos($json, '#DDA0DD') === false && strpos($json, 'internal') === false, 'nothing beyond the listed fields');

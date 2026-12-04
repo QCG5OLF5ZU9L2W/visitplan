@@ -270,6 +270,7 @@ ok('save-time sync: same rules as lib/Service/SlotSync.php (tests/sync_cases.jso
 		['person', 'firstName', 'note', 'phone', 'sms'].forEach(k => assert.deepEqual(o[k], e[k], c.name + ': ' + k));
 		if ('reason' in e) { assert.equal(o.reason, e.reason, c.name + ': reason'); }
 		if ('freed' in e) { assert.equal(!!o.freed, e.freed, c.name + ': freed'); assert.equal(/\r\nX-VISITPLAN-FREED:/.test(C.buildIcs(o, st.cancelPrefix)), e.freed, c.name + ': freed written'); }
+		if ('chain' in e) { assert.equal(/\r\nX-VISITPLAN-CHAIN:/.test(C.buildIcs(o, st.cancelPrefix)) ? o.chain : '', e.chain, c.name + ': chain'); }
 		if ('freedBy' in e) { assert.equal(o.freedBy, e.freedBy, c.name + ': who cancelled'); if (!c.unchanged) { assert.equal(C.buildIcs(o, st.cancelPrefix).replace(/\r\n /g, '').includes('X-VISITPLAN-FREED-BY:'), e.freedBy !== '', c.name + ': who cancelled written'); } }
 		if ('notes' in e) { assert.equal(o.notes, e.notes, c.name + ': the fixed lines are no note'); }
 		assert.equal(o.noLink, !c.ics.some(l => l.indexOf('In VisitPlan bearbeiten') >= 0), c.name + ': link noticed');
@@ -333,6 +334,14 @@ ok('waiting list: entry as a task, who fits a slot, time to answer', () => {
 	assert.ok(!C.sameWaiter(pw('Erika', 'Muster', ''), pw('Erika', 'Probe', '')), 'no phone, other name');
 	assert.equal(C.duplicateWaiter(pw('Erika', 'Muster', '1'), [pw('Erika', 'Muster', '1', { status: 'gone' }), pw('Erika', 'Muster', '1', { status: 'booked' })]), null, 'closed entries do not count');
 	assert.ok(C.duplicateWaiter(pw('Erika', 'Muster', '1'), [pw('Erika', 'Muster', '9', { status: 'offered' })]), 'an offer running counts');
+	// follow-ups and chains: free slots near a target date, and the chain fields of a booked slot
+	const near = [fs('2027-01-20', '09'), fs('2027-01-19', '10'), fs('2027-01-23', '09'), fs('2027-01-24', '09'), fs('2027-01-20', '08', { practId: 'p2' }), fs('2027-01-21', '09', { typeCode: 'MT' })];
+	assert.deepEqual(C.slotsNear('2027-01-20', 3, a.typeCode, ['p1'], near, now).map(s => s.date + ' ' + s.start.getUTCHours()), ['2027-01-20 9', '2027-01-19 10', '2027-01-23 9'], 'nearest day first, within the tolerance, own type and practitioner');
+	assert.equal(C.slotsNear('2027-01-20', 0, a.typeCode, [], near, now).length, 2, 'any practitioner when none is given');
+	assert.equal(C.chainTarget('2027-01-20', { afterDays: 28 }), '2027-02-17');
+	const full = (st) => Object.assign(slot('2027-01-20', '09', { kind: 'slot', state: st, person: 'Muster', firstName: 'Erika', end: new Date('2027-01-20T09:15:00Z') }), { chain: 'k1', step: 2 });
+	const cb = C.eventToObj(C.parseIcs(C.buildIcs(full('booked')))[0], 'Europe/Berlin'); assert.equal(cb.chain, 'k1'); assert.equal(cb.step, 2);
+	assert.ok(!/X-VISITPLAN-CHAIN/.test(C.buildIcs(full('free'))), 'a free slot belongs to no chain');
 	// time to answer
 	const dl = (date, h) => C.offerDeadline(new Date(date + 'T' + h + ':00:00Z'), now).toISOString();
 	assert.equal(dl('2027-01-20', '09'), '2027-01-12T08:00:00.000Z', 'more than 3 days: 24 hours');

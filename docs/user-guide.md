@@ -92,6 +92,25 @@ Show the slots of a practitioner for a period, then:
 Slots can also be filled in right in the Calendar app, through the template in the
 description. VisitPlan takes such changes over the next time you show the slots.
 
+### Follow-ups, chains, overbooking
+
+"Follow-up" at a booked slot looks for a free slot of the same person in some days, weeks or
+months, give or take a number of days, for the same or another type and practitioner; "Book"
+books it. Nothing free: put the person on the waiting list for that period, or overbook: an
+appointment at a time you choose, outside the free slots, with the remark "Überbucht".
+
+A chain books several appointments at once, e.g. regular check-ups. Set chains up freely in the
+Appointment types tab: a name and steps, each with a type, the days after the step before and a
+tolerance. "Plan a chain" at a booked slot proposes for each further step the free slot nearest
+to its target; change any of them, leave one out or overbook it, then "Book all". The appointments
+of a chain are marked as such in the calendar. "Undo" in the log takes the whole chain back.
+
+### Delays
+
+"Report a delay" at the top of the Slots tab sets for today how many minutes a practitioner is
+late, or "on time" again. Services such as John tell the patients of the appointments still to
+come, from the number of minutes set in the Settings tab (15 by default).
+
 ## Waiting list
 
 People waiting for an earlier slot go on the waiting list of a practitioner: name, first name,

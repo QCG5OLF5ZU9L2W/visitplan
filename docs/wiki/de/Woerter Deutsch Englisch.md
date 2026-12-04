@@ -33,6 +33,12 @@ Ist die Oberfläche englisch, heißen die Knöpfe so:
 | Listen zusammenführen | Merge lists |
 | Auf die Nachrückliste | Put on the waiting list |
 | Alle auf die Nachrückliste | Put all of them on the waiting list |
+| Folgetermin | Follow-up |
+| Kette planen | Plan a chain |
+| Alle belegen | Book all |
+| Überbuchen | Overbook |
+| Verspätung melden | Report a delay |
+| Terminketten | Chains of appointments |
 | Zusage | Accepted |
 | Absage | Declined |
 | Eintragen | Add |

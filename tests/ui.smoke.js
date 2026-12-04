@@ -754,5 +754,56 @@ const count = (f) => slotsIn().filter(f).length;
 		fire(bRow().children[bRow().children.length - 1].children.find(b => b.textContent.trim() === 'Put on the waiting list'), 'click'); await flush();
 		assert.ok(/1 were on it already/.test(noteText()), noteText()); assert.equal(todos().filter(([, w]) => w.person === bk[1].person && w.firstName === bk[1].firstName && w.status === 'wait').length, 1, 'once');
 	}
+	// ----- 0.5.35: follow-ups, chains with overbooking, undo; delays in the planning data -----
+	{
+		const slotsNow = () => Object.keys(events).filter(h => /BEGIN:VEVENT/.test(events[h].ics)).map(h => [h, objOf(h)]).filter(([, o]) => o && o.kind === 'slot');
+		const freeL = slotsNow().filter(([, o]) => o.state === 'free' && o.practId === lo.practId && o.typeCode === lo.typeCode && o.start.getTime() > Date.now() + 86400000).sort((x, y) => x[1].start - y[1].start);
+		const [oH, oS] = freeL[0]; const oDay = freeL.filter(([, o]) => o.date === oS.date).length;
+		// someone books the first of them in the Calendar app
+		events[oH] = { etag: '"o1"', ics: C.buildIcs(Object.assign({}, oS, { state: 'booked', person: 'Kette', firstName: 'Klara', phone: '0151 5550130', email: 'klara@example.org' })) };
+		// a chain: start, +7 days ±3, +7 days ±0
+		await click('Appointment types'); await click('Add chain'); noError();
+		const chCard = () => byId('vp-chains'), inCh = (pred) => all(n => pred(n) && (() => { let x = n; while (x && x !== chCard()) { x = x.parentNode; } return !!x; })());
+		await setVal(inCh(n => n.tagName === 'input' && n.attrs['aria-label'] === 'Name of the chain').pop(), 'Kontrollen');
+		for (const sel of inCh(n => n.tagName === 'select')) { sel.value = tid(lo.typeCode); fire(sel, 'change'); }
+		await setVal(inCh(n => n.tagName === 'input' && n.attrs['aria-label'] === 'Days after the step before 2')[0], '7');
+		fire(inCh(n => n.tagName === 'button' && n.textContent === 'Add step')[0], 'click'); await flush();
+		await setVal(inCh(n => n.tagName === 'input' && n.attrs['aria-label'] === 'Days after the step before 3')[0], '7'); await setVal(inCh(n => n.tagName === 'input' && n.attrs['aria-label'] === '± days 3')[0], '0');
+		fire(inCh(n => n.tagName === 'button' && n.textContent === 'Save')[0], 'click'); await flush(); noError();
+		const chain = JSON.parse(stored.payload).chains[0]; assert.equal(chain.name, 'Kontrollen'); assert.deepEqual(chain.steps.map(x => x.afterDays), [0, 7, 7]);
+		// plan the chain from the booked appointment: step 2 a free slot, step 3 overbooked
+		await click('Slots'); await setVal(inputsOf('date')[0], oS.date); await setVal(inputsOf('date')[1], oS.date); await click('Show slots'); noError();
+		const kRow = () => all(n => n.tagName === 'tr' && n.textContent.includes('Klara Kette'))[0];
+		fire(kRow().children[kRow().children.length - 1].children.find(b => b.textContent.trim() === 'Plan a chain'), 'click'); await flush();
+		await click('Plan'); noError(); const cRows = () => byId('vp-chain').children[1].children; assert.equal(cRows().length, 2, 'two further steps');
+		const s2 = UI.state().slots.plan.steps[0]; assert.ok(s2.cands.length && s2.pick === s2.cands[0].uid, 'nearest free slot proposed');
+		assert.ok(Math.abs(Date.parse(s2.cands[0].date) - Date.parse(C.addDays(oS.date, 7))) <= 3 * 86400000, 'within the tolerance');
+		const sel3 = cRows()[1].children[3].children[0]; sel3.value = 'over'; fire(sel3, 'change'); await flush();
+		const ob = cRows()[1].children[3].children[1].children; await setVal(ob[1], '07:05');
+		const nEv = Object.keys(events).length; await click('Book all'); noError();
+		const stepOf = (uid) => slotsNow().find(([, o]) => o.uid === uid);
+		const kId = objOf(oH).chain; assert.ok(kId, 'the first appointment joins the chain'); assert.equal(objOf(oH).step, 1);
+		const b2 = stepOf(s2.pick)[1]; assert.equal(b2.state, 'booked'); assert.equal(b2.person, 'Kette'); assert.equal(b2.chain, kId); assert.equal(b2.step, 2);
+		assert.equal(Object.keys(events).length, nEv + 1, 'one appointment created for the overbooking');
+		const b3 = slotsNow().find(([, o]) => o.chain === kId && o.step === 3)[1]; assert.equal(b3.startMin, 7 * 60 + 5); assert.equal(b3.note, 'Overbooked'); assert.equal(b3.date, C.addDays(b2.date, 7));
+		assert.equal(logEntries[0].action, 'chainBook'); assert.ok(!JSON.stringify(logEntries[0]).includes('Kette'), 'no names in the log');
+		// undo: the free slot is free again, the overbooked one is gone, the first appointment leaves the chain
+		await click('Log'); await click('Undo', 0); noError();
+		assert.equal(stepOf(s2.pick)[1].state, 'free'); assert.ok(!slotsNow().some(([, o]) => o.uid === b3.uid), 'overbooked appointment removed'); assert.ok(!objOf(oH).chain, 'out of the chain');
+		assert.equal(objOf(oH).person, 'Kette', 'the first appointment stays booked');
+		// a follow-up in one week
+		await click('Slots'); await click('Show slots'); fire(kRow().children[kRow().children.length - 1].children.find(b => b.textContent.trim() === 'Follow-up'), 'click'); await flush();
+		const inPlan = (pred) => all(n => pred(n) && (() => { let x = n; while (x && x !== byId('vp-plan-card')) { x = x.parentNode; } return !!x; })());
+		await setVal(inPlan(n => n.tagName === 'input' && n.attrs.type === 'number')[0], '1'); const unit = inPlan(n => n.tagName === 'select')[0]; unit.value = 'w'; fire(unit, 'change');
+		await click('Search'); noError(); const fRows = byId('vp-follow').children[1].children; assert.ok(fRows.length > 0, 'free slots around the target');
+		const fFirst = UI.state().slots.plan.rows[0]; fire(fRows[0].children[3].children[0], 'click'); await flush(); noError();
+		assert.equal(stepOf(fFirst.uid)[1].person, 'Kette'); assert.equal(logEntries[0].action, 'followUp');
+		// a delay today goes into the planning data
+		await click('Report a delay'); const dSel = all(n => n.tagName === 'select' && (() => { let x = n; while (x && x !== byId('vp-delay')) { x = x.parentNode; } return !!x; })())[0];
+		dSel.value = '30'; fire(dSel, 'change'); await flush(); noError();
+		const dl = JSON.parse(stored.payload).delays; assert.equal(dl.length, 1); assert.equal(dl[0].minutes, 30); assert.ok(/\+30 min/.test(byId('vp-delay').textContent));
+		assert.equal(JSON.parse(stored.payload).settings.delayNoticeFrom, 15, 'notice from 15 minutes by default');
+		dSel.value = '0'; fire(dSel, 'change'); await flush(); assert.equal(JSON.parse(stored.payload).delays.length, 0, 'lifted');
+	}
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });
