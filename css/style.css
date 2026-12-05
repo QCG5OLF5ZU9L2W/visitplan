@@ -195,7 +195,9 @@
 /* a pattern block of a type the practitioner no longer offers */
 .vp-block-foreign { outline: 2px dashed #b00020; outline-offset: -2px; }
 /* own colours: badge, name, choice and picker in columns, so the rows line up */
-.vp-owncolors .vp-row { display: grid; grid-template-columns: 6em 11em max-content max-content; align-items: center; gap: 8px; }
+.vp-owncolors .vp-row { display: grid; grid-template-columns: 6em 11em max-content max-content max-content; align-items: center; gap: 8px; }
+.vp-owndur { display: inline-flex; align-items: center; gap: 4px; }
+.vp-owndur input { width: 5em; }
 .vp-owncolor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 720px) { .vp-owncolors .vp-row { grid-template-columns: max-content 1fr; } }
 .vp-owncolors .vp-row > .vp-badge { justify-self: start; }

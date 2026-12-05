@@ -74,9 +74,13 @@ class PlanningView {
 			// from 0.5.33 the appointment types a practitioner offers, always as an explicit list of type ids;
 			// a practitioner without such a list (saved before 0.5.33) offers all types
 			$offered = [];
+			$durations = [];
 			foreach ($types as $t) {
 				if ($t['id'] !== '' && (!is_array($p['types'] ?? null) || in_array($t['id'], $p['types'], true))) {
 					$offered[] = $t['id'];
+					// from 0.5.37 the minutes of each offered type at this practitioner: their own duration or the type's
+					$own = is_array($p['durations'] ?? null) ? (int)($p['durations'][$t['id']] ?? 0) : 0;
+					$durations[$t['id']] = $own > 0 ? $own : $t['duration'];
 				}
 			}
 			$practitioners[] = [
@@ -87,6 +91,7 @@ class PlanningView {
 				'calendars' => $calendars === [] ? new \stdClass() : $calendars,
 				'waitlists' => $waitlists === [] ? new \stdClass() : $waitlists,
 				'types' => $offered,
+				'durations' => $durations === [] ? new \stdClass() : $durations,
 			];
 		}
 		$vacations = [];

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.37
+
+### Added
+- Own durations of appointment types per practitioner, set in the Practitioners tab under "Own colours and durations"; rollout, drawing slots in the calendar week, overbooking and the bulk change cut slots with them
+- Planning data for services: `practitioners[].durations`, the minutes of each offered type at this practitioner
+
 ## 0.5.36
 
 ### Changed

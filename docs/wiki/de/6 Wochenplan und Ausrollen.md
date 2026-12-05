@@ -49,3 +49,10 @@ Im Reiter **Behandler** stehen unter jeder Ärztin die Kürzel aller Terminarten
 eine Terminart für sie ein oder aus, danach **Speichern**. Im Wochenplan, beim Ändern eines Termins
 und auf der Nachrückliste stehen dann nur noch ihre Terminarten zur Auswahl. Ein Block mit rot
 gestricheltem Rahmen hat eine Terminart, die sie nicht mehr anbietet.
+
+## Wenn eine Ärztin für eine Terminart länger oder kürzer braucht
+
+Im Reiter **Behandler** bei der Ärztin auf **Eigene Farben und Dauern** klicken. Neben der Terminart
+die Minuten eintragen, danach **Speichern**. Leer lassen heißt: so lange wie bei der Terminart.
+Die neue Dauer gilt beim nächsten **Ausrollen**. Termine, die schon im Kalender stehen, bleiben
+so lang, wie sie sind.

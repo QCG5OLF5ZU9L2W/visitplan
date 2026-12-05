@@ -319,7 +319,6 @@ OC.L10N.register(
  "Steel": "Stahlblau",
  "Blush": "Zartrosa",
  "Wheat": "Weizen",
- "Own colours": "Eigene Farben",
  "System colour": "Systemfarbe",
  "Colour for {code}": "Farbe für {code}",
  "Own colour for {code}": "Eigene Farbe für {code}",
@@ -612,6 +611,10 @@ OC.L10N.register(
  "A step of the chain \"{name}\" has no appointment type.": "Ein Schritt der Kette „{name}“ hat keine Terminart.",
  "Tell patients about a delay from (minutes)": "Patienten über eine Verspätung benachrichtigen ab (Minuten)",
  "everyone on time": "alle pünktlich",
- "Report a delay": "Verspätung melden"
+ "Report a delay": "Verspätung melden",
+ "Own colours and durations": "Eigene Farben und Dauern",
+ "An own duration cuts the slots of this practitioner from the next rollout on; empty means the duration of the type. Slots that exist keep their length.": "Eine eigene Dauer teilt die Termine dieses Behandlers ab dem nächsten Ausrollen; leer heißt: Dauer der Terminart. Bestehende Termine behalten ihre Länge.",
+ "Own duration for {code} in minutes": "Eigene Dauer für {code} in Minuten",
+ "min": "Min."
 },
 "nplurals=2; plural=(n != 1);");

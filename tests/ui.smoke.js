@@ -287,7 +287,7 @@ const count = (f) => slotsIn().filter(f).length;
 	// own colours per practitioner take precedence over the colour of the type
 	await click('Practitioners'); fire(all(n => n.tagName === 'button' && /^Own colours/.test(n.textContent))[0], 'click'); await flush();
 	const ownSel = all(n => n.tagName === 'select' && /^Colour for /.test(n.attrs['aria-label'] || ''))[0]; ownSel.value = '#DDA0DD'; fire(ownSel, 'change'); await flush(); await click('Save'); noError();
-	const pr0 = JSON.parse(stored.payload).practitioners[0]; assert.equal(pr0.colors[JSON.parse(stored.payload).types[0].id], '#DDA0DD'); assert.ok(rootEl.textContent.includes('Own colours (1)'));
+	const pr0 = JSON.parse(stored.payload).practitioners[0]; assert.equal(pr0.colors[JSON.parse(stored.payload).types[0].id], '#DDA0DD'); assert.ok(rootEl.textContent.includes('Own colours and durations (1)'));
 	await click('Weekly pattern'); await click('Calendar week'); await setVal(byId('vp-week-date'), '2027-07-12'); await flush();
 	const code0 = JSON.parse(stored.payload).types[0].code; fire(all(n => /vp-typepick/.test(n.className) && n.textContent.startsWith(code0))[0], 'click'); await flush();
 	const dayOwn = all(n => n.attrs['data-date'] === '2027-07-13')[0]; fire2(dayOwn, 'pointerdown', { target: dayOwn, clientY: yr(540), button: 0 }); fire2(dayOwn, 'pointerup', { target: dayOwn, clientY: yr(570) }); await flush(); noError(); await click('Roll out changes'); noError();
@@ -812,6 +812,19 @@ const count = (f) => slotsIn().filter(f).length;
 		await setVal(codeIn().find(n => n.value === 'Neu1'), lo.typeCode.toLowerCase()); await click('Save'); assert.ok(/is used twice/.test(noteText()), noteText());
 		await setVal(codeIn().find(n => n.value === lo.typeCode.toLowerCase()), 'Neu1'); await click('Save'); noError();
 		assert.ok(JSON.parse(stored.payload).types.some(t => t.code === 'Neu1'), 'saved in lower case');
+	}
+	// ----- 0.5.37: own durations per practitioner -----
+	{
+		const me = JSON.parse(stored.payload).practitioners.find(x => x.id === lo.practId), keepT = JSON.parse(stored.payload).types.find(t => t.code === lo.typeCode);
+		await click('Practitioners'); const pRow = () => all(n => n.tagName === 'tr' && n.children.some(c => c.children.some(i => i.tagName === 'input' && i.value === me.name)))[0];
+		const inRow = (pred) => all(n => pred(n) && (() => { let x = n; while (x && x !== pRow()) { x = x.parentNode; } return !!x; })());
+		const ownBtn = () => inRow(n => n.tagName === 'button' && /^Own colours and durations/.test(n.textContent))[0];
+		if (ownBtn().attrs['aria-expanded'] !== 'true') { fire(ownBtn(), 'click'); await flush(); }
+		const durIn = () => inRow(n => n.tagName === 'input' && n.attrs['aria-label'] === 'Own duration for ' + lo.typeCode + ' in minutes')[0];
+		assert.equal(durIn().attrs.placeholder, String(keepT.duration), 'the type\'s duration as a hint'); await setVal(durIn(), '45'); await click('Save'); noError();
+		assert.equal(JSON.parse(stored.payload).practitioners.find(x => x.id === me.id).durations[keepT.id], 45, 'saved');
+		assert.ok(/Own colours and durations \(\d+\)/.test(inRow(n => n.tagName === 'button' && /^Own colours and durations/.test(n.textContent))[0].textContent), 'counted');
+		await setVal(durIn(), ''); await click('Save'); noError(); assert.ok(!(keepT.id in JSON.parse(stored.payload).practitioners.find(x => x.id === me.id).durations), 'empty: the type\'s again');
 	}
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });

@@ -252,6 +252,11 @@
 		if (n >= 2) { runs.forEach(function (r) { r.items.forEach(function (s, i) { if ((i + 1) % n === 0) { out.push({ slot: s, run: r.items }); } }); }); }
 		return out;
 	}
+	/** Minutes of a type at a practitioner: their own duration if they set one, otherwise the type's. */
+	function durationFor(cfg, type, practId) {
+		var p = practId ? byId(cfg.practitioners || [], practId) : null, own = p && p.durations ? +p.durations[type.id] : 0;
+		return own > 0 ? own : +type.duration;
+	}
 	/** Slots a weekly pattern produces in [from, to], leaving out blocked days. */
 	function planRollout(cfg, pattern, from, to) {
 		var blocked = blockedDays(cfg, pattern.practitionerId, from, to), slots = [], skipped = [], seen = {}, partial = 0, reduced = 0;
@@ -264,7 +269,7 @@
 			var wins = vacWindows(cfg, pattern.practitionerId, d);
 			blocks.forEach(function (b) {
 				var type = byId(cfg.types, b.typeId); if (!type) { return; }
-				var dur = +type.duration, s = toMin(b.start), e = toMin(b.end);
+				var dur = durationFor(cfg, type, pattern.practitionerId), s = toMin(b.start), e = toMin(b.end);
 				if (!(dur > 0)) { return; }
 				var every = reductionN(cfg, pattern.practitionerId, d, type.code), k = 0;
 				for (var t = s; t + dur <= e; t += dur) {
@@ -722,5 +727,5 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, phoneKey: phoneKey, sameWaiter: sameWaiter, duplicateWaiter: duplicateWaiter, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, overlappingBlocks: overlappingBlocks, todoToObj: todoToObj, todoSummary: todoSummary, buildTodo: buildTodo, matchWaiters: matchWaiters, slotsForWaiter: slotsForWaiter, slotsNear: slotsNear, chainTarget: chainTarget, offerDeadline: offerDeadline, reservedNote: reservedNote, WAIT_STATUS: WAIT_STATUS, DISPLAY: DISPLAY };
+		summaryFor: summaryFor, fullName: fullName, phoneKey: phoneKey, sameWaiter: sameWaiter, duplicateWaiter: duplicateWaiter, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, overlappingBlocks: overlappingBlocks, todoToObj: todoToObj, todoSummary: todoSummary, buildTodo: buildTodo, matchWaiters: matchWaiters, slotsForWaiter: slotsForWaiter, durationFor: durationFor, slotsNear: slotsNear, chainTarget: chainTarget, offerDeadline: offerDeadline, reservedNote: reservedNote, WAIT_STATUS: WAIT_STATUS, DISPLAY: DISPLAY };
 })(typeof window !== 'undefined' ? window : globalThis);

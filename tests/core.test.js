@@ -48,6 +48,13 @@ ok('rollout matches the mockup example (834 slots)', () => {
 	const other = C.planRollout(cfg, Object.assign({}, pattern, { practitionerId: 'p2' }), '2027-04-01', '2027-06-30');
 	assert.equal(other.slots.length, 834 + 77);
 });
+ok('own durations of a practitioner cut the slots of the pattern', () => {
+	const c2 = Object.assign({}, cfg, { practitioners: [{ id: 'p1', durations: { kg: 30 } }, { id: 'p2', durations: { kg: 0 } }] });
+	assert.equal(C.durationFor(c2, cfg.types[0], 'p1'), 30); assert.equal(C.durationFor(c2, cfg.types[0], 'p2'), 20, '0 means the type'); assert.equal(C.durationFor(c2, cfg.types[1], 'p1'), 30);
+	const r = C.planRollout(c2, pattern, '2027-04-12', '2027-04-12');
+	assert.equal(r.slots.filter(x => x.typeId === 'kg').length, 8, 'Monday 08-12 in 30 minutes: 8 instead of 12');
+	assert.ok(r.slots.filter(x => x.typeId === 'kg').every(x => x.endMin - x.startMin === 30));
+});
 ok('ics roundtrip', () => {
 	const ev = { uid: 'vp-abc', kind: 'slot', state: 'booked', typeCode: 'KG', paid: true, colorHex: '#BFE3C6', practId: 'p1',
 		person: 'Muster; Dr., Jr.', firstName: 'Erika', email: 'erika@example.org', phone: '0221 5550101', sms: true, notes: 'Zeile 1\nZeile 2 mit sehr langem Text äöü '.repeat(4).trim(),

@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 05.12.2026, Version 0.5.36, Zweig `main`.
+Stand: 05.12.2026, Version 0.5.37, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -38,6 +38,13 @@ Die vorige Sitzung endete, weil der Chat zu lang wurde. Stand zum Schluss:
   richtig, die Listen gab es bis 0.5.25 erst beim ersten Nachrücker.
 - **Wartet auf Weisung, nicht bauen:** Anmerkung beim Festhalten und Buchen (Offener Punkt 22).
   Antwort steht im Abstimmungspapier.
+- **Gebaut in 0.5.37 (Auftraggeber 05.12.2026: „hier individuelle Dauern der Terminarten
+  konfigurierbar sein“, im Reiter Behandler):** eigene Dauer je Behandler und Terminart
+  (`p.durations`, leer = Dauer der Terminart). Hebt die Entscheidung vom 04.12.2026 „keine Dauer
+  je Arzt“ auf. `durationFor` in `src/core.js` gilt beim Ausrollen, Aufziehen in der Woche,
+  Überbuchen und Sammeländern; vorhandene Termine behalten ihre Länge. Planungsdaten:
+  `practitioners[].durations` (wirksame Minuten je angebotener Terminart). johm muss die Länge
+  daraus nehmen, nicht aus `types[].duration` – ins Abstimmungspapier aufgenommen.
 - **Gebaut in 0.5.36 (Auftraggeber 05.12.2026: „hier müssen auch Kleinbuchstaben zulässig sein“):**
   Kürzel behalten Kleinbuchstaben; doppelt ist ohne Rücksicht auf Groß/klein (Titel werden so
   gelesen); `typeByCode` findet ein Kürzel auch in anderer Schreibung. Kürzel mit Doppelpunkt am
@@ -66,7 +73,8 @@ Die vorige Sitzung endete, weil der Chat zu lang wurde. Stand zum Schluss:
     Vorschlag im Papier: johm bestätigt jeden Eintrag `COMPLETED` mit `X-VISITPLAN-BOOKED`, den es
     noch nicht bestätigt hat, und merkt sich das in einer eigenen Zeile im Eintrag (VisitPlan
     behält fremde Zeilen).
-  - **Keine Dauer je Arzt:** Terminarten sind nur Schlagworte (Auftraggeber).
+  - ~~**Keine Dauer je Arzt:** Terminarten sind nur Schlagworte (Auftraggeber).~~ Am 05.12.2026
+    aufgehoben, Dauer je Arzt gebaut in 0.5.37.
   - **Punkt 22** dem Auftraggeber erklärt, Entscheidung offen.
 - **Gebaut in 0.5.33 (Auftraggeber, 04.12.2026: „jeder Behandler hat seine individuellen
   Terminarten … die angelegten Terminarten werden hier dem Behandler zugewiesen“):** Im Reiter

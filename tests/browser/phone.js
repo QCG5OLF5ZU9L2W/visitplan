@@ -25,5 +25,11 @@ const H = require('./server.js');
 	const fw = await page.evaluate(() => document.documentElement.scrollWidth), fb = await page.locator('#vp-found td.vp-actions button >> nth=1').boundingBox();
 	console.log('found slots: page width', fw, '| second button inside the screen:', !!fb && fb.x >= 0 && fb.x + fb.width <= 390, '| button height', fb && Math.round(fb.height));
 	await page.evaluate(() => document.getElementById('vp-found-card').scrollIntoView()); await page.screenshot({ path: H.OUT + '/13-phone-found.png' });
+	// Practitioners: own colours and durations open
+	await page.click('text=Practitioners'); await page.click('button:has-text("Own colours and durations") >> nth=0'); await page.waitForSelector('.vp-owndur input');
+	const pw = await page.evaluate(() => document.documentElement.scrollWidth), di = await page.locator('.vp-owndur input >> nth=0').boundingBox();
+	console.log('own durations: page width', pw, '| duration field inside the screen:', !!di && di.x >= 0 && di.x + di.width <= 390);
+	await page.evaluate(() => document.querySelector('.vp-owncolors').scrollIntoView()); await page.screenshot({ path: H.OUT + '/14-phone-durations.png' });
+	await page.setViewportSize({ width: 1280, height: 900 }); await page.evaluate(() => document.querySelector('.vp-owncolors').scrollIntoView()); await page.screenshot({ path: H.OUT + '/15-desktop-durations.png' });
 	await browser.close();
 })().catch(e => { console.error('HARNESS FAILED:', e.message); process.exit(1); });

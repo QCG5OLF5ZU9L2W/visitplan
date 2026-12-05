@@ -13,7 +13,7 @@ Add everyone whose office hours you plan. For each practitioner you choose where
 
 **Appointment types:** under each practitioner, the codes of all appointment types are shown. One click switches a type on or off for this practitioner; types switched off are pale and struck through. Only the types a practitioner offers are offered when drawing their weekly pattern, changing the type of their slots, and adding them to the waiting list form. Blocks of a type no longer offered stay in the pattern and get a dashed red frame; slots in the calendar stay as they are. Practitioners saved before 0.5.33 offer every type until you switch one off. A new appointment type is offered by nobody until you switch it on for a practitioner.
 
-**Own colours:** by default a type has the same colour for everyone. Under "Own colours" a practitioner can get a different colour for single types; it takes precedence over the colour of the type. Slots that exist keep their colour until they are rolled out again or applied to the future.
+**Own colours and durations:** by default a type has the same colour and length for everyone. Under "Own colours and durations" a practitioner can get a different colour and a different length in minutes for single types; both take precedence over the type. An empty duration field means the duration of the type, shown pale in the field. The own duration applies from the next rollout, when drawing slots in the calendar week, when overbooking and in the bulk change; slots that exist keep their length and colour until they are rolled out again (colours also by "apply to the future").
 
 What you may do follows from your rights in Nextcloud alone. To let colleagues plan a calendar,
 share it with them in the Calendar app with write access.

@@ -253,6 +253,11 @@
 		if (n >= 2) { runs.forEach(function (r) { r.items.forEach(function (s, i) { if ((i + 1) % n === 0) { out.push({ slot: s, run: r.items }); } }); }); }
 		return out;
 	}
+	/** Minutes of a type at a practitioner: their own duration if they set one, otherwise the type's. */
+	function durationFor(cfg, type, practId) {
+		var p = practId ? byId(cfg.practitioners || [], practId) : null, own = p && p.durations ? +p.durations[type.id] : 0;
+		return own > 0 ? own : +type.duration;
+	}
 	/** Slots a weekly pattern produces in [from, to], leaving out blocked days. */
 	function planRollout(cfg, pattern, from, to) {
 		var blocked = blockedDays(cfg, pattern.practitionerId, from, to), slots = [], skipped = [], seen = {}, partial = 0, reduced = 0;
@@ -265,7 +270,7 @@
 			var wins = vacWindows(cfg, pattern.practitionerId, d);
 			blocks.forEach(function (b) {
 				var type = byId(cfg.types, b.typeId); if (!type) { return; }
-				var dur = +type.duration, s = toMin(b.start), e = toMin(b.end);
+				var dur = durationFor(cfg, type, pattern.practitionerId), s = toMin(b.start), e = toMin(b.end);
 				if (!(dur > 0)) { return; }
 				var every = reductionN(cfg, pattern.practitionerId, d, type.code), k = 0;
 				for (var t = s; t + dur <= e; t += dur) {
@@ -723,7 +728,7 @@
 	VP.core = { pad: pad, ymd: ymd, parseYmd: parseYmd, toJd: toJd, fromJd: fromJd, addDays: addDays, weekday: weekday, isDate: isDate, toMin: toMin, fromMin: fromMin,
 		easter: easter, REGIONS: REGIONS, holidaysFor: holidaysFor, bridgeDays: bridgeDays, tzOffsetMin: tzOffsetMin, zonedToUtc: zonedToUtc, utcToZoned: utcToZoned,
 		byId: byId, blockedDays: blockedDays, planRollout: planRollout, setOptions: setOptions, zoneRule: zoneRule, reductionN: reductionN, thin: thin, vacWindow: vacWindow, regroup: regroup, mondayOf: mondayOf, cycleLength: cycleLength, cycleWeek: cycleWeek, foreignBusy: foreignBusy, nearestColorName: nearestColorName, textColorFor: textColorFor, isHex: isHex, PASTELS: PASTELS,
-		summaryFor: summaryFor, fullName: fullName, phoneKey: phoneKey, sameWaiter: sameWaiter, duplicateWaiter: duplicateWaiter, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, overlappingBlocks: overlappingBlocks, todoToObj: todoToObj, todoSummary: todoSummary, buildTodo: buildTodo, matchWaiters: matchWaiters, slotsForWaiter: slotsForWaiter, slotsNear: slotsNear, chainTarget: chainTarget, offerDeadline: offerDeadline, reservedNote: reservedNote, WAIT_STATUS: WAIT_STATUS, DISPLAY: DISPLAY };
+		summaryFor: summaryFor, fullName: fullName, phoneKey: phoneKey, sameWaiter: sameWaiter, duplicateWaiter: duplicateWaiter, describe: describe, parseDescription: parseDescription, buildIcs: buildIcs, parseIcs: parseIcs, eventToObj: eventToObj, utcStamp: utcStamp, blocksFromSlots: blocksFromSlots, importEntry: importEntry, personFromText: personFromText, reservedUntil: reservedUntil, nameFromTitle: nameFromTitle, hasPerson: hasPerson, slotLink: slotLink, parseSlotLink: parseSlotLink, overlappingBlocks: overlappingBlocks, todoToObj: todoToObj, todoSummary: todoSummary, buildTodo: buildTodo, matchWaiters: matchWaiters, slotsForWaiter: slotsForWaiter, durationFor: durationFor, slotsNear: slotsNear, chainTarget: chainTarget, offerDeadline: offerDeadline, reservedNote: reservedNote, WAIT_STATUS: WAIT_STATUS, DISPLAY: DISPLAY };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /**
@@ -924,7 +929,7 @@
 		if (!Array.isArray(c.importRules)) { c.importRules = []; }
 		['types', 'practitioners', 'patterns', 'vacations', 'reductions'].forEach(function (k) { if (!Array.isArray(c[k])) { c[k] = k === 'types' ? d.types : []; } });
 		if (!Array.isArray(c.settings.closedDays)) { c.settings.closedDays = []; }
-		c.practitioners.forEach(function (p) { if (!p.calendars || Array.isArray(p.calendars)) { p.calendars = {}; } if (!p.colors || Array.isArray(p.colors)) { p.colors = {}; } if (p.types != null && !Array.isArray(p.types)) { delete p.types; } else if (p.types) { p.types = p.types.filter(function (x) { return typeof x === 'string'; }); } if (!p.calMode) { p.calMode = 'auto'; } if (!p.waitlists || Array.isArray(p.waitlists)) { p.waitlists = {}; } });
+		c.practitioners.forEach(function (p) { if (!p.calendars || Array.isArray(p.calendars)) { p.calendars = {}; } if (!p.colors || Array.isArray(p.colors)) { p.colors = {}; } if (!p.durations || Array.isArray(p.durations)) { p.durations = {}; } if (p.types != null && !Array.isArray(p.types)) { delete p.types; } else if (p.types) { p.types = p.types.filter(function (x) { return typeof x === 'string'; }); } if (!p.calMode) { p.calMode = 'auto'; } if (!p.waitlists || Array.isArray(p.waitlists)) { p.waitlists = {}; } });
 		c.patterns.forEach(function (p) { if (!Array.isArray(p.blocks)) { p.blocks = []; } });
 		if (!c.waitlists || Array.isArray(c.waitlists)) { c.waitlists = {}; }
 		if (typeof c.waitlist !== 'string') { c.waitlist = ''; }
@@ -986,6 +991,7 @@
 	function applyOptions() { if (S.cfg) { var s = S.cfg.settings; C.setOptions({ zone: tz(), appUrl: appUrl(), noteInTitle: !!s.noteInTitle, offPrefix: s.offPrefix, donePrefix: s.donePrefix, offColor: s.offColor, cancelColor: s.cancelColor, doneColor: s.doneColor }); } }
 	function pract(id) { return C.byId(S.cfg.practitioners, id); }
 	/** Colour of a type for a practitioner: the practitioner's own colour takes precedence over the colour of the type. */
+	function durOf(t, practId) { return C.durationFor(S.cfg, t, practId); }
 	function typeColor(t, practId) { var p = pract(practId), c = p && p.colors ? p.colors[t.id] : ''; return C.isHex(c) ? c : t.color; }
 	/** The appointment types a practitioner offers, in the order of the type list. No list yet (versions before 0.5.33) means all of them. */
 	function typesOf(p) { return !p || !Array.isArray(p.types) ? S.cfg.types : S.cfg.types.filter(function (t) { return p.types.indexOf(t.id) >= 0; }); }
@@ -1311,7 +1317,7 @@
 				pattern.blocks.push({ id: rnd(4), weekday: d, start: C.fromMin(a), end: C.fromMin(b), typeId: P.drawType, week: weekOf(pattern) }); P.preview = null; render();
 			});
 			blocksOf(pattern).filter(function (b) { return +b.weekday === d; }).forEach(function (b) {
-				var t = C.byId(S.cfg.types, b.typeId), n = t && t.duration > 0 ? Math.floor((C.toMin(b.end) - C.toMin(b.start)) / t.duration) : 0, hex = t && C.isHex(typeColor(t, entry.p.id)) ? typeColor(t, entry.p.id) : '#D9DEE4';
+				var t = C.byId(S.cfg.types, b.typeId), n = t && durOf(t, entry.p.id) > 0 ? Math.floor((C.toMin(b.end) - C.toMin(b.start)) / durOf(t, entry.p.id)) : 0, hex = t && C.isHex(typeColor(t, entry.p.id)) ? typeColor(t, entry.p.id) : '#D9DEE4';
 				var timeEl = el('span', { class: 'vp-block-time' }, b.start + '–' + b.end);
 				var foreign = t && !offers(entry.p, t.id);
 				var blk = el('div', { class: 'vp-block vp-block-move' + (P.selBlock && P.selBlock === b.id ? ' vp-block-sel' : '') + (foreign ? ' vp-block-foreign' : ''), title: foreign ? tr('{name} no longer offers {code}.', { name: entry.p.name, code: t.code }) : null, style: 'top:' + ((C.toMin(b.start) - lo) * px) + 'px;height:' + ((C.toMin(b.end) - C.toMin(b.start)) * px - 2) + 'px;background:' + hex + ';color:' + C.textColorFor(hex) },
@@ -1371,7 +1377,7 @@
 		if (!pat) { kids.push(el('p', { class: 'vp-hint' }, tr('No weekly pattern yet. Create one to start planning.'))); return el('div', { class: 'vp-card' }, kids); }
 		// the calendar is the truth: an empty plan of a practitioner who already has slots is read from the calendar
 		if (!pat.blocks.length && pats.length === 1 && !P.readTried[pat.id]) { P.readTried[pat.id] = true; P.reading = pat.id; guard(readPlanFromCalendar(pat)); }
-		var typeOpts = S.cfg.types.map(function (t) { return [t.id, t.code + ' – ' + t.name + ' (' + t.duration + ' min)']; });
+		var typeOpts = S.cfg.types.map(function (t) { return [t.id, t.code + ' – ' + t.name + ' (' + durOf(t, P.practId) + ' min)']; });
 		var dayOpts = [1, 2, 3, 4, 5, 6, 7].map(function (d) { return [String(d), weekdayName(d)]; });
 		kids.push(field(tr('Name of the pattern'), input('text', pat.name, function (v) { pat.name = v; }), 'vp-wide'));
 		// overlapping blocks are allowed (two rooms, two assistants), but usually a slip: say so
@@ -1616,8 +1622,8 @@
 		if (C.zonedToUtc(date, a, tz()).getTime() <= nowMs()) { note(tr('Slots can only be added in the future.'), 'error'); return; }
 		var taken = ((P.weekRows || {})[p.id] || []).filter(function (r) { return r.date === date && !(P.pend[r.uid] && P.pend[r.uid].gone); }).map(function (r) { return P.pend[r.uid] ? Object.assign({}, r, P.pend[r.uid]) : r; })
 			.concat(P.pendNew.filter(function (v) { return v.pid === p.id && v.date === date; }));
-		var cand = C.regroup([{ date: date, startMin: a, endMin: b }], +t.duration).filter(function (s) { return !taken.some(function (e) { return e.startMin < s.endMin && e.endMin > s.startMin; }); });
-		if (!cand.length) { note(tr('There is no room here for a slot of {min} minutes.', { min: t.duration }), 'error'); return; }
+		var cand = C.regroup([{ date: date, startMin: a, endMin: b }], durOf(t, p.id)).filter(function (s) { return !taken.some(function (e) { return e.startMin < s.endMin && e.endMin > s.startMin; }); });
+		if (!cand.length) { note(tr('There is no room here for a slot of {min} minutes.', { min: durOf(t, p.id) }), 'error'); return; }
 		P.pendNew = P.pendNew.concat(cand.map(function (f) { return { id: rnd(4), pid: p.id, date: date, startMin: f.startMin, endMin: f.endMin, typeId: t.id }; }));
 		render(); note('');
 	}
@@ -1645,7 +1651,7 @@
 			var r = P.pend[r0.uid] ? Object.assign({}, r0, P.pend[r0.uid]) : r0;
 			if (!(r.startMin < b && r.endMin > a)) { return; }
 			if (!editable(r0)) { skipped++; return; }
-			hit.push(r0); spans.push({ date: date, startMin: r.startMin, endMin: r.endMin }); if (r.endMin - r.startMin !== +t.duration) { same = false; }
+			hit.push(r0); spans.push({ date: date, startMin: r.startMin, endMin: r.endMin }); if (r.endMin - r.startMin !== durOf(t, p.id)) { same = false; }
 		});
 		var over = virt.filter(function (v) { return v.startMin < b && v.endMin > a; }), kept = skipped ? tr('{n} slots are booked, dropped or in the past and keep their type.', { n: skipped }) : '';
 		over.forEach(function (v) { spans.push({ date: date, startMin: v.startMin, endMin: v.endMin }); });
@@ -1653,8 +1659,8 @@
 		if (same && !over.length) {
 			hit.forEach(function (r0) { stage(r0, { typeCode: t.code }); });
 		} else {
-			var fresh = C.regroup(spans, +t.duration);
-			if (!fresh.length) { return { ok: false, msg: tr('There is no room here for a slot of {min} minutes.', { min: t.duration }) + ' ' + tr('Drag across several slots, so that their time adds up.') }; }
+			var fresh = C.regroup(spans, durOf(t, p.id));
+			if (!fresh.length) { return { ok: false, msg: tr('There is no room here for a slot of {min} minutes.', { min: durOf(t, p.id) }) + ' ' + tr('Drag across several slots, so that their time adds up.') }; }
 			hit.forEach(function (r0) { P.pend[r0.uid] = { gone: true }; });
 			P.pendNew = P.pendNew.filter(function (v) { return over.indexOf(v) < 0; }).concat(fresh.map(function (f) { return { id: rnd(4), pid: p.id, date: date, startMin: f.startMin, endMin: f.endMin, typeId: t.id }; }));
 		}
@@ -1677,7 +1683,7 @@
 			if (!node || !node.getAttribute) { clear(); return; }
 			var lo = +node.getAttribute('data-lo'), m = lo + (ev.clientY - node.getBoundingClientRect().top) / px;
 			if (!st.cur || st.cur.node !== node) { clear(); st.cur = { node: node, pid: node.getAttribute('data-pract'), date: node.getAttribute('data-date'), ghost: el('div', { class: 'vp-block vp-ghost' }, t.code) }; node.appendChild(st.cur.ghost); }
-			st.cur.m = m; st.cur.ghost.style.cssText = 'pointer-events:none;top:' + ((Math.floor(m / GRID.snap) * GRID.snap - lo) * px) + 'px;height:' + Math.max(8, (+t.duration) * px) + 'px';
+			st.cur.m = m; st.cur.ghost.style.cssText = 'pointer-events:none;top:' + ((Math.floor(m / GRID.snap) * GRID.snap - lo) * px) + 'px;height:' + Math.max(8, durOf(t, st.cur.pid) * px) + 'px';
 		}
 		function up(ev) {
 			document.removeEventListener('pointermove', move, true); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', up, true);
@@ -1688,7 +1694,7 @@
 			var p = c ? pract(c.pid) : null;
 			if (!p) { render(); note(tr('Drop the type on a day in the week.'), 'error'); return; }
 			var res = paintSpan(p, c.date, c.m, c.m + 1, t);
-			if (res.none) { var a = Math.floor(c.m / GRID.snap) * GRID.snap; render(); addWeekSlots(p, c.date, a, a + (+t.duration), t); return; }
+			if (res.none) { var a = Math.floor(c.m / GRID.snap) * GRID.snap; render(); addWeekSlots(p, c.date, a, a + durOf(t, p.id), t); return; }
 			render(); note(res.msg, res.ok ? 'ok' : 'error');
 		}
 		document.addEventListener('pointermove', move, true); document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true);
@@ -1916,7 +1922,7 @@
 	function overbook(p, t, date, time, who, extra, batch) {
 		var min = C.toMin(time), uid = 'vp-' + rnd(10), y = C.parseYmd(date).y;
 		var ev = Object.assign({ uid: uid, kind: 'slot', typeCode: t.code, paid: !!t.paid, colorHex: typeColor(t, p.id), practId: p.id, batch: batch || '',
-			start: C.zonedToUtc(date, min, tz()), end: C.zonedToUtc(date, min + (+t.duration || 15), tz()), note: tr('Overbooked') }, personFrom(who), extra || {});
+			start: C.zonedToUtc(date, min, tz()), end: C.zonedToUtc(date, min + (durOf(t, p.id) || 15), tz()), note: tr('Overbooked') }, personFrom(who), extra || {});
 		return ensureCal(p, y, true).then(function (cal) { return D.createEvent(cal.href, uid, C.buildIcs(ev, S.cfg.settings.cancelPrefix)); }).then(function () { return uid; });
 	}
 	function openFollowUp(r) { S.slots.plan = { mode: 'follow', row: r, n: 4, unit: 'w', tol: 3, typeId: (typeByCode(r.typeCode) || {}).id || '', practId: r.practId, rows: null, obDate: '', obTime: '' }; render(); }
@@ -2080,7 +2086,7 @@
 		if (free.length) {
 			var bulkTypes = typesOf(pract(F.practId)); if (!C.byId(bulkTypes, F.bulkType)) { F.bulkType = bulkTypes.length ? bulkTypes[0].id : ''; }
 			kids.push(el('div', { class: 'vp-row vp-bulk' }, [
-				field(tr('Change the free slots shown to'), select(bulkTypes.map(function (t) { return [t.id, t.code + ' \u2013 ' + t.name + ' (' + t.duration + ' min)']; }), F.bulkType, function (v) { F.bulkType = v; })),
+				field(tr('Change the free slots shown to'), select(bulkTypes.map(function (t) { return [t.id, t.code + ' \u2013 ' + t.name + ' (' + durOf(t, F.practId) + ' min)']; }), F.bulkType, function (v) { F.bulkType = v; })),
 				button(tr('Change {n} free slots', { n: free.length }), function () { guard(bulkChange(free)); }),
 				button(tr('Delete {n} free slots', { n: free.length }), function () { if (root.confirm(tr('Delete {n} free slots from the calendar?', { n: free.length }))) { guard(bulkDelete(free)); } })]));
 		}
@@ -2118,7 +2124,7 @@
 	/** Change free slots to another type. Slots of another length are cut anew within each run of adjoining slots. */
 	function bulkChange(free) {
 		var F = S.slots, p = pract(F.practId), t = C.byId(S.cfg.types, F.bulkType); if (!t) { return Promise.resolve(); }
-		var dur = +t.duration, same = free.filter(function (r) { return r.endMin - r.startMin === dur && r.typeCode !== t.code; }), diff = free.filter(function (r) { return r.endMin - r.startMin !== dur; });
+		var dur = durOf(t, p.id), same = free.filter(function (r) { return r.endMin - r.startMin === dur && r.typeCode !== t.code; }), diff = free.filter(function (r) { return r.endMin - r.startMin !== dur; });
 		if (!same.length && !diff.length) { note(tr('Nothing to change.'), 'info'); return Promise.resolve(); }
 		var fresh = C.regroup(diff, dur), msg = tr('Change {n} free slots to {code}?', { n: same.length + diff.length, code: t.code });
 		if (diff.length) { msg += ' ' + tr('{d} slots of another length become {m} slots of {min} minutes. Time that does not fill a whole slot stays empty.', { d: diff.length, m: fresh.length, min: dur }); }
@@ -2617,16 +2623,21 @@
 				var on = offers(p, t.id);
 				return el('button', { type: 'button', class: 'vp-typechip' + (on ? '' : ' vp-typechip-off'), 'aria-pressed': String(on), title: t.name + ' \u2013 ' + (on ? tr('offered; click to switch off') : tr('not offered; click to switch on')), onclick: function () { toggleType(p, t.id); render(); if (!offers(p, t.id)) { guard(warnStranded(p, t)); } } }, badge(t.code, typeColor(t, p.id)));
 			}))));
-			var own = Object.keys(p.colors || {}).filter(function (k) { return C.isHex(p.colors[k]) && C.byId(S.cfg.types, k); }).length;
-			calCell.push(el('div', {}, button(tr('Own colours') + (own ? ' (' + own + ')' : ''), function () { S.colorPract = S.colorPract === p.id ? null : p.id; render(); }, '', { 'aria-expanded': String(S.colorPract === p.id) })));
+			if (!p.durations || Array.isArray(p.durations)) { p.durations = {}; }
+			var own = Object.keys(p.colors || {}).filter(function (k) { return C.isHex(p.colors[k]) && C.byId(S.cfg.types, k); }).length
+				+ Object.keys(p.durations).filter(function (k) { return +p.durations[k] > 0 && C.byId(S.cfg.types, k); }).length;
+			calCell.push(el('div', {}, button(tr('Own colours and durations') + (own ? ' (' + own + ')' : ''), function () { S.colorPract = S.colorPract === p.id ? null : p.id; render(); }, '', { 'aria-expanded': String(S.colorPract === p.id) })));
 			if (S.colorPract === p.id) {
 				calCell.push(el('p', { class: 'vp-hint' }, tr('Own colours take precedence over the colours of the appointment types. Slots that exist keep their colour until they are rolled out again or applied to the future.')));
+				calCell.push(el('p', { class: 'vp-hint' }, tr('An own duration cuts the slots of this practitioner from the next rollout on; empty means the duration of the type. Slots that exist keep their length.')));
 				calCell.push(el('div', { class: 'vp-owncolors' }, typesOf(p).map(function (t) {
 					var cur = C.isHex(p.colors[t.id]) ? p.colors[t.id].toUpperCase() : '', opts = [['', tr('System colour')]].concat(C.PASTELS.map(function (c) { return [c[1], tr(c[0])]; }));
 					if (cur && !C.PASTELS.some(function (c) { return c[1] === cur; })) { opts.push([cur, cur]); }
 					return el('div', { class: 'vp-row vp-row-mid' }, [badge(t.code, typeColor(t, p.id)), el('span', { class: 'vp-owncolor-name' }, t.name),
 						select(opts, cur, function (v) { if (v) { p.colors[t.id] = v; } else { delete p.colors[t.id]; } render(); }, { 'aria-label': tr('Colour for {code}', { code: t.code }) }),
-						input('color', cur || (C.isHex(t.color) ? t.color : '#D3D3D3'), function (v) { p.colors[t.id] = v.toUpperCase(); render(); }, { 'aria-label': tr('Own colour for {code}', { code: t.code }) })]);
+						input('color', cur || (C.isHex(t.color) ? t.color : '#D3D3D3'), function (v) { p.colors[t.id] = v.toUpperCase(); render(); }, { 'aria-label': tr('Own colour for {code}', { code: t.code }) }),
+						el('span', { class: 'vp-owndur' }, [input('number', p.durations[t.id] > 0 ? String(p.durations[t.id]) : '', function (v) { var m = parseInt(v, 10); if (m > 0) { p.durations[t.id] = Math.max(5, Math.min(480, m)); } else { delete p.durations[t.id]; } render(); },
+							{ min: '5', max: '480', step: '5', size: '4', placeholder: String(t.duration), 'aria-label': tr('Own duration for {code} in minutes', { code: t.code }) }), el('span', { class: 'vp-hint' }, tr('min'))])]);
 				})));
 			}
 			return el('tr', {}, [el('td', {}, input('text', p.name, function (v) { p.name = v; }, { 'aria-label': tr('Name') })), el('td', { class: 'vp-c-wide' }, calCell),
