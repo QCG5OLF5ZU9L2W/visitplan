@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.36
+
+### Changed
+- Short codes of appointment types keep lower case; two codes that differ only in case count as the same, since titles are read without regard to case
+
+### Fixed
+- A short code ending in a colon ("KV:") no longer gives titles with two colons ("KV:: Erika Muster")
+
 ## 0.5.35
 
 ### Added

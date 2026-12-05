@@ -387,7 +387,8 @@
 	function summaryFor(ev, cancelPrefix) {
 		if (ev.kind !== 'slot') { return ev.label || ''; }
 		var name = fullName(ev), t = ev.typeCode || '';
-		if (hasPerson(ev.state) && name) { t += ': ' + name; if (opts.noteInTitle && ev.note) { t += '; ' + ev.note; } }
+		// a code that ends in a colon ("KV:") gets no second one
+		if (hasPerson(ev.state) && name) { t += (/:$/.test(t) ? ' ' : ': ') + name; if (opts.noteInTitle && ev.note) { t += '; ' + ev.note; } }
 		var pre = ev.state === 'cancel' ? (cancelPrefix || 'ABSAGEN') : ev.state === 'off' ? opts.offPrefix : ev.state === 'cancelled' ? opts.donePrefix : '';
 		return pre ? pre + ' \u00B7 ' + t : t;
 	}
@@ -1018,7 +1019,13 @@
 		if (t && list.indexOf(t) < 0) { list.push(t); }
 		return list.map(function (x) { return [x.id, label(x)]; });
 	}
-	function typeByCode(code) { for (var i = 0; i < S.cfg.types.length; i++) { if (S.cfg.types[i].code === code) { return S.cfg.types[i]; } } return null; }
+	/** The type of a code; a code written in other case (an entry made before its code was changed to lower case) finds it too. */
+	function typeByCode(code) {
+		var i, low = String(code || '').toLowerCase();
+		for (i = 0; i < S.cfg.types.length; i++) { if (S.cfg.types[i].code === code) { return S.cfg.types[i]; } }
+		for (i = 0; i < S.cfg.types.length; i++) { if (S.cfg.types[i].code.toLowerCase() === low) { return S.cfg.types[i]; } }
+		return null;
+	}
 
 	// ---------- calendars ----------
 	function calByKey(key) { for (var i = 0; i < S.cals.length; i++) { if (S.cals[i].key === key) { return S.cals[i]; } } return null; }
@@ -2524,7 +2531,7 @@
 		var rows = [];
 		S.cfg.types.forEach(function (t, i) {
 			rows.push(el('tr', {}, [
-				el('td', {}, input('text', t.code, function (v) { t.code = v.trim().toUpperCase().substr(0, 6); render(); }, { maxlength: '6', size: '6', 'aria-label': tr('Short code') })),
+				el('td', {}, input('text', t.code, function (v) { t.code = v.trim().substr(0, 6); render(); }, { maxlength: '6', size: '6', 'aria-label': tr('Short code') })),
 				el('td', {}, input('text', t.name, function (v) { t.name = v; }, { 'aria-label': tr('Name') })),
 				el('td', {}, button([badge(t.code, t.color), ' ', tr('Choose colour')], function () { S.colorRow = S.colorRow === t.id ? null : t.id; render(); }, '', { 'aria-expanded': String(S.colorRow === t.id) })),
 				el('td', {}, input('number', t.duration, function (v) { t.duration = Math.max(5, Math.min(480, parseInt(v, 10) || 20)); render(); }, { min: '5', max: '480', step: '5', 'aria-label': tr('Duration in minutes') })),
@@ -2590,7 +2597,8 @@
 	function validateTypes() {
 		var seen = {}; S.cfg.types.forEach(function (t) {
 			if (!t.code) { throw new Error(tr('Every appointment type needs a short code.')); }
-			if (seen[t.code]) { throw new Error(tr('The short code {code} is used twice.', { code: t.code })); } seen[t.code] = 1;
+			// the title of an entry is read without regard to case, so "kv" and "KV" would be the same code there
+			var k = t.code.toLowerCase(); if (seen[k]) { throw new Error(tr('The short code {code} is used twice.', { code: t.code })); } seen[k] = 1;
 		});
 	}
 

@@ -32,7 +32,8 @@ Kalender planen können, geben Sie ihn in der Kalender-App mit Schreibrecht für
 ## Terminarten
 
 Jede Terminart hat ein Kürzel, einen Namen, eine Farbe, eine Dauer in Minuten und ein
-Kostenkennzeichen. Kürzel und Farbe erscheinen an jedem Termin. Die Palette enthält Pastellfarben, die die
+Kostenkennzeichen. Kürzel dürfen Kleinbuchstaben enthalten; zwei Kürzel, die sich nur in Groß- und
+Kleinschreibung unterscheiden, gelten als gleich. Kürzel und Farbe erscheinen an jedem Termin. Die Palette enthält Pastellfarben, die die
 Kalender-App genau so anzeigt. Eine eigene Farbe erscheint dort als die nächstliegende benannte
 Farbe; die App warnt, wenn zwei Terminarten im Kalender gleich aussähen.
 Änderungen gelten für Termine, die danach angelegt werden.

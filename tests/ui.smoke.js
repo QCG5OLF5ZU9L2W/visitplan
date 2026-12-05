@@ -805,5 +805,13 @@ const count = (f) => slotsIn().filter(f).length;
 		assert.equal(JSON.parse(stored.payload).settings.delayNoticeFrom, 15, 'notice from 15 minutes by default');
 		dSel.value = '0'; fire(dSel, 'change'); await flush(); assert.equal(JSON.parse(stored.payload).delays.length, 0, 'lifted');
 	}
+	// ----- 0.5.36: short codes keep lower case; the same code in other case counts as used twice -----
+	{
+		await click('Appointment types'); const codeIn = () => all(n => n.tagName === 'input' && n.attrs['aria-label'] === 'Short code');
+		const neu = codeIn().find(n => n.value === 'NEU1'); await setVal(neu, 'Neu1'); assert.equal(codeIn().find(n => n.value === 'Neu1').value, 'Neu1', 'lower case stays');
+		await setVal(codeIn().find(n => n.value === 'Neu1'), lo.typeCode.toLowerCase()); await click('Save'); assert.ok(/is used twice/.test(noteText()), noteText());
+		await setVal(codeIn().find(n => n.value === lo.typeCode.toLowerCase()), 'Neu1'); await click('Save'); noError();
+		assert.ok(JSON.parse(stored.payload).types.some(t => t.code === 'Neu1'), 'saved in lower case');
+	}
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });

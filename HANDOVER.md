@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 04.12.2026, Version 0.5.35, Zweig `main`.
+Stand: 05.12.2026, Version 0.5.36, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -38,6 +38,10 @@ Die vorige Sitzung endete, weil der Chat zu lang wurde. Stand zum Schluss:
   richtig, die Listen gab es bis 0.5.25 erst beim ersten Nachrücker.
 - **Wartet auf Weisung, nicht bauen:** Anmerkung beim Festhalten und Buchen (Offener Punkt 22).
   Antwort steht im Abstimmungspapier.
+- **Gebaut in 0.5.36 (Auftraggeber 05.12.2026: „hier müssen auch Kleinbuchstaben zulässig sein“):**
+  Kürzel behalten Kleinbuchstaben; doppelt ist ohne Rücksicht auf Groß/klein (Titel werden so
+  gelesen); `typeByCode` findet ein Kürzel auch in anderer Schreibung. Kürzel mit Doppelpunkt am
+  Ende („KV:“) bekommen im Titel keinen zweiten (JS und `SlotSync.php`, Fall in `sync_cases.json`).
 - **Entschieden am 04.12.2026 (Auftraggeber, auf meine Liste fachlicher Mängel), gebaut in 0.5.34:**
   1. „Behandler ändern“ bietet nur Ärzte an, die die Terminart des Nachrückers anbieten, dazu
      „Jeder Behandler“.

@@ -32,6 +32,7 @@ share it with them in the Calendar app with write access.
 ## Appointment types
 
 Each type has a short code, a name, a colour, a duration in minutes and a paid/free flag.
+Short codes may use lower case; two codes that differ only in case count as the same.
 Short code and colour appear on every slot. The palette holds pastel colours that the
 Calendar app shows exactly as chosen. A colour of your own appears there as the nearest named
 colour; the app warns when two types would look the same in the calendar. Changes apply to

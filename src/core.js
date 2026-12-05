@@ -386,7 +386,8 @@
 	function summaryFor(ev, cancelPrefix) {
 		if (ev.kind !== 'slot') { return ev.label || ''; }
 		var name = fullName(ev), t = ev.typeCode || '';
-		if (hasPerson(ev.state) && name) { t += ': ' + name; if (opts.noteInTitle && ev.note) { t += '; ' + ev.note; } }
+		// a code that ends in a colon ("KV:") gets no second one
+		if (hasPerson(ev.state) && name) { t += (/:$/.test(t) ? ' ' : ': ') + name; if (opts.noteInTitle && ev.note) { t += '; ' + ev.note; } }
 		var pre = ev.state === 'cancel' ? (cancelPrefix || 'ABSAGEN') : ev.state === 'off' ? opts.offPrefix : ev.state === 'cancelled' ? opts.donePrefix : '';
 		return pre ? pre + ' \u00B7 ' + t : t;
 	}

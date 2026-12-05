@@ -388,7 +388,8 @@ final class SlotSync {
 		$name = implode(' ', array_filter([$o['firstName'], $o['person']], static fn ($x) => $x !== ''));
 		$t = $code;
 		if (self::hasPerson($o['state']) && $name !== '') {
-			$t .= ': ' . $name;
+			// a code that ends in a colon ("KV:") gets no second one
+			$t .= (str_ends_with($t, ':') ? ' ' : ': ') . $name;
 			if ($noteInTitle && $o['note'] !== '') {
 				$t .= '; ' . $o['note'];
 			}
