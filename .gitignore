@@ -5,3 +5,4 @@ node_modules/
 # release archives are built from the repository, not kept in it
 *.zip
 *.tar.gz
+build/

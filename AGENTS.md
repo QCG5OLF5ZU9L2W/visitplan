@@ -19,6 +19,7 @@ ordinary entries in the Nextcloud calendar ("slots"), which are then booked, cha
 node tests/core.test.js   # planning logic
 node tests/ui.smoke.js    # whole interface against an in-memory calendar and a minimal fake DOM
 node tools/build.js       # writes js/visitplan.js and l10n/ from src/ and tools/de.json
+node tools/build.js --wiki <address of the collective>   # also docs/wiki/de for Collectives, see docs/wiki/README.md
 php -d zend.assertions=1 tests/planning_view.php   # what other services may read
 php -d zend.assertions=1 tests/slot_sync.php       # sync of slots on save
 php -l lib/Controller/*.php lib/Service/*.php lib/Dav/*.php

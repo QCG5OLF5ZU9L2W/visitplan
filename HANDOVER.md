@@ -504,6 +504,12 @@ Bildschirme in `css/style.css` macht Tabellen nur waagrecht scrollbar.
 eine Seite je Aufgabe. Sie ist für das Wiki in der Nextcloud (Collectives) gemacht. Wer Texte
 in der Oberfläche ändert, passt die Knopfnamen dort mit an. Ob Collectives die Tabellen und
 die Verweise zwischen den Seiten richtig zeigt, ist nicht geprüft.
+Collectives öffnet Seiten über den Titel (`…/apps/collectives/<Sammlung>/<Titel>`), nicht über
+den Dateinamen; relative Links auf `.md` gehen dort nicht, von der Startseite aus erst recht nicht
+(nachgelesen im Code von Collectives 4.4, nicht in einer echten Nextcloud geprüft). Darum baut
+`node tools/build.js --wiki <Adresse der Sammlung> [--parent <Titel>]` seit 06.12.2026 eine
+Fassung mit absoluten Links nach `build/wiki-collectives/` (Auftraggeber: „so, dass die Links
+funktionieren“). `docs/wiki/de/` selbst behält relative Links, damit es auf GitHub lesbar bleibt.
 
 ## Import (0.5.12)
 

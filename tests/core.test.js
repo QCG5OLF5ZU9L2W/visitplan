@@ -55,6 +55,15 @@ ok('own durations of a practitioner cut the slots of the pattern', () => {
 	assert.equal(r.slots.filter(x => x.typeId === 'kg').length, 8, 'Monday 08-12 in 30 minutes: 8 instead of 12');
 	assert.ok(r.slots.filter(x => x.typeId === 'kg').every(x => x.endMin - x.startMin === 30));
 });
+ok('wiki links for Collectives: absolute, by title', () => {
+	const W = require('../tools/wiki.js'), t = W.parseCollective('https://cloud.example.org/index.php/apps/collectives/VisitPlan-5/1-termin-belegen-12');
+	assert.deepEqual(t, { base: '/index.php/apps/collectives', collective: 'VisitPlan-5' });
+	const md = '[a](11%20Nachr%C3%BCckliste.md) [b](Readme.md) [c](https://x.org/a.md) [d](2%20X.md#h-schritt)';
+	assert.equal(W.convertLinks(md, t, ['11 Nachrückliste', '2 X']), '[a](/index.php/apps/collectives/VisitPlan-5/11%20Nachr%C3%BCckliste) [b](/index.php/apps/collectives/VisitPlan-5) [c](https://x.org/a.md) [d](/index.php/apps/collectives/VisitPlan-5/2%20X#h-schritt)');
+	assert.equal(W.pageHref(Object.assign({ parent: 'Visit Plan' }, t), '1 A'), '/index.php/apps/collectives/VisitPlan-5/Visit%20Plan/1%20A');
+	assert.throws(() => W.convertLinks('[x](Gone.md)', t, []), /does not exist/);
+	const fs = require('fs'); fs.readdirSync(__dirname + '/../docs/wiki/de').forEach(f => W.convertLinks(fs.readFileSync(__dirname + '/../docs/wiki/de/' + f, 'utf8'), t, fs.readdirSync(__dirname + '/../docs/wiki/de').map(x => x.replace(/\.md$/, ''))));
+});
 ok('ics roundtrip', () => {
 	const ev = { uid: 'vp-abc', kind: 'slot', state: 'booked', typeCode: 'KG', paid: true, colorHex: '#BFE3C6', practId: 'p1',
 		person: 'Muster; Dr., Jr.', firstName: 'Erika', email: 'erika@example.org', phone: '0221 5550101', sms: true, notes: 'Zeile 1\nZeile 2 mit sehr langem Text äöü '.repeat(4).trim(),
