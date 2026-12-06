@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 06.12.2026, Version 0.5.40, Zweig `main`.
+Stand: 06.12.2026, Version 0.5.41, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -47,6 +47,13 @@ Die vorige Sitzung endete, weil der Chat zu lang wurde. Stand zum Schluss:
   Stufen (Normal, Groß, Sehr groß), nur Darstellung, nichts in den Planungsdaten. Offen: ob der
   Browser die Stufe behalten soll, stufenlos oder Stufen, Einrasten auf 5 Minuten, Randstunden
   ausblenden.
+- **Behoben in 0.5.41 (Auftraggeber 06.12.2026: beim Ändern eines Blocks bekommt der zuvor
+  geänderte Block desselben Tages die neue Terminart mit):** „Terminart ändern“ im Muster traf
+  jeden Block, den die Zeitspanne zwischen Drücken und Loslassen berührte – bei kleinen,
+  aneinanderstoßenden oder überlappenden Blöcken also auch den Nachbarn. Jetzt: Klick (unter
+  5 px Bewegung) = genau der angeklickte Block; Ziehen = Startblock und Blöcke, deren Mitte
+  überstrichen wird. Ursache aus der Beschreibung erschlossen, nicht am Gerät des Auftraggebers
+  nachgestellt; falls es bleibt, den Weg über „Block anklicken, Terminart wählen“ prüfen.
 - **Gebaut in 0.5.40 (Auftraggeber 06.12.2026: Restzeit „sollten [wir] sichtbar machen“):**
   `blockFit` in `src/ui.js`; Block zeigt „· Rest 10“, Tabelle eine Spalte „Termine“.
 - **Gebaut in 0.5.39 (Auftraggeber 06.12.2026: im Muster KV durch sKV tauschen, „drüber ziehen,

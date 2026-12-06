@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.41
+
+### Fixed
+- Weekly pattern, "Change type": a click changed neighbouring blocks of the same day too when the pointer moved a little or the blocks overlapped, so a block changed before got the next type as well. A click now changes exactly the block clicked; a drag needs to cover a block's middle
+
 ## 0.5.40
 
 ### Added

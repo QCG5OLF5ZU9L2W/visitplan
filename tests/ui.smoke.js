@@ -872,5 +872,24 @@ const count = (f) => slotsIn().filter(f).length;
 		b10.end = '08:50'; await click('Weekly pattern'); assert.equal(rests(), r1 - 1, 'a block that fits has no rest');
 		b10.start = keep[0]; b10.end = keep[1]; t10.duration = keep[2]; if (own10) { pr10.durations[t10.id] = own10; } await click('Weekly pattern');
 	}
+	// ----- 0.5.41: a click with "Change type" changes exactly the block clicked, not the neighbour the hand slips into -----
+	{
+		await click('Weekly pattern'); const S11 = globalThis.VisitPlan.ui.state(), P11 = S11.plan; if (P11.view !== 'pattern') { await click('Pattern'); } const pat11 = S11.cfg.patterns.find(x => x.id === P11.patternId), pr11 = S11.cfg.practitioners.find(x => x.id === pat11.practitionerId);
+		const had11 = pr11.types; delete pr11.types; const ok11 = S11.cfg.types; assert.ok(ok11.length >= 3, 'three types to tell apart: ' + ok11.length);
+		const A = { id: 'tA', weekday: 6, start: '15:00', end: '15:30', typeId: ok11[0].id, week: 1 }, B = { id: 'tB', weekday: 6, start: '15:30', end: '16:00', typeId: ok11[0].id, week: 1 }; pat11.blocks.push(A, B);
+		await click('Change type'); const y11 = (min) => 100 + (min - 360) * 0.7, el11 = (i) => all(n => n.attrs['data-day'] === '6' && n.attrs['data-pract'] === pr11.id)[0].children.filter(c => /vp-block-move/.test(c.className)).slice(-2)[i];
+		// click A near its lower edge, the hand slips 3 px down into B's time
+		P11.drawType = ok11[1].id; fire2(el11(0), 'pointerdown', { target: el11(0), clientY: y11(929), button: 0 }); fire2(el11(0), 'pointerup', { target: el11(0), clientY: y11(929) + 3 }); await flush(); noError();
+		assert.equal(A.typeId, ok11[1].id, 'the clicked block changed'); assert.equal(B.typeId, ok11[0].id, 'its neighbour did not');
+		// then B gets a third type; A, changed before, keeps its own
+		P11.drawType = ok11[2].id; fire2(el11(1), 'pointerdown', { target: el11(1), clientY: y11(931), button: 0 }); fire2(el11(1), 'pointerup', { target: el11(1), clientY: y11(931) - 3 }); await flush();
+		assert.equal(B.typeId, ok11[2].id); assert.equal(A.typeId, ok11[1].id, 'the block changed before is left alone');
+		// a drag that only touches the edge of A changes B alone; a drag across both middles changes both
+		P11.drawType = ok11[0].id; fire2(el11(1), 'pointerdown', { target: el11(1), clientY: y11(955), button: 0 }); fire2(el11(1), 'pointerup', { target: el11(1), clientY: y11(922) }); await flush();
+		assert.equal(B.typeId, ok11[0].id); assert.equal(A.typeId, ok11[1].id, 'touching an edge is not enough');
+		P11.drawType = ok11[2].id; fire2(el11(1), 'pointerdown', { target: el11(1), clientY: y11(955), button: 0 }); fire2(el11(1), 'pointerup', { target: el11(1), clientY: y11(905) }); await flush();
+		assert.equal(A.typeId, ok11[2].id); assert.equal(B.typeId, ok11[2].id, 'a drag across both changes both');
+		pat11.blocks = pat11.blocks.filter(x => x !== A && x !== B); if (had11) { pr11.types = had11; } await click('Move and add');
+	}
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });

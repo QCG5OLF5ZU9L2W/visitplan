@@ -1311,18 +1311,25 @@
 			function rawAt(e) { var r = col.getBoundingClientRect(); return Math.max(lo, Math.min(hi, lo + (e.clientY - r.top) / px)); }
 			function ptShow() { var a = Math.min(pt.a, pt.b), b = Math.max(pt.a, pt.b); pt.ghost.style.cssText = 'top:' + ((a - lo) * px) + 'px;height:' + Math.max(2, (b - a) * px) + 'px'; }
 			function ptEnd(e) {
-				if (e && e.clientY != null) { pt.b = rawAt(e); }
-				var a = Math.min(pt.a, pt.b), b = Math.max(pt.a, pt.b, Math.min(pt.a, pt.b) + 1), t = C.byId(S.cfg.types, P.drawType); pt = null;
-				var hit = blocksOf(pattern).filter(function (x) { return +x.weekday === d && C.toMin(x.start) < b && C.toMin(x.end) > a; }), n = hit.filter(function (x) { return x.typeId !== t.id; }).length;
+				if (e && e.clientY != null) { pt.b = rawAt(e); pt.y1 = e.clientY; }
+				var a = Math.min(pt.a, pt.b), b = Math.max(pt.a, pt.b), t = C.byId(S.cfg.types, P.drawType), from = pt.from, click = Math.abs(pt.y1 - pt.y0) < 5; pt = null;
+				// a click changes exactly the block it was made on, never a neighbour the hand slipped into; a drag changes
+				// the block it began on and every block whose middle it covers, so that touching an edge is not enough
+				var hit = blocksOf(pattern).filter(function (x) {
+					if (+x.weekday !== d) { return false; }
+					if (x === from) { return true; }
+					var s0 = C.toMin(x.start), e0 = C.toMin(x.end), mid = (s0 + e0) / 2;
+					return click ? (!from && s0 <= a && e0 > a) : (mid >= a && mid <= b);
+				}), n = hit.filter(function (x) { return x.typeId !== t.id; }).length;
 				hit.forEach(function (x) { x.typeId = t.id; }); if (n) { P.preview = null; P.selBlock = null; } render();
 				note(n ? tr('Type {code} set for {n} block(s). Save the pattern to keep it.', { n: n, code: t.code }) : (hit.length ? tr('These blocks already have the type {code}.', { code: t.code }) : tr('No block there. Drag across the blocks to change.')), n ? 'ok' : 'light');
 			}
-			function paintable(node) {
+			function paintable(node, block) {
 				node.addEventListener('pointerdown', function (e) {
 					if (pt || P.tool !== 'paint' || e.button || /vp-block-x/.test(String((e.target && e.target.className) || ''))) { return; }
 					if (!C.byId(S.cfg.types, P.drawType)) { note(tr('Add an appointment type first.'), 'error'); return; }
 					if (!offers(entry.p, P.drawType)) { note(tr('{name} does not offer this appointment type. Choose another one, or assign it in the Practitioners tab.', { name: entry.p.name }), 'error'); return; }
-					pt = { a: rawAt(e), b: rawAt(e), ghost: el('div', { class: 'vp-block vp-ghost' }) }; col.appendChild(pt.ghost); ptShow();
+					pt = { a: rawAt(e), b: rawAt(e), y0: e.clientY, y1: e.clientY, from: block || null, ghost: el('div', { class: 'vp-block vp-ghost' }) }; col.appendChild(pt.ghost); ptShow();
 					if (node.setPointerCapture && e.pointerId != null) { try { node.setPointerCapture(e.pointerId); } catch (x) { /* not supported */ } }
 					if (e.preventDefault) { e.preventDefault(); }
 				});
@@ -1355,7 +1362,7 @@
 					[el('strong', {}, t ? t.code : '?'), ' · ' + n, fit.rest ? el('span', { class: 'vp-block-rest' }, ' · ' + tr('{n} left', { n: fit.rest })) : null, el('br'), timeEl,
 						el('button', { type: 'button', class: 'vp-block-x', 'aria-label': tr('Remove block {day} {from}', { day: weekdayName(d), from: b.start }), onclick: function () { pattern.blocks = pattern.blocks.filter(function (x) { return x !== b; }); P.preview = null; render(); } }, '×'),
 						el('div', { class: 'vp-block-resize', 'aria-hidden': 'true' })]);
-				attachMove(blk, b, timeEl, mine); paintable(blk); col.appendChild(blk);
+				attachMove(blk, b, timeEl, mine); paintable(blk, b); col.appendChild(blk);
 			});
 			mine[d] = col;
 			return col;
