@@ -68,9 +68,12 @@ Choose a period and click "Preview". The preview shows:
 - which slots collide with other entries in the calendar,
 - which slots in the period are already booked.
 
-Nothing changes until you click "Roll out now". Rolling out the same period twice creates
-nothing new. With "Replace free slots", free slots in the period are removed first; booked
-slots and slots in the past always stay.
+Nothing changes until you click "Roll out now". "Replace free slots that already exist in this
+period" is ticked by default (from 0.5.38): the free slots in the period are removed first, so
+that after a change the calendar shows the pattern as it is now and not the old one with the new
+one on top. Booked slots and slots in the past always stay. Without the tick, existing slots
+stay and new ones are only created where nothing stands yet; the preview then warns when free
+slots stay that the pattern no longer produces.
 
 ### Apply changes to the future
 

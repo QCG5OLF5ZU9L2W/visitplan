@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 05.12.2026, Version 0.5.37, Zweig `main`.
+Stand: 06.12.2026, Version 0.5.38, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -38,6 +38,14 @@ Die vorige Sitzung endete, weil der Chat zu lang wurde. Stand zum Schluss:
   richtig, die Listen gab es bis 0.5.25 erst beim ersten Nachrücker.
 - **Wartet auf Weisung, nicht bauen:** Anmerkung beim Festhalten und Buchen (Offener Punkt 22).
   Antwort steht im Abstimmungspapier.
+- **Gebaut in 0.5.38 (Auftraggeber 06.12.2026: Muster geändert und ausgerollt, „es wird ein
+  zweites Muster drüber gelegt … nicht logisch und wohl auch falsch“):** Ursache war kein
+  Schreibfehler, sondern die Voreinstellung: „Ausrollen“ ließ vorhandene freie Termine stehen und
+  legte neue nur in die Lücken. Jetzt ist „Freie Termine ersetzen …“ von vornherein angehakt
+  (`S.plan.replace`), und ohne Haken warnt die Vorschau (`pv.stale`, `#vp-stale`). Das
+  automatische Weiterrollen ersetzt weiterhin nichts (es läuft nur über neue Wochen). Nicht
+  gebaut: schon ausgerollte Wochen beim „Muster speichern“ von selbst anpassen – dafür bleibt
+  „Änderungen für die Zukunft übernehmen“.
 - **Gebaut in 0.5.37 (Auftraggeber 05.12.2026: „hier individuelle Dauern der Terminarten
   konfigurierbar sein“, im Reiter Behandler):** eigene Dauer je Behandler und Terminart
   (`p.durations`, leer = Dauer der Terminart). Hebt die Entscheidung vom 04.12.2026 „keine Dauer

@@ -112,6 +112,10 @@ const count = (f) => slotsIn().filter(f).length;
 	assert.equal(cals.filter(c => c.comp === 'VTODO').length, 1, 'the one waiting list is created with the first rollout'); assert.equal(cals[2].displayname, 'Waiting list');
 	assert.equal(JSON.parse(stored.payload).waitlist, cals[2].key, 'and noted in the planning data');
 	// rolling out again creates nothing new
+	// from 0.5.38 a rollout replaces the free slots of the period unless the box is unticked, so that a changed pattern does not lie on top of the old one
+	assert.equal(inputsOf('checkbox')[0].checked, true, 'replacing is the default');
+	await click('Preview'); assert.ok(rootEl.textContent.includes('834free slots will be replaced'), 'default: free slots are replaced'); assert.ok(!document.getElementById('vp-stale'));
+	await setVal(inputsOf('checkbox')[0], false);
 	await click('Preview'); assert.ok(rootEl.textContent.includes('0slots will be created')); assert.ok(btn('Roll out now').disabled);
 	// book two slots on Thu 2027-05-13, mark one via a later vacation
 	await click('Slots');
@@ -825,6 +829,17 @@ const count = (f) => slotsIn().filter(f).length;
 		assert.equal(JSON.parse(stored.payload).practitioners.find(x => x.id === me.id).durations[keepT.id], 45, 'saved');
 		assert.ok(/Own colours and durations \(\d+\)/.test(inRow(n => n.tagName === 'button' && /^Own colours and durations/.test(n.textContent))[0].textContent), 'counted');
 		await setVal(durIn(), ''); await click('Save'); noError(); assert.ok(!(keepT.id in JSON.parse(stored.payload).practitioners.find(x => x.id === me.id).durations), 'empty: the type\'s again');
+	}
+	// ----- 0.5.38: a changed pattern rolled out without replacing warns about the free slots that stay -----
+	{
+		await click('Weekly pattern'); await setVal(inputsOf('date')[0], '2027-09-06'); await setVal(inputsOf('date')[1], '2027-09-10');
+		const box = () => inputsOf('checkbox')[0], t0 = () => inputsOf('time')[0], was = t0().value, made = () => +(rootEl.textContent.match(/(\d+)slots will be created/) || [0, 0])[1];
+		await setVal(box(), true); await click('Preview'); noError(); assert.ok(!document.getElementById('vp-stale'), 'replacing: nothing stays');
+		const n1 = made(); assert.ok(n1 > 0, 'the week gets slots'); await click('Roll out now'); noError();
+		await setVal(t0(), was.slice(0, 3) + (was.slice(3) === '05' ? '10' : '05')); await setVal(box(), false); await click('Preview'); noError();
+		assert.ok(document.getElementById('vp-stale'), 'free slots of the old pattern are named'); assert.ok(/free slots in this period do not fit the pattern/.test(document.getElementById('vp-stale').textContent));
+		await setVal(box(), true); await click('Preview'); noError(); assert.ok(!document.getElementById('vp-stale')); assert.ok(rootEl.textContent.includes(n1 + 'free slots will be replaced'), 'with the box ticked the old ones go');
+		await setVal(t0(), was);
 	}
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });

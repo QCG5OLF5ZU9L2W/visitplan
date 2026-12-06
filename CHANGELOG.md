@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.38
+
+### Changed
+- Rolling out replaces the free slots of the period by default, so that a changed pattern no longer lies on top of the old one; booked and past slots stay as before
+
+### Added
+- Without replacing, the rollout preview warns when free slots stay that the pattern no longer produces
+- `node tools/build.js --wiki <address>` builds the manual in `docs/wiki/de` for Collectives with links it can open
+
 ## 0.5.37
 
 ### Added

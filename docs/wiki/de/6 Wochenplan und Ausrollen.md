@@ -43,6 +43,10 @@ Die Termine im Kalender folgen noch dem alten Plan. Mit
 **Änderungen für die Zukunft übernehmen** ersetzt VisitPlan die freien Termine ab einem Tag.
 Belegte Termine bleiben. Passen sie nicht mehr, können Sie sie zur Absage markieren.
 
+Auch **Ausrollen** ersetzt die freien Termine im Zeitraum. Dafür sorgt der Haken
+**Freie Termine ersetzen, die in diesem Zeitraum schon vorhanden sind**. Bitte den Haken gesetzt
+lassen. Ohne ihn stehen alte und neue Termine nebeneinander im Kalender.
+
 ## Welche Terminarten eine Ärztin anbietet
 
 Im Reiter **Behandler** stehen unter jeder Ärztin die Kürzel aller Terminarten. Ein Klick schaltet

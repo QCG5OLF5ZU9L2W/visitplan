@@ -68,9 +68,13 @@ Wählen Sie einen Zeitraum und klicken Sie auf „Vorschau“. Die Vorschau zeig
 - welche Termine sich mit anderen Einträgen im Kalender überschneiden,
 - welche Termine im Zeitraum schon belegt sind.
 
-Es ändert sich nichts, bis Sie auf „Jetzt ausrollen“ klicken. Denselben Zeitraum zweimal
-auszurollen legt nichts Neues an. Mit „Freie Termine ersetzen“ werden freie Termine im Zeitraum
-zuerst entfernt; belegte Termine und Termine in der Vergangenheit bleiben immer stehen.
+Es ändert sich nichts, bis Sie auf „Jetzt ausrollen“ klicken. „Freie Termine ersetzen, die in
+diesem Zeitraum schon vorhanden sind“ ist ab 0.5.38 von vornherein angehakt: Die freien Termine
+im Zeitraum werden zuerst entfernt. So zeigt der Kalender nach einer Änderung das Muster, wie es
+jetzt ist, und nicht das alte mit dem neuen darüber. Belegte Termine und Termine in der
+Vergangenheit bleiben immer stehen. Ohne den Haken bleiben vorhandene Termine stehen, und neue
+entstehen nur dort, wo noch nichts steht; die Vorschau warnt dann, wenn freie Termine
+stehen bleiben, die das Muster nicht mehr vorsieht.
 
 ### Änderungen für die Zukunft übernehmen
 

@@ -43,7 +43,7 @@
 
 	// ---------- state ----------
 	var S = { cfg: null, rev: 0, uid: '', tab: 'plan', cals: [], lists: [], wl: { practId: '', rows: null, form: null, showDone: false }, msg: null, progress: '', colorRow: null, setYear: new Date().getFullYear(),
-		plan: { practId: '', patternId: '', from: '', to: '', replace: false, skipConflicts: true, drawType: '', week: 1, preview: null, selBlock: null, also: {}, view: 'pattern', weekStart: '', weekRows: null, weekKey: '', weekLoading: null, futureFrom: '', pend: {}, pendNew: [], tool: 'move', readTried: {}, reading: '' }, log: null,
+		plan: { practId: '', patternId: '', from: '', to: '', replace: true, skipConflicts: true, drawType: '', week: 1, preview: null, selBlock: null, also: {}, view: 'pattern', weekStart: '', weekRows: null, weekKey: '', weekLoading: null, futureFrom: '', pend: {}, pendNew: [], tool: 'move', readTried: {}, reading: '' }, log: null,
 		red: { practIds: {}, weekdays: {}, from: '', to: '', every: 4, typeCode: '', label: '', check: null },
 		slots: { practId: '', from: today(), to: C.addDays(today(), 6), type: '', state: '', weekday: '', rows: null, bulkType: '' },
 		vac: { practId: '', from: '', to: '', label: '', allDay: true, fromTime: '12:00', toTime: '18:00', check: null }, modal: null,
@@ -599,6 +599,7 @@
 				stat(pv.create.length, tr('slots will be created')), stat(pv.remove.length, tr('free slots will be replaced')), stat(pv.kept, tr('existing slots stay')),
 				stat(hol.length, tr('public holidays left out')), stat(clo.length, tr('closed days left out')), stat(vac.length, tr('vacation days left out')),
 				stat(pv.conflicts.length, tr('collisions with other entries')), stat(pv.booked.length, tr('booked slots in this period'))]));
+			if (pv.stale) { box.push(el('p', { class: 'vp-warn', id: 'vp-stale' }, tr('{n} free slots in this period do not fit the pattern as it is now and stay next to the new ones. To remove them, tick "Replace free slots that already exist in this period" and preview again.', { n: pv.stale }))); }
 			if (cyc > 1) { box.push(el('p', { class: 'vp-hint' }, tr('The period starts in {week}.', { week: weekName(C.cycleWeek(pat, pv.from)) }))); }
 			if (pv.plan.reduced) { box.push(el('p', { class: 'vp-hint' }, tr('{n} slots are left out because of reduced staffing.', { n: pv.plan.reduced }))); }
 			if (pv.misfit && pv.misfit.length) {
@@ -674,10 +675,12 @@
 			var have = {}; events.forEach(function (e) { if (e.kind === 'holiday' || e.kind === 'closed') { have[e.date] = 1; } });
 			var days = plan.skipped.filter(function (s) { return s.kind !== 'vacation' && !have[s.date]; });
 			var fits = {}; plan.slots.forEach(function (x) { var t = C.byId(S.cfg.types, x.typeId); fits[x.date + '|' + x.startMin + '|' + x.endMin + '|' + (t ? t.code : '')] = 1; });
+			// free slots that stay although the pattern as it is now would not produce them: the old pattern would lie below the new one
+			var stale = replace ? [] : slots.filter(function (e) { return e.state === 'free' && removable(e) && !fits[e.date + '|' + e.startMin + '|' + e.endMin + '|' + e.typeCode]; });
 			// booked slots that the pattern as it is now would no longer produce: the user decides whether to cancel them
 			var misfit = replace ? slots.filter(function (e) { return e.state === 'booked' && removable(e) && !fits[e.date + '|' + e.startMin + '|' + e.endMin + '|' + e.typeCode]; }) : [];
 			misfit.forEach(function (e) { e.mark = false; });
-			return { plan: plan, create: create, remove: remove, kept: keep.length, days: days, conflicts: conflicts, from: from, to: to, misfit: misfit, booked: slots.filter(function (e) { return C.hasPerson(e.state); }) };
+			return { plan: plan, create: create, remove: remove, kept: keep.length, days: days, conflicts: conflicts, from: from, to: to, misfit: misfit, stale: stale.length, booked: slots.filter(function (e) { return C.hasPerson(e.state); }) };
 		});
 	}
 	function previewRollout(pat) {

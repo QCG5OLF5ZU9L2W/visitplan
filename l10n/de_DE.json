@@ -614,7 +614,8 @@
   "Own colours and durations": "Eigene Farben und Dauern",
   "An own duration cuts the slots of this practitioner from the next rollout on; empty means the duration of the type. Slots that exist keep their length.": "Eine eigene Dauer teilt die Termine dieses Behandlers ab dem nächsten Ausrollen; leer heißt: Dauer der Terminart. Bestehende Termine behalten ihre Länge.",
   "Own duration for {code} in minutes": "Eigene Dauer für {code} in Minuten",
-  "min": "Min."
+  "min": "Min.",
+  "{n} free slots in this period do not fit the pattern as it is now and stay next to the new ones. To remove them, tick \"Replace free slots that already exist in this period\" and preview again.": "{n} freie Termine in diesem Zeitraum passen nicht zum Muster, wie es jetzt ist, und bleiben neben den neuen stehen. Zum Entfernen den Haken „Freie Termine ersetzen, die in diesem Zeitraum schon vorhanden sind“ setzen und die Vorschau neu aufrufen."
  },
  "pluralForm": "nplurals=2; plural=(n != 1);"
 }
