@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 06.12.2026, Version 0.5.39, Zweig `main`.
+Stand: 06.12.2026, Version 0.5.40, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -38,6 +38,17 @@ Die vorige Sitzung endete, weil der Chat zu lang wurde. Stand zum Schluss:
   richtig, die Listen gab es bis 0.5.25 erst beim ersten Nachrücker.
 - **Wartet auf Weisung, nicht bauen:** Anmerkung beim Festhalten und Buchen (Offener Punkt 22).
   Antwort steht im Abstimmungspapier.
+- **Entschieden am 06.12.2026 (Auftraggeber, auf meine Liste von Fallen), nicht ändern:**
+  „Freie Termine ersetzen“ räumt auch freie Termine anderer Muster desselben Behandlers weg –
+  gewollt. Keine Warnung bei ungespeicherten Musteränderungen – gewollt. Das × am Block löscht
+  sofort – gut so. „Muster speichern“ ändert den Kalender nicht und fragt auch nicht – gut so.
+  Überlappende Blöcke im Muster: wird über den Zoom gelöst, keine Spuren nebeneinander.
+- **Geplant, wartet auf „bau“:** Zoom der Zeitachse im Muster und in der Kalenderwoche, drei
+  Stufen (Normal, Groß, Sehr groß), nur Darstellung, nichts in den Planungsdaten. Offen: ob der
+  Browser die Stufe behalten soll, stufenlos oder Stufen, Einrasten auf 5 Minuten, Randstunden
+  ausblenden.
+- **Gebaut in 0.5.40 (Auftraggeber 06.12.2026: Restzeit „sollten [wir] sichtbar machen“):**
+  `blockFit` in `src/ui.js`; Block zeigt „· Rest 10“, Tabelle eine Spalte „Termine“.
 - **Gebaut in 0.5.39 (Auftraggeber 06.12.2026: im Muster KV durch sKV tauschen, „drüber ziehen,
   nicht löschen und neu“, wie in der Kalenderwoche):** Werkzeug „Terminart ändern“ auch in der
   Musteransicht (`S.plan.tool`, gemeinsam mit der Kalenderwoche; `paintable` in `weekGrid`).

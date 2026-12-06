@@ -48,6 +48,7 @@ Ein Muster beschreibt eine Woche für einen Behandler.
 
 - Wählen Sie neben „Aufziehen mit“ eine Terminart und ziehen Sie auf einem Tag einen Block auf.
 - Ziehen Sie einen Block, um ihn zu verschieben, auch auf einen anderen Tag. Ziehen Sie an seiner Unterkante, um die Länge zu ändern.
+- Ein Block zeigt, wie viele Termine er ergibt. Ist seine Länge kein Vielfaches der Dauer der Terminart (bei diesem Behandler), stehen ab 0.5.40 auch die Minuten am Ende dabei, die kein Termin füllt: im Block („4 · Rest 10“) und in der Tabelle („4 · 10 Min. Rest“).
 - Viele Blöcke auf einmal auf eine andere Terminart umstellen (ab 0.5.39): bei „Ziehen:“ auf „Terminart ändern“ klicken, die Terminart wählen und über die Blöcke eines Tages ziehen oder einzelne Blöcke anklicken. Sie bekommen die Terminart und behalten ihre Zeiten; nichts wird gelöscht oder neu aufgezogen. „Verschieben und anlegen“ schaltet zurück.
 - Die Zeiten rasten auf 15 Minuten ein. Die Tabelle unter der Woche zeigt dieselben Blöcke und erlaubt genaue Uhrzeiten.
 - Jeder Block wird in Termine der Dauer seiner Terminart geteilt.

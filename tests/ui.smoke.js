@@ -861,5 +861,16 @@ const count = (f) => slotsIn().filter(f).length;
 		assert.equal(mine().filter(b => b.typeId === before[0][2]).length >= 1, true); assert.deepEqual(mine().map(b => [b.start, b.end]), before.map(b => [b[0], b[1]]));
 		mine().forEach((b, i) => { b.typeId = before[i][2]; }); await click('Move and add'); assert.ok(rootEl.textContent.includes('Draw with:'));
 	}
+	// ----- 0.5.40: minutes at the end of a block that no slot fills are shown -----
+	{
+		await click('Weekly pattern'); const S10 = globalThis.VisitPlan.ui.state(), pat10 = S10.cfg.patterns.find(x => x.id === S10.plan.patternId), b10 = pat10.blocks.find(b => (+b.week || 1) === 1);
+		const t10 = S10.cfg.types.find(t => t.id === b10.typeId), keep = [b10.start, b10.end, t10.duration], pr10 = S10.cfg.practitioners.find(x => x.id === pat10.practitionerId), own10 = (pr10.durations || {})[t10.id];
+		if (pr10.durations) { delete pr10.durations[t10.id]; } t10.duration = 25; b10.start = '08:00'; b10.end = '09:00'; await click('Weekly pattern');
+		assert.ok(all(n => /vp-block-rest/.test(n.className)).some(n => n.textContent.includes('10 left')), '60 minutes of 25: two slots, 10 left, on the block');
+		const rests = () => all(n => n.tagName === 'td' && /vp-rest/.test(n.className) && /min left/.test(n.textContent)).length, r1 = rests();
+		assert.ok(all(n => n.tagName === 'td' && /vp-rest/.test(n.className)).some(n => n.textContent === '2 · 10 min left'), 'and in the table');
+		b10.end = '08:50'; await click('Weekly pattern'); assert.equal(rests(), r1 - 1, 'a block that fits has no rest');
+		b10.start = keep[0]; b10.end = keep[1]; t10.duration = keep[2]; if (own10) { pr10.durations[t10.id] = own10; } await click('Weekly pattern');
+	}
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });

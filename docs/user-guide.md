@@ -48,6 +48,7 @@ A pattern describes one week for one practitioner.
 
 - Choose a type next to "Draw with" and drag on a day to draw a block.
 - Drag a block to move it, also to another day. Drag its lower edge to change its length.
+- A block shows how many slots it gives. If its length is not a multiple of the type's duration (for this practitioner), the minutes at its end that no slot fills are shown as well, on the block ("4 · 10 left") and in the table ("4 · 10 min left"), from 0.5.40.
 - To give many blocks another type at once (from 0.5.39): choose "Change type" next to "Dragging:", pick the type, and drag across the blocks of a day or click single blocks. They get the type and keep their times; nothing is deleted or drawn anew. "Move and add" switches back.
 - Times snap to 15 minutes. The table below the week shows the same blocks and lets you type exact times.
 - Each block is cut into slots of the type's duration.

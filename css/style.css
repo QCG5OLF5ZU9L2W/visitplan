@@ -205,3 +205,5 @@
 /* on narrow screens a table that is no card list scrolls inside its card instead of widening the page */
 @media (max-width: 720px) { .vp-app table.vp-table:not(.vp-cards) { display: block; max-width: 100%; overflow-x: auto; } }
 
+.vp-block-rest { font-weight: 600; text-decoration: underline dotted; white-space: nowrap; }
+.vp-rest { color: #8a4b00; font-weight: 600; }

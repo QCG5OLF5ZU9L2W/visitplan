@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.40
+
+### Added
+- Weekly pattern: a block whose length is not a multiple of the type's duration shows the minutes at its end that no slot fills, on the block and in the table
+
 ## 0.5.39
 
 ### Added

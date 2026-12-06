@@ -14,6 +14,8 @@ Diese Seite ist für die Praxisleitung. Im Alltag am Tresen brauchen Sie sie sel
    - Block verschieben: Anfassen und ziehen.
    - Block länger oder kürzer: Am unteren Rand ziehen.
    - Andere Terminart: Block anklicken und oben die Terminart wählen.
+   - Steht im Block **Rest 10**, bleiben am Ende 10 Minuten ohne Termin. Dann den Block
+     kürzer oder länger ziehen.
    - Viele Blöcke umstellen: bei **Ziehen:** auf **Terminart ändern** klicken, die Terminart wählen,
      dann mit der Maus über die Blöcke eines Tages ziehen. Die Zeiten bleiben.
      Danach wieder auf **Verschieben und anlegen** klicken.

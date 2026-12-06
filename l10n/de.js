@@ -620,6 +620,9 @@ OC.L10N.register(
  "Choose a type above, then drag across blocks or click one: they get this type. Times and lengths stay.": "Oben eine Terminart wählen, dann über Blöcke ziehen oder einen anklicken: Sie bekommen diese Terminart. Zeiten und Längen bleiben.",
  "Type {code} set for {n} block(s). Save the pattern to keep it.": "Terminart {code} gesetzt, geänderte Blöcke: {n}. Zum Behalten das Muster speichern.",
  "These blocks already have the type {code}.": "Diese Blöcke haben schon die Terminart {code}.",
- "No block there. Drag across the blocks to change.": "Dort ist kein Block. Bitte über die Blöcke ziehen, die geändert werden sollen."
+ "No block there. Drag across the blocks to change.": "Dort ist kein Block. Bitte über die Blöcke ziehen, die geändert werden sollen.",
+ "{n} min left": "{n} Min. Rest",
+ "{n} slots of {d} minutes; the last {r} minutes of the block stay unused.": "{n} Termine zu {d} Minuten; die letzten {r} Minuten des Blocks bleiben ungenutzt.",
+ "{n} left": "Rest {n}"
 },
 "nplurals=2; plural=(n != 1);");
