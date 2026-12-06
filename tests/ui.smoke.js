@@ -841,5 +841,25 @@ const count = (f) => slotsIn().filter(f).length;
 		await setVal(box(), true); await click('Preview'); noError(); assert.ok(!document.getElementById('vp-stale')); assert.ok(rootEl.textContent.includes(n1 + 'free slots will be replaced'), 'with the box ticked the old ones go');
 		await setVal(t0(), was);
 	}
+	// ----- 0.5.39: tool "Change type" in the pattern: drag across blocks, they get the chosen type, times stay -----
+	{
+		await click('Weekly pattern'); const S9 = globalThis.VisitPlan.ui.state(), P9 = S9.plan; if (P9.view !== 'pattern') { await click('Pattern'); }
+		const pat9 = S9.cfg.patterns.find(x => x.id === P9.patternId), pr9 = S9.cfg.practitioners.find(x => x.id === pat9.practitionerId);
+		const day = +pat9.blocks[0].weekday, mine = () => pat9.blocks.filter(b => +b.weekday === day && (+b.week || 1) === 1), before = mine().map(b => [b.start, b.end, b.typeId]);
+		const other = S9.cfg.types.find(t => t.id !== before[0][2] && (!Array.isArray(pr9.types) || pr9.types.includes(t.id))); assert.ok(other, 'a second type the practitioner offers');
+		await click('Change type'); assert.ok(rootEl.textContent.includes('Change to:')); P9.drawType = other.id;
+		const colOf = () => all(n => n.attrs['data-day'] === String(day) && n.attrs['data-pract'] === pr9.id)[0], y9 = (min) => 100 + (min - 360) * 0.7, toMin = (v) => +v.slice(0, 2) * 60 + +v.slice(3);
+		const lo9 = Math.min(...before.map(b => toMin(b[0]))), hi9 = Math.max(...before.map(b => toMin(b[1])));
+		// start on the first block itself, end below the last one
+		const blk9 = colOf().children.filter(c => /vp-block-move/.test(c.className))[0];
+		fire2(blk9, 'pointerdown', { target: blk9, clientY: y9(lo9 + 1), button: 0 }); fire2(blk9, 'pointermove', { target: blk9, clientY: y9(hi9 - 1) }); fire2(blk9, 'pointerup', { target: blk9, clientY: y9(hi9 - 1) }); await flush(); noError();
+		assert.ok(mine().every(b => b.typeId === other.id), 'every block of the day has the new type'); assert.deepEqual(mine().map(b => [b.start, b.end]), before.map(b => [b[0], b[1]]), 'times and lengths stay'); assert.equal(mine().length, before.length, 'no block added');
+		assert.ok(/Type .+ set for \d+ block/.test(noteText()));
+		// a click on one block changes just that one; moving is off while the tool is chosen
+		P9.drawType = before[0][2]; await click('Change type'); const one = colOf().children.filter(c => /vp-block-move/.test(c.className))[0];
+		fire2(one, 'pointerdown', { target: one, clientY: y9(toMin(mine()[0].start) + 2), button: 0 }); fire2(one, 'pointerup', { target: one, clientY: y9(toMin(mine()[0].start) + 2) }); await flush();
+		assert.equal(mine().filter(b => b.typeId === before[0][2]).length >= 1, true); assert.deepEqual(mine().map(b => [b.start, b.end]), before.map(b => [b[0], b[1]]));
+		mine().forEach((b, i) => { b.typeId = before[i][2]; }); await click('Move and add'); assert.ok(rootEl.textContent.includes('Draw with:'));
+	}
 	console.log('ui smoke test passed (' + writes + ' calendar writes, ' + Object.keys(events).length + ' entries)');
 })().catch(e => { console.error('FAILED:', e.message, String(e.stack).split('\n').slice(1, 3).join(' ')); process.exit(1); });

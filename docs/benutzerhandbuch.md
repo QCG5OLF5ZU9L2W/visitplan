@@ -48,6 +48,7 @@ Ein Muster beschreibt eine Woche für einen Behandler.
 
 - Wählen Sie neben „Aufziehen mit“ eine Terminart und ziehen Sie auf einem Tag einen Block auf.
 - Ziehen Sie einen Block, um ihn zu verschieben, auch auf einen anderen Tag. Ziehen Sie an seiner Unterkante, um die Länge zu ändern.
+- Viele Blöcke auf einmal auf eine andere Terminart umstellen (ab 0.5.39): bei „Ziehen:“ auf „Terminart ändern“ klicken, die Terminart wählen und über die Blöcke eines Tages ziehen oder einzelne Blöcke anklicken. Sie bekommen die Terminart und behalten ihre Zeiten; nichts wird gelöscht oder neu aufgezogen. „Verschieben und anlegen“ schaltet zurück.
 - Die Zeiten rasten auf 15 Minuten ein. Die Tabelle unter der Woche zeigt dieselben Blöcke und erlaubt genaue Uhrzeiten.
 - Jeder Block wird in Termine der Dauer seiner Terminart geteilt.
 - **Wechselwochen:** Stellen Sie „Länge des Zyklus“ auf zwei, drei oder vier Wochen. Jede Woche des Zyklus (Woche A, B, C, D) hat eigene Blöcke; Sie wechseln mit den Wochen-Knöpfen und können eine Woche als Ausgangspunkt in eine andere kopieren. „Woche A ist die Woche vom“ legt fest, wo die Zählung beginnt. Von dort an wechseln sich die Wochen der Reihe nach ab, auch über den Jahreswechsel. Feiertage und Urlaub verschieben den Rhythmus nicht. Wird der Zyklus verkürzt, entfallen die Blöcke der wegfallenden Wochen.

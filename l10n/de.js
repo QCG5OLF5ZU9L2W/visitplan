@@ -616,6 +616,10 @@ OC.L10N.register(
  "An own duration cuts the slots of this practitioner from the next rollout on; empty means the duration of the type. Slots that exist keep their length.": "Eine eigene Dauer teilt die Termine dieses Behandlers ab dem nächsten Ausrollen; leer heißt: Dauer der Terminart. Bestehende Termine behalten ihre Länge.",
  "Own duration for {code} in minutes": "Eigene Dauer für {code} in Minuten",
  "min": "Min.",
- "{n} free slots in this period do not fit the pattern as it is now and stay next to the new ones. To remove them, tick \"Replace free slots that already exist in this period\" and preview again.": "{n} freie Termine in diesem Zeitraum passen nicht zum Muster, wie es jetzt ist, und bleiben neben den neuen stehen. Zum Entfernen den Haken „Freie Termine ersetzen, die in diesem Zeitraum schon vorhanden sind“ setzen und die Vorschau neu aufrufen."
+ "{n} free slots in this period do not fit the pattern as it is now and stay next to the new ones. To remove them, tick \"Replace free slots that already exist in this period\" and preview again.": "{n} freie Termine in diesem Zeitraum passen nicht zum Muster, wie es jetzt ist, und bleiben neben den neuen stehen. Zum Entfernen den Haken „Freie Termine ersetzen, die in diesem Zeitraum schon vorhanden sind“ setzen und die Vorschau neu aufrufen.",
+ "Choose a type above, then drag across blocks or click one: they get this type. Times and lengths stay.": "Oben eine Terminart wählen, dann über Blöcke ziehen oder einen anklicken: Sie bekommen diese Terminart. Zeiten und Längen bleiben.",
+ "Type {code} set for {n} block(s). Save the pattern to keep it.": "Terminart {code} gesetzt, geänderte Blöcke: {n}. Zum Behalten das Muster speichern.",
+ "These blocks already have the type {code}.": "Diese Blöcke haben schon die Terminart {code}.",
+ "No block there. Drag across the blocks to change.": "Dort ist kein Block. Bitte über die Blöcke ziehen, die geändert werden sollen."
 },
 "nplurals=2; plural=(n != 1);");

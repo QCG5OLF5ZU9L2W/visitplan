@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.39
+
+### Added
+- Weekly pattern: tool "Change type", as in the calendar week. Drag across the blocks of a day or click a block and they get the chosen type; times and lengths stay
+
 ## 0.5.38
 
 ### Changed

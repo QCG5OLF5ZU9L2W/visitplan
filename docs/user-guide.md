@@ -48,6 +48,7 @@ A pattern describes one week for one practitioner.
 
 - Choose a type next to "Draw with" and drag on a day to draw a block.
 - Drag a block to move it, also to another day. Drag its lower edge to change its length.
+- To give many blocks another type at once (from 0.5.39): choose "Change type" next to "Dragging:", pick the type, and drag across the blocks of a day or click single blocks. They get the type and keep their times; nothing is deleted or drawn anew. "Move and add" switches back.
 - Times snap to 15 minutes. The table below the week shows the same blocks and lets you type exact times.
 - Each block is cut into slots of the type's duration.
 - **Alternating weeks:** set "Cycle length" to two, three or four weeks. Each week of the cycle (Week A, B, C, D) has its own blocks; switch between them with the week buttons and copy one week to another as a starting point. "Week A is the week of" fixes where the count starts. From there the weeks follow each other in turn, also across the turn of the year. Holidays and vacations do not shift the rhythm. Shortening the cycle removes the blocks of the weeks that are dropped.

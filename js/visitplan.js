@@ -1270,7 +1270,7 @@
 			var mv = null;
 			blk.addEventListener('pointerdown', function (e) {
 				var cls = String((e.target && e.target.className) || '');
-				if (e.button || /vp-block-x/.test(cls)) { return; }
+				if (e.button || /vp-block-x/.test(cls) || P.tool === 'paint') { return; }
 				var s = C.toMin(b.start), en = C.toMin(b.end);
 				mv = { y: e.clientY, s: s, e: en, day: +b.weekday, resize: /vp-block-resize/.test(cls), ns: s, ne: en, nd: +b.weekday, moved: false };
 				if (blk.setPointerCapture && e.pointerId != null) { try { blk.setPointerCapture(e.pointerId); } catch (x) { /* not supported */ } }
@@ -1300,8 +1300,33 @@
 			function minAt(e) { var r = col.getBoundingClientRect(), m = lo + (e.clientY - r.top) / px; m = Math.round(m / GRID.snap) * GRID.snap; return Math.max(lo, Math.min(hi, m)); }
 			function paint() { var a = Math.min(drag.a, drag.b), b = Math.max(drag.a, drag.b); drag.ghost.style.cssText = 'top:' + ((a - lo) * px) + 'px;height:' + Math.max(2, (b - a) * px) + 'px'; drag.ghost.textContent = C.fromMin(a) + '–' + C.fromMin(b); }
 			function stop() { if (drag && drag.ghost.parentNode) { drag.ghost.parentNode.removeChild(drag.ghost); } drag = null; }
+			// tool "change type": the blocks of this day that the drag touches get the chosen type; times and lengths stay
+			var pt = null;
+			function rawAt(e) { var r = col.getBoundingClientRect(); return Math.max(lo, Math.min(hi, lo + (e.clientY - r.top) / px)); }
+			function ptShow() { var a = Math.min(pt.a, pt.b), b = Math.max(pt.a, pt.b); pt.ghost.style.cssText = 'top:' + ((a - lo) * px) + 'px;height:' + Math.max(2, (b - a) * px) + 'px'; }
+			function ptEnd(e) {
+				if (e && e.clientY != null) { pt.b = rawAt(e); }
+				var a = Math.min(pt.a, pt.b), b = Math.max(pt.a, pt.b, Math.min(pt.a, pt.b) + 1), t = C.byId(S.cfg.types, P.drawType); pt = null;
+				var hit = blocksOf(pattern).filter(function (x) { return +x.weekday === d && C.toMin(x.start) < b && C.toMin(x.end) > a; }), n = hit.filter(function (x) { return x.typeId !== t.id; }).length;
+				hit.forEach(function (x) { x.typeId = t.id; }); if (n) { P.preview = null; P.selBlock = null; } render();
+				note(n ? tr('Type {code} set for {n} block(s). Save the pattern to keep it.', { n: n, code: t.code }) : (hit.length ? tr('These blocks already have the type {code}.', { code: t.code }) : tr('No block there. Drag across the blocks to change.')), n ? 'ok' : 'light');
+			}
+			function paintable(node) {
+				node.addEventListener('pointerdown', function (e) {
+					if (pt || P.tool !== 'paint' || e.button || /vp-block-x/.test(String((e.target && e.target.className) || ''))) { return; }
+					if (!C.byId(S.cfg.types, P.drawType)) { note(tr('Add an appointment type first.'), 'error'); return; }
+					if (!offers(entry.p, P.drawType)) { note(tr('{name} does not offer this appointment type. Choose another one, or assign it in the Practitioners tab.', { name: entry.p.name }), 'error'); return; }
+					pt = { a: rawAt(e), b: rawAt(e), ghost: el('div', { class: 'vp-block vp-ghost' }) }; col.appendChild(pt.ghost); ptShow();
+					if (node.setPointerCapture && e.pointerId != null) { try { node.setPointerCapture(e.pointerId); } catch (x) { /* not supported */ } }
+					if (e.preventDefault) { e.preventDefault(); }
+				});
+				node.addEventListener('pointermove', function (e) { if (pt) { pt.b = rawAt(e); ptShow(); } });
+				node.addEventListener('pointerup', function (e) { if (pt) { ptEnd(e); } });
+				node.addEventListener('pointercancel', function () { if (pt) { pt = null; render(); } });
+			}
+			paintable(col);
 			col.addEventListener('pointerdown', function (e) {
-				if (e.button || (e.target !== col)) { return; }
+				if (e.button || (e.target !== col) || P.tool === 'paint') { return; }
 				if (!C.byId(S.cfg.types, P.drawType)) { note(tr('Add an appointment type first.'), 'error'); return; }
 				if (!offers(entry.p, P.drawType)) { note(tr('{name} does not offer this appointment type. Choose another one, or assign it in the Practitioners tab.', { name: entry.p.name }), 'error'); return; }
 				drag = { a: minAt(e), b: minAt(e), ghost: el('div', { class: 'vp-block vp-ghost' }) }; col.appendChild(drag.ghost); paint();
@@ -1324,7 +1349,7 @@
 					[el('strong', {}, t ? t.code : '?'), ' · ' + n, el('br'), timeEl,
 						el('button', { type: 'button', class: 'vp-block-x', 'aria-label': tr('Remove block {day} {from}', { day: weekdayName(d), from: b.start }), onclick: function () { pattern.blocks = pattern.blocks.filter(function (x) { return x !== b; }); P.preview = null; render(); } }, '×'),
 						el('div', { class: 'vp-block-resize', 'aria-hidden': 'true' })]);
-				attachMove(blk, b, timeEl, mine); col.appendChild(blk);
+				attachMove(blk, b, timeEl, mine); paintable(blk); col.appendChild(blk);
 			});
 			mine[d] = col;
 			return col;
@@ -1419,10 +1444,12 @@
 			return el('button', { type: 'button', class: 'vp-typepick vp-weektab' + (P.view === v[0] ? ' vp-typepick-sel' : ''), 'aria-pressed': String(P.view === v[0]), onclick: function () { P.view = v[0]; P.weekRows = null; P.weekKey = ''; render(); } }, v[1]);
 		}))]));
 		if (P.view === 'week') { return el('div', { class: 'vp-card' }, kids.concat(weekViewKids(pat, cyc))); }
-		kids.push(el('div', { class: 'vp-row vp-row-mid' }, [el('span', { class: 'vp-label' }, tr('Draw with:')),
+		kids.push(el('div', { class: 'vp-row vp-row-mid' }, [el('span', { class: 'vp-label' }, tr('Dragging:')),
+			[['move', tr('Move and add')], ['paint', tr('Change type')]].map(function (o) { return el('button', { type: 'button', class: 'vp-typepick' + (P.tool === o[0] ? ' vp-typepick-sel' : ''), 'aria-pressed': String(P.tool === o[0]), onclick: function () { P.tool = o[0]; render(); } }, o[1]); })]));
+		kids.push(el('div', { class: 'vp-row vp-row-mid' }, [el('span', { class: 'vp-label' }, P.tool === 'paint' ? tr('Change to:') : tr('Draw with:')),
 			own.length ? null : el('span', { class: 'vp-hint' }, tr('No appointment type is assigned to this practitioner. Assign types in the Practitioners tab.')),
 			own.map(function (t) { return el('button', { type: 'button', class: 'vp-typepick' + (P.drawType === t.id ? ' vp-typepick-sel' : ''), 'aria-pressed': String(P.drawType === t.id), onclick: function () { P.drawType = t.id; render(); } }, [badge(t.code, typeColor(t, P.practId)), ' ' + t.name]); })]));
-		kids.push(el('p', { class: 'vp-hint' }, tr('Drag on a day to draw a block. Drag a block to move it, also to another day, or drag its lower edge to change its length. Times snap to 15 minutes. You can also enter blocks in the table below.')));
+		kids.push(el('p', { class: 'vp-hint' }, P.tool === 'paint' ? tr('Choose a type above, then drag across blocks or click one: they get this type. Times and lengths stay.') : tr('Drag on a day to draw a block. Drag a block to move it, also to another day, or drag its lower edge to change its length. Times snap to 15 minutes. You can also enter blocks in the table below.')));
 		var shown = planEntries(pat), selB = null, selOwner = null;
 		shown.forEach(function (e) { var b = C.byId(e.pat.blocks, P.selBlock); if (b) { selB = b; selOwner = e; } });
 		if (selB) {
@@ -1431,7 +1458,7 @@
 				button(tr('Remove'), function () { selOwner.pat.blocks = selOwner.pat.blocks.filter(function (x) { return x !== selB; }); P.selBlock = null; P.preview = null; render(); }),
 				button(tr('Deselect'), function () { P.selBlock = null; render(); }),
 				el('span', { class: 'vp-hint' }, tr('To change slots that are already rolled out, use "Apply changes to the future" below.'))]));
-		} else { kids.push(el('p', { class: 'vp-hint' }, tr('Click a block to change its appointment type.'))); }
+		} else if (P.tool !== 'paint') { kids.push(el('p', { class: 'vp-hint' }, tr('Click a block to change its appointment type.'))); }
 		if (shown.length > 1) { kids.push(el('p', { class: 'vp-hint' }, tr('Each day shows one column per practitioner. Draw, move and change blocks in the column of the practitioner they belong to. The table and the roll out below refer to {name}; saving stores all patterns.', { name: shown[0].p.name }))); }
 		if (!pat.blocks.length) { kids.push(el('p', { class: 'vp-warn', id: 'vp-empty-pattern' }, P.reading === pat.id ? tr('Reading the weekly plan from the calendar \u2026') : tr('No weekly plan yet. Drag on a day to add times.'))); }
 		kids.push(weekGrid(shown));

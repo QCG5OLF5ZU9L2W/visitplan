@@ -14,6 +14,9 @@ Diese Seite ist für die Praxisleitung. Im Alltag am Tresen brauchen Sie sie sel
    - Block verschieben: Anfassen und ziehen.
    - Block länger oder kürzer: Am unteren Rand ziehen.
    - Andere Terminart: Block anklicken und oben die Terminart wählen.
+   - Viele Blöcke umstellen: bei **Ziehen:** auf **Terminart ändern** klicken, die Terminart wählen,
+     dann mit der Maus über die Blöcke eines Tages ziehen. Die Zeiten bleiben.
+     Danach wieder auf **Verschieben und anlegen** klicken.
 4. Auf **Muster speichern** klicken.
 
 ## Der Wochenplan ist leer, im Kalender stehen aber Termine

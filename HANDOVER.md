@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand: 06.12.2026, Version 0.5.38, Zweig `main`.
+Stand: 06.12.2026, Version 0.5.39, Zweig `main`.
 
 Dieses Dokument ist für die nächste Arbeitssitzung gedacht, ob mit einem Menschen oder einem
 KI-Agenten. Es sagt, wo das Projekt steht, was entschieden ist und was als Nächstes ansteht.
@@ -38,6 +38,12 @@ Die vorige Sitzung endete, weil der Chat zu lang wurde. Stand zum Schluss:
   richtig, die Listen gab es bis 0.5.25 erst beim ersten Nachrücker.
 - **Wartet auf Weisung, nicht bauen:** Anmerkung beim Festhalten und Buchen (Offener Punkt 22).
   Antwort steht im Abstimmungspapier.
+- **Gebaut in 0.5.39 (Auftraggeber 06.12.2026: im Muster KV durch sKV tauschen, „drüber ziehen,
+  nicht löschen und neu“, wie in der Kalenderwoche):** Werkzeug „Terminart ändern“ auch in der
+  Musteransicht (`S.plan.tool`, gemeinsam mit der Kalenderwoche; `paintable` in `weekGrid`).
+  Ziehen über Blöcke eines Tages oder Klick setzt `typeId`, Zeiten bleiben; Verschieben ist
+  solange aus. Im Kalender wirkt es erst nach „Muster speichern“ und Ausrollen bzw. „Änderungen
+  für die Zukunft übernehmen“. Mit echter Maus geprüft: `tests/browser/pattern.js`.
 - **Gebaut in 0.5.38 (Auftraggeber 06.12.2026: Muster geändert und ausgerollt, „es wird ein
   zweites Muster drüber gelegt … nicht logisch und wohl auch falsch“):** Ursache war kein
   Schreibfehler, sondern die Voreinstellung: „Ausrollen“ ließ vorhandene freie Termine stehen und
